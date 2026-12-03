@@ -1,4 +1,4 @@
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -8,78 +8,99 @@ import {
   ViewStyle,
 } from 'react-native'
 import MGText from './MGText'
-import { MG_FIELD_HEIGHT } from './MGTextField'
+import { control, type MGControlSize } from '../tokens'
 import { useMGTheme } from '../theme/useMGTheme'
 
-export type MGButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'teal' | 'destructive'
+export type MGButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'destructive'
 
 export type MGButtonProps = Omit<PressableProps, 'children'> & {
+  /** Texto do botão. No botão só com ícone vira o rótulo acessível. */
   label: string
   variant?: MGButtonVariant
+  /** sm 32 · md 44 (padrão) · lg 48 visíveis. A área tocável fica ≥ 44 × 44 (D-03). */
+  size?: MGControlSize
   loading?: boolean
   fullWidth?: boolean
   iconLeft?: ReactNode
   iconRight?: ReactNode
+  /** Botão quadrado só com ícone (`iconLeft`); o `label` fica como rótulo acessível. */
+  iconOnly?: boolean
+}
+
+// Foco visível no web: anel de 2 px em `focus.ring`, fora da caixa.
+function focusRing(color: string): ViewStyle {
+  return { outlineWidth: 2, outlineStyle: 'solid', outlineColor: color, outlineOffset: 2 } as unknown as ViewStyle
 }
 
 export default function MGButton({
   label,
   variant = 'primary',
+  size = 'md',
   loading = false,
   disabled = false,
   fullWidth = true,
   iconLeft,
   iconRight,
+  iconOnly = false,
   style,
+  onFocus,
+  onBlur,
   ...props
 }: MGButtonProps) {
-  const { colors, spacing, radius, elevation } = useMGTheme()
+  const { colors, space, elevation } = useMGTheme()
+  const [focused, setFocused] = useState(false)
   const blocked = disabled || loading
   const flat = typeof style === 'function' ? undefined : StyleSheet.flatten(style)
+  // Telas legadas que pedem outra altura continuam valendo; o padrão vem do tamanho.
   const askedHeight = typeof flat?.height === 'number'
     ? flat.height
     : typeof flat?.minHeight === 'number'
       ? flat.minHeight
       : undefined
-  const box = askedHeight ?? MG_FIELD_HEIGHT
+  const metrics = control[size]
+  const box = askedHeight ?? metrics.height
+  // Padding transparente completa a área de toque sem hitSlop.
+  const touchPad = Math.max(0, Math.ceil((control.touch - box) / 2))
+  // Altura e aparência pedidas pela tela vão para a caixa visível; o resto (layout) fica no alvo de toque.
+  const {
+    height: _h, minHeight: _mh, maxHeight: _xh,
+    padding, paddingHorizontal, paddingLeft, paddingRight,
+    backgroundColor, borderColor, borderWidth, borderRadius,
+    ...outerStyle
+  } = flat ?? {}
+  const boxOverride: ViewStyle = Object.fromEntries(
+    Object.entries({ padding, paddingHorizontal, paddingLeft, paddingRight, backgroundColor, borderColor, borderWidth, borderRadius })
+      .filter(([, value]) => value !== undefined),
+  )
   // CMP-03: só o primário em repouso recebe a sombra tingida; pressed e bloqueado ficam sem sombra.
   const shadowStyle: ViewStyle | null = variant === 'primary' && !blocked ? elevation.actionPrimary : null
 
-  const contentColor = (pressed: boolean) => {
+  const contentColor = () => {
     if (blocked) return colors.state.disabledText
-    if (variant === 'secondary' || variant === 'tertiary') return colors.action.primaryOutline
+    if (variant === 'secondary' || variant === 'tertiary') return colors.action.link
     if (variant === 'destructive') return colors.feedback.error
-    if (variant === 'teal') return colors.onAction.secondary
-    return colors.onAction.primary
+    return colors.text.inverse
   }
 
   const variantStyle = (pressed: boolean): ViewStyle => {
     if (blocked) {
       // Revisão UI (027): link e contorno desabilitados não viram caixa cinza com borda.
       if (variant === 'tertiary') return { backgroundColor: 'transparent', borderWidth: 0 }
-      if (variant === 'secondary') return { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border.default }
-      return {
-        backgroundColor: colors.state.disabledSurface,
-        borderWidth: 1,
-        borderColor: colors.border.strong,
-      }
+      if (variant === 'secondary') return { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border.subtle }
+      return { backgroundColor: colors.state.disabledSurface, borderWidth: 0 }
     }
 
     switch (variant) {
       case 'secondary':
         return {
-          backgroundColor: pressed ? colors.surface.pinkSubtle : 'transparent',
+          backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
           borderWidth: 1,
-          borderColor: colors.action.primaryOutline,
+          borderColor: colors.action.link,
         }
       case 'tertiary':
         return {
-          backgroundColor: pressed ? colors.surface.pinkSubtle : 'transparent',
+          backgroundColor: pressed ? colors.surface.canvas : 'transparent',
           borderWidth: 0,
-        }
-      case 'teal':
-        return {
-          backgroundColor: pressed ? colors.action.secondaryPressed : colors.action.secondary,
         }
       case 'destructive':
         // R1: ação destrutiva não concorre com o CTA rosa; contorno e texto em erro.
@@ -96,6 +117,8 @@ export default function MGButton({
     }
   }
 
+  const color = contentColor()
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -103,44 +126,68 @@ export default function MGButton({
       accessibilityState={{ disabled: blocked, busy: loading }}
       aria-busy={loading}
       disabled={blocked}
-      style={({ pressed }) => [
-        styles.base,
-        {
-          borderRadius: radius.control,
-          paddingHorizontal: spacing.base,
-          columnGap: spacing.sm,
-        },
-        fullWidth && styles.fullWidth,
-        variantStyle(pressed),
-        !pressed && shadowStyle,
-        style as ViewStyle,
-        {
-          height: box,
-          minHeight: box,
-          maxHeight: box,
-        },
+      onFocus={(event) => {
+        setFocused(true)
+        onFocus?.(event)
+      }}
+      onBlur={(event) => {
+        setFocused(false)
+        onBlur?.(event)
+      }}
+      style={[
+        styles.touch,
+        { paddingVertical: touchPad, minHeight: control.touch },
+        iconOnly ? { minWidth: control.touch, alignItems: 'center' } : null,
+        fullWidth && !iconOnly && styles.fullWidth,
+        outerStyle as ViewStyle,
       ]}
       {...props}
     >
-      {({ pressed }) =>
-        loading ? (
-          <ActivityIndicator color={contentColor(pressed)} size="small" />
-        ) : (
-          <View style={styles.row}>
-            {iconLeft}
-            <MGText variant="button" style={{ color: contentColor(pressed), flexShrink: 1, textAlign: 'center' }}>
-              {label}
-            </MGText>
-            {iconRight}
-          </View>
-        )
-      }
+      {({ pressed }) => (
+        <View
+          testID={props.testID ? `${props.testID}-box` : undefined}
+          style={[
+            styles.box,
+            {
+              // Botão de texto cresce com a escala de fonte (200%) em vez de cortar o rótulo.
+              height: iconOnly ? box : undefined,
+              minHeight: box,
+              maxHeight: iconOnly ? box : undefined,
+              borderRadius: metrics.radius,
+              paddingHorizontal: iconOnly ? 0 : size === 'sm' ? space[3] : space[4],
+              width: iconOnly ? box : undefined,
+              alignSelf: iconOnly ? 'center' : 'stretch',
+            },
+            variantStyle(pressed),
+            !pressed && shadowStyle,
+            boxOverride,
+            focused && !blocked ? focusRing(colors.focus.ring) : null,
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator color={color} size="small" />
+          ) : iconOnly ? (
+            iconLeft
+          ) : (
+            <View style={[styles.row, { columnGap: space[2] }]}>
+              {iconLeft}
+              <MGText variant={size === 'sm' ? 'label' : 'title'} style={{ color, flexShrink: 1, textAlign: 'center' }}>
+                {label}
+              </MGText>
+              {iconRight}
+            </View>
+          )}
+        </View>
+      )}
     </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
-  base: {
+  touch: {
+    justifyContent: 'center',
+  },
+  box: {
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -151,7 +198,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 8,
     maxWidth: '100%',
     flexShrink: 1,
   },

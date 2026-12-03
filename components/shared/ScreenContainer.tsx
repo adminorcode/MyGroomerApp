@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ReactNode } from 'react'
-import { useTheme } from '../../context/ThemeContext'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { layout } from '../../constants/theme'
 
 type Props = {
@@ -9,9 +9,9 @@ type Props = {
 }
 
 export default function ScreenContainer({ children }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={[]}>
+        <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface.canvas }]} edges={[]}>
             <View style={styles.content}>{children}</View>
         </SafeAreaView>
     )

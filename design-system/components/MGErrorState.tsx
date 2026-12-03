@@ -15,12 +15,12 @@ export default function MGErrorState({
   onRetry,
   retryLabel = 'Tentar novamente',
 }: Props) {
-  const { spacing } = useMGTheme()
+  const { space } = useMGTheme()
 
   return (
     <MGEnter>
-    <View style={[styles.wrap, { gap: spacing.md, padding: spacing.base }]}>
-      <MGText variant="heading3" color="error" style={styles.center}>
+    <View style={[styles.wrap, { gap: space[3], padding: space[4] }]}>
+      <MGText variant="subheading" color="error" style={styles.center}>
         Algo deu errado
       </MGText>
       <MGText variant="body" color="secondary" style={styles.center}>
@@ -32,7 +32,7 @@ export default function MGErrorState({
           variant="secondary"
           onPress={onRetry}
           fullWidth={false}
-          style={{ alignSelf: 'center', paddingHorizontal: spacing.xl }}
+          style={{ alignSelf: 'center', paddingHorizontal: space[6] }}
         />
       ) : null}
     </View>

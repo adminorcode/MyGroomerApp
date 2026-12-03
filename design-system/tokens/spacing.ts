@@ -1,15 +1,16 @@
-// My Groomer Design System v1.0 — seção 5.1.
-
-export const spacing = {
-  none: 0,
-  xxs: 4,
-  xs: 4,
-  sm: 8,
-  md: 12,
-  base: 16,
-  lg: 20,
-  xl: 24,
-  xxl: 32,
-  xxxl: 40,
-  huge: 48,
+// My Groomer Design System v1.1 — escopo 4 do plano 053.
+// Índice × 4, como no Tailwind: space[4] = 16. 0.5 e 1.5 são micro-passos de ícone e badge.
+export const space = {
+  0: 0,
+  0.5: 2,
+  1: 4,
+  1.5: 6,
+  2: 8,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  8: 32,
+  10: 40,
+  12: 48,
 } as const

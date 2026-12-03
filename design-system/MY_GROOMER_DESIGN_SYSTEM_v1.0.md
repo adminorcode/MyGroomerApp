@@ -4,9 +4,102 @@
 > **Produto:** My Groomer — marketplace de cuidados pet, inicialmente focado em agendamento de groomers  
 > **Plataformas:** aplicativo móvel iOS/Android em React Native; preparado para compartilhamento futuro de tokens com web/admin  
 > **Idioma da interface:** português do Brasil (`pt-BR`)  
-> **Identidade:** ação `#C83359`, link `#BB003E`, texto `#492F35`  
+> **Identidade:** ação `#C42D6F`, link `#B01256`, texto `#492F35` (v1.1)  
 > **Status:** especificação v1.0; fases 1–3 do backlog (fundação MG, patterns de domínio e integração das telas existentes) no plano 021 — fase 4 (hardening) pendente  
-> **Versão:** 1.0 — 29/10/2026. Fundações visuais revistas em 22/11/2026: paleta, tipo, altura de controle e raios.
+> **Versão:** 1.0 — 29/10/2026. Fundações visuais revistas em 22/11/2026: paleta, tipo, altura de controle e raios. **v1.1 em 03/12/2026 (plano 053): ver a seção v1.1, que prevalece.**
+
+---
+
+## v1.1 — FUNDAÇÕES EM VIGOR (PREVALECE SOBRE AS SEÇÕES 3, 4, 5, 7.2 A 7.4 E 17.3)
+
+Aprovadas em 02 e 03/12/2026 no canvas **Fundações v1.1** e implementadas no plano 053. Onde o texto abaixo divergir das seções antigas, vale esta seção. Os tokens vivem em `design-system/tokens/` e chegam às telas por `useMGTheme()`; não existe outra camada de cores.
+
+### v1.1.1. Cores — um nome por valor
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `action.primary` | #C42D6F | botão principal, progresso. Branco sobre ele: 5,31:1 |
+| `action.primaryPressed` | #A3225A | botão principal pressionado |
+| `action.link` | #B01256 | link, botão secundário e terciário |
+| `focus.ring` | #6E193E | anel de foco e borda de campo em foco |
+| `surface.canvas` | #F7F3F1 | fundo das telas; também o pressionado de linhas brancas |
+| `surface.default` | #FFFFFF | card, folha, campo |
+| `surface.band` | #FBF1EC | faixa clara do topo e destaque. **Nunca é fundo de seleção** |
+| `surface.supportSubtle` | #CFEAE8 | lavagem teal de dinheiro e ganhos |
+| `text.primary` / `text.secondary` | #492F35 / #60595B | texto |
+| `text.inverse` | #FFFFFF | texto e ícone sobre rosa ou feedback cheio |
+| `support.default` / `support.strong` | #007A77 / #00625F | dinheiro, ganhos; `strong` sobre `supportSubtle` |
+| `border.subtle` | #E6DEDA | divisor, card, opção não selecionada |
+| `border.control` | #8F8582 | contorno de campo e caixa de seleção (3,59:1) |
+| `state.disabledSurface` / `state.disabledText` | #EFE8E4 / #776F71 | desabilitado |
+| `feedback.*` | sem mudança | sucesso, aviso, erro e informação, com `*Surface` |
+| `overlay.scrim` | rgba(16,12,13,0.48) | véu de folha e modal |
+
+Saíram: `brand.*`, `surface.pinkSubtle`, `surface.tealSubtle`, `action.secondary`, `action.primaryOutline`, `action.primaryText`, `action.focus`, `text.money`, `border.default`, `border.strong`, `onAction.*` e a camada plana `lightColors`/`useTheme()`. Contraste calculado em `Plans/053-design-system-v11/evidencias/contraste.md`.
+
+**Onde o rosa entra (D-05):** botão principal, progresso, links e a bolha do próprio usuário no chat. **Faixa rosa cheia (D-06):** só em marcos — boas-vindas, entrada, confirmação de e-mail e sucesso. Telas de tarefa usam `surface.band` com folha branca.
+
+### v1.1.2. Tipografia — nove estilos
+
+Nunito 800 (`fonts.display`, arquivo `Nunito-ExtraBold.ttf`) em display, títulos, preço e logotipo. Nunito Sans no resto. A Outfit saiu.
+
+| Estilo | Especificação |
+| --- | --- |
+| `display` | Nunito 32/36 · 800 (logotipo também) |
+| `heading` | Nunito 24/32 · 800 |
+| `subheading` | Nunito 20/28 · 800 |
+| `title` | Nunito Sans 16/24 · 600 (texto de botão md/lg) |
+| `body` | Nunito Sans 16/24 · 400 |
+| `bodySmall` | Nunito Sans 14/20 · 400 |
+| `label` | Nunito Sans 14/20 · 600 (texto de botão sm e chip) |
+| `caption` | Nunito Sans 12/16 · 400; `<MGText variant="caption" caps>` dá 600 em caixa alta |
+| `numeric` | Nunito 28/32 · 800, tabular; `<MGText variant="numeric" large>` dá 40/44 |
+
+Cores do `MGText`: `primary`, `secondary`, `inverse`, `link`, `support`, `error`, `success`, `warning`, `info`.
+
+### v1.1.3. Raios
+
+`none` 0 (faixas) · `sm` 4 (badge, checkbox) · `md` 10 (campo, chip, botão md) · `lg` 12 (card, botão lg, hero) · `xl` 20 (topo de folha) · `pill` 999 (avatar, interruptor). Saíram `xs`, `xxl` e `control`.
+
+### v1.1.4. Espaçamento
+
+Índice × 4, como no Tailwind: `space[0.5]` 2, `space[1]` 4, `space[1.5]` 6, `space[2]` 8, `space[3]` 12, `space[4]` 16, `space[5]` 20, `space[6]` 24, `space[8]` 32, `space[10]` 40, `space[12]` 48. Os nomes `spacing.xs…huge` saíram. Em `components/` e `patterns/` não há valor solto de raio ou espaço.
+
+### v1.1.5. Controles (D-03)
+
+| Tamanho | Altura visível | Raio | Uso |
+| --- | --- | --- | --- |
+| `sm` | 32 | 8 | chip de filtro, ação pequena dentro de card |
+| `md` (padrão) | 44 | 10 | campo, opção, botão secundário, botão só com ícone |
+| `lg` | 48 | 12 | CTA principal no rodapé |
+
+Tokens em `control` (`control.sm.height` etc.). A área tocável efetiva é ≥ 44 × 44, com 8 px entre alvos, por padding transparente dentro do componente. `hitSlop` não serve: não é confiável no build web. `MGButton`, `MGTextField`, `MGChip` e `MGIconButton` aceitam `size`. `MGButton iconOnly` faz o botão quadrado só com ícone. O foco visível é um anel de 2 px em `focus.ring`.
+
+Campo (`MGTextField`): repouso com 1 px `border.control`; foco com 2 px `focus.ring`; erro com 2 px `feedback.error` e mensagem com ícone; desabilitado em `state.disabled*`.
+
+### v1.1.6. Seleção (D-04)
+
+Opção escolhida: fundo branco, borda 2 px `text.primary` e texto 800 (Nunito Sans ExtraBold, `fonts.extrabold`). Não escolhida: borda 1 px `border.subtle`, texto 600. Vale para `MGChip`, `OptionCard` e `PetCard`. O check do chip some quando ele estica para preencher a linha. Caixa de seleção (`CheckboxRow`): desmarcada com borda `border.control`; marcada com fundo `text.primary` e check branco.
+
+### v1.1.7. Padrões novos
+
+| Padrão | O que é |
+| --- | --- |
+| `StepProgress` | barra segmentada com "Passo X de N · Nome" e o próximo passo à direita. `OnboardingStepper` agora usa este padrão |
+| `StepFooter` | voltar só com ícone (48, contorno subtle) + botão largo lg; link opcional abaixo |
+| `BandSheet` | faixa `surface.band` com título, voltar e ilustração; folha branca de raio 20 sobreposta |
+| `MilestoneHeader` | faixa `action.primary`, texto branco e mascote branco (por prop; sem prop usa o mascote atual com `tintColor` branco) |
+| `SuccessHero` | tela de sucesso em rosa: círculo branco com mascote, título e mensagem brancos, folha branca abaixo |
+| `OptionCard` | opção de formulário em linha ou coluna, com a seleção da D-04 |
+| `CheckboxRow` | caixa de seleção em `text.primary`, com campo revelado quando marcada |
+
+### v1.1.8. Ícones
+
+O `MGIcon` registra os nomes Lucide usados pelo canvas v1.1, entre eles `house`, `building-2`, `locate-fixed`, `map-pin`, `dog`, `cat`, `message-circle`, `wallet`, `user`, `mail`, `lock`, `eye`, `phone`, `pencil`, `x`, `info`, `trending-up`, `repeat`, `trash-2`, `log-out`, `ban`, `camera`, `shield-check`, `send`, `minus`, `arrow-right`, `navigation`, `clock` e `circle-alert`. O antigo `locate` virou `locate-fixed`.
+
+### v1.1.9. Showcase
+
+`screens/dev/DesignSystemShowcaseScreen.tsx` (Perfil → Design System, `__DEV__`) mostra cores, tipos, raios, espaços, controles nos três tamanhos, a seleção e os sete padrões, com `testID` medidos por `e2e/design-system-foundation.mjs`.
 
 ---
 

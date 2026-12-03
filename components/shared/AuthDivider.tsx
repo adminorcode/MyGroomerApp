@@ -1,15 +1,15 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { fonts, typography } from '../../constants/theme'
-import { useTheme } from '../../context/ThemeContext'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 
 export default function AuthDivider() {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
 
     return (
         <View style={styles.container}>
-            <View style={[styles.line, { backgroundColor: colors.border }]} />
-            <Text style={[styles.label, { color: colors.textSecondary }]}>ou</Text>
-            <View style={[styles.line, { backgroundColor: colors.border }]} />
+            <View style={[styles.line, { backgroundColor: colors.border.subtle }]} />
+            <Text style={[styles.label, { color: colors.text.secondary }]}>ou</Text>
+            <View style={[styles.line, { backgroundColor: colors.border.subtle }]} />
         </View>
     )
 }

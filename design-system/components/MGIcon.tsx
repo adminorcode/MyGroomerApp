@@ -1,6 +1,35 @@
+// Nomes Lucide usados pelo canvas v1.1 (plano 053, escopo 8). Um nome por ícone.
 import { View } from 'react-native'
 import {
   ArrowLeft,
+  Dog,
+  Cat,
+  MessageCircle,
+  Wallet,
+  User,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Phone,
+  Pencil,
+  X,
+  Info,
+  TrendingUp,
+  Repeat,
+  Trash2,
+  LogOut,
+  Ban,
+  Camera,
+  ShieldCheck,
+  Send,
+  Minus,
+  Plug,
+  ArrowRight,
+  Navigation,
+  Clock,
+  CircleAlert,
+  IdCard,
   ArrowUpDown,
   BadgeCheck,
   Bath,
@@ -60,7 +89,35 @@ export type MGIconName =
   | 'ellipsis'
   | 'file-text'
   | 'building-2'
-  | 'locate'
+  | 'locate-fixed'
+  | 'dog'
+  | 'cat'
+  | 'message-circle'
+  | 'wallet'
+  | 'user'
+  | 'mail'
+  | 'lock'
+  | 'eye'
+  | 'eye-off'
+  | 'phone'
+  | 'pencil'
+  | 'x'
+  | 'info'
+  | 'trending-up'
+  | 'repeat'
+  | 'trash-2'
+  | 'log-out'
+  | 'ban'
+  | 'camera'
+  | 'shield-check'
+  | 'send'
+  | 'minus'
+  | 'plug'
+  | 'arrow-right'
+  | 'navigation'
+  | 'clock'
+  | 'circle-alert'
+  | 'id-card'
   | 'bath'
   | 'sparkles'
   | 'heart'
@@ -94,7 +151,35 @@ const ICONS: Record<MGIconName, LucideIcon> = {
   ellipsis: Ellipsis,
   'file-text': FileText,
   'building-2': Building2,
-  locate: LocateFixed,
+  'locate-fixed': LocateFixed,
+  dog: Dog,
+  cat: Cat,
+  'message-circle': MessageCircle,
+  wallet: Wallet,
+  user: User,
+  mail: Mail,
+  lock: Lock,
+  eye: Eye,
+  'eye-off': EyeOff,
+  phone: Phone,
+  pencil: Pencil,
+  x: X,
+  info: Info,
+  'trending-up': TrendingUp,
+  repeat: Repeat,
+  'trash-2': Trash2,
+  'log-out': LogOut,
+  ban: Ban,
+  camera: Camera,
+  'shield-check': ShieldCheck,
+  send: Send,
+  minus: Minus,
+  plug: Plug,
+  'arrow-right': ArrowRight,
+  navigation: Navigation,
+  clock: Clock,
+  'circle-alert': CircleAlert,
+  'id-card': IdCard,
   bath: Bath,
   sparkles: Sparkles,
   heart: Heart,

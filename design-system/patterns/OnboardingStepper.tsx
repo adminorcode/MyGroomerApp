@@ -1,6 +1,4 @@
-import { StyleSheet, View } from 'react-native'
-import MGText from '../components/MGText'
-import { useMGTheme } from '../theme/useMGTheme'
+import StepProgress from './StepProgress'
 
 export type OnboardingStep = {
   id: string
@@ -10,53 +8,24 @@ export type OnboardingStep = {
 type Props = {
   steps: OnboardingStep[]
   currentStepId: string
+  testID?: string
 }
 
-export default function OnboardingStepper({ steps, currentStepId }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
+/** Cadastro do profissional: adapta a lista de passos ao `StepProgress` (plano 053). */
+export default function OnboardingStepper({ steps, currentStepId, testID }: Props) {
   const currentIndex = Math.max(
     0,
     steps.findIndex((step) => step.id === currentStepId),
   )
+  const next = steps[currentIndex + 1]
 
   return (
-    <View
-      accessibilityRole="summary"
-      accessibilityLabel={`Passo ${currentIndex + 1} de ${steps.length}: ${steps[currentIndex]?.label ?? ''}`}
-      style={[styles.row, { gap: spacing.sm }]}
-    >
-      {steps.map((step, index) => {
-        // CMP-19: passo atual em rosa (R1), concluídos em teal (R3), pendentes em contorno.
-        const done = index < currentIndex
-        const current = index === currentIndex
-        const tone = current ? colors.action.primary : done ? colors.brand.teal : colors.border.default
-        return (
-          <View key={step.id} style={[styles.step, { gap: spacing.xs, flex: 1 }]}>
-            <View
-              style={{
-                height: 4,
-                borderRadius: radius.pill,
-                backgroundColor: tone,
-              }}
-            />
-            <MGText
-              variant="caption"
-              color={current ? 'brand' : done ? 'teal' : 'secondary'}
-              numberOfLines={1}
-            >
-              {step.label}
-            </MGText>
-          </View>
-        )
-      })}
-    </View>
+    <StepProgress
+      testID={testID}
+      current={currentIndex + 1}
+      total={steps.length}
+      label={steps[currentIndex]?.label ?? ''}
+      nextLabel={next ? `${next.label} a seguir` : 'Último passo'}
+    />
   )
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  step: {},
-})

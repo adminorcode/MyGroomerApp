@@ -1,3 +1,4 @@
+import { space as tokSpace } from '../tokens'
 import { ReactNode, Ref } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, View, ViewStyle } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -7,7 +8,7 @@ import { layout } from '../../constants/theme'
 import { useAuthenticatedChrome } from '../../navigation/authenticatedChrome'
 
 type Props = {
-  children: ReactNode
+  children?: ReactNode
   scrollable?: boolean
   safeArea?: boolean
   background?: 'canvas' | 'default'
@@ -39,7 +40,7 @@ export default function MGScreen({
   contentStyle,
   scrollRef,
 }: Props) {
-  const { colors, spacing } = useMGTheme()
+  const { colors, space } = useMGTheme()
   const chrome = useAuthenticatedChrome()
   const edges = chrome ? (['left', 'right'] as const) : (['top', 'left', 'right'] as const)
   const bg = background === 'default' ? colors.surface.default : colors.surface.canvas
@@ -58,7 +59,7 @@ export default function MGScreen({
       ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={[
-        { paddingHorizontal: spacing.base, paddingBottom: footer ? spacing.xl + spacing.lg : spacing.xl, flexGrow: 1, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' },
+        { paddingHorizontal: space[4], paddingBottom: footer ? space[6] + space[5] : space[6], flexGrow: 1, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' },
         contentStyle,
       ]}
       keyboardShouldPersistTaps="handled"
@@ -66,7 +67,7 @@ export default function MGScreen({
       {children}
     </ScrollView>
   ) : (
-    <View style={[{ flex: 1, paddingHorizontal: spacing.base, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }, contentStyle]}>{children}</View>
+    <View style={[{ flex: 1, paddingHorizontal: space[4], width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }, contentStyle]}>{children}</View>
   )
 
   const tealBand = isTealHeader ? (
@@ -75,10 +76,10 @@ export default function MGScreen({
         styles.tealBand,
         {
           backgroundColor: colors.surface.canvas,
-          borderBottomColor: colors.border.default,
-          paddingHorizontal: spacing.base,
-          paddingBottom: spacing.lg,
-          paddingTop: spacing.base,
+          borderBottomColor: colors.border.subtle,
+          paddingHorizontal: space[4],
+          paddingBottom: space[5],
+          paddingTop: space[4],
         },
       ]}
     >
@@ -92,8 +93,8 @@ export default function MGScreen({
       {body}
       {footer ? (
         // Revisão UI (027): a faixa do rodapé ocupa a largura toda; só o conteúdo segue a coluna máxima.
-        <View style={[styles.footer, { borderTopColor: colors.border.default, backgroundColor: colors.surface.default }]}>
-          <View style={{ padding: spacing.base, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }}>{footer}</View>
+        <View style={[styles.footer, { borderTopColor: colors.border.subtle, backgroundColor: colors.surface.default }]}>
+          <View style={{ padding: space[4], width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }}>{footer}</View>
         </View>
       ) : null}
     </View>
@@ -116,7 +117,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: tokSpace[4],
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -1,7 +1,7 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native'
-import { useTheme } from '../../context/ThemeContext'
-import { borderRadius, fonts, typography, spacing } from '../../constants/theme'
-import { palette, textStyles } from '../../design-system/tokens'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
+import { radius, fonts, typography, space } from '../../constants/theme'
+import { palette, textStyles, textVariants } from '../../design-system/tokens'
 
 type Props = {
     title: string
@@ -11,7 +11,7 @@ type Props = {
     variant?: 'default' | 'eyebrow'
 }
 export default function SectionHeader({ title, onPress, actionLabel, variant = 'default' }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     const eyebrow = variant === 'eyebrow'
   return (
     <View style={styles.container}>
@@ -19,13 +19,13 @@ export default function SectionHeader({ title, onPress, actionLabel, variant = '
         accessibilityRole="header"
         style={[
             eyebrow ? styles.eyebrow : styles.title,
-            { color: eyebrow ? palette.text.secondary : colors.text },
+            { color: eyebrow ? palette.text.secondary : colors.text.primary },
         ]}
       >
         {title}
       </Text>
       {actionLabel && onPress  && <Pressable onPress={onPress}>
-        <Text style={[styles.buttonText, { color: colors.primaryText }]}>{actionLabel}</Text>
+        <Text style={[styles.buttonText, { color: colors.action.link }]}>{actionLabel}</Text>
       </Pressable>}
     </View>
   )
@@ -36,17 +36,17 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingVertical: spacing.sm,
+        paddingVertical: space[2],
     },
     title: {
         fontSize: typography.sizes.lg,
         fontFamily: fonts.semibold,
     },
     eyebrow: {
-        fontSize: textStyles.eyebrow.fontSize,
-        lineHeight: textStyles.eyebrow.lineHeight,
+        fontSize: textStyles.caption.fontSize,
+        lineHeight: textStyles.caption.lineHeight,
         fontFamily: fonts.semibold,
-        letterSpacing: textStyles.eyebrow.letterSpacing,
+        letterSpacing: textVariants.captionCaps.letterSpacing,
         textTransform: 'uppercase',
     },
     buttonText: {

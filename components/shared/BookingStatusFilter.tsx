@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet } from 'react-native'
 import { BookingStatus } from '../../types/booking.types'
 import { MGChip } from '../../design-system/components'
-import { spacing } from '../../design-system/tokens'
+import { space } from '../../design-system/tokens'
 
 export type BookingStatusFilterOption = {
     label: string
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
         flexGrow: 0,
     },
     content: {
-        gap: spacing.sm,
-        paddingVertical: spacing.sm,
+        gap: space[2],
+        paddingVertical: space[2],
     },
 })

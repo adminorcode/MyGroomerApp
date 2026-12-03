@@ -1,8 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
-import { borderRadius, fonts, spacing, typography } from '../../constants/theme'
+import { radius, fonts, space, typography } from '../../constants/theme'
 import { MG_FIELD_HEIGHT } from '../../design-system/components/MGTextField'
-import { useTheme } from '../../context/ThemeContext'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 
 type Props = {
     title: string
@@ -13,7 +13,7 @@ type Props = {
 
 function GoogleIcon() {
     return (
-        <Svg width={20} height={20} viewBox="0 0 24 24" aria-hidden="true">
+        <Svg width={20} height={20} viewBox="0 0 24 24" aria-hidden>
             <Path
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                 fill="#4285F4"
@@ -35,7 +35,7 @@ function GoogleIcon() {
 }
 
 export default function GoogleSignInBtn({ title, loading = false, disabled = false, onPress }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     const isDisabled = disabled || loading
 
     return (
@@ -47,21 +47,21 @@ export default function GoogleSignInBtn({ title, loading = false, disabled = fal
             style={({ pressed }) => [
                 styles.base,
                 {
-                    borderColor: isDisabled ? colors.disabledBorder : colors.border,
+                    borderColor: isDisabled ? colors.border.control : colors.border.subtle,
                     backgroundColor: isDisabled
-                        ? colors.disabled
+                        ? colors.state.disabledSurface
                         : pressed
-                          ? colors.pressedSurface
-                          : colors.background,
+                          ? colors.surface.canvas
+                          : colors.surface.canvas,
                 },
             ]}
         >
             {loading ? (
-                <ActivityIndicator color={colors.primary} size="small" />
+                <ActivityIndicator color={colors.action.primary} size="small" />
             ) : (
                 <View style={styles.content}>
                     <GoogleIcon />
-                    <Text style={[styles.label, { color: isDisabled ? colors.onDisabled : colors.text }]}>{title}</Text>
+                    <Text style={[styles.label, { color: isDisabled ? colors.state.disabledText : colors.text.primary }]}>{title}</Text>
                 </View>
             )}
         </Pressable>
@@ -73,9 +73,9 @@ const styles = StyleSheet.create({
         width: '100%',
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: borderRadius.lg,
+        borderRadius: radius.lg,
         borderWidth: 1,
-        paddingHorizontal: spacing.md,
+        paddingHorizontal: space[3],
         height: MG_FIELD_HEIGHT,
         minHeight: MG_FIELD_HEIGHT,
         maxHeight: MG_FIELD_HEIGHT,
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     content: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.sm,
+        gap: space[2],
     },
     label: {
         fontSize: typography.sizes.md,
