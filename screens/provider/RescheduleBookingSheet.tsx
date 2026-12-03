@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { MGButton, MGCard, MGChip, MGIcon, MGSheetScrim, MGText } from '../../design-system/components'
+import { MGButton, MGChip, MGIcon, MGIconButton, MGSheetScrim, MGText } from '../../design-system/components'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useRescheduleBooking, useRescheduleBookingSlots } from '../../hooks/useBooking'
@@ -43,43 +43,6 @@ function slotLabel(value: string) {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: timezone, hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
-/**
- * Data da lista: selecionada em action.primary (R1); data atual não selecionada em tealSubtle com texto
- * text.primary (plano 027, tela 41). Mesma medida do MGChip, que não aceita fundo próprio.
- */
-function DateOption({ label, selected, isToday, onPress }: { label: string; selected: boolean; isToday: boolean; onPress: () => void }) {
-  const { colors, spacing, radius } = useMGTheme()
-  const textColor = selected ? colors.onAction.primary : colors.text.primary
-  const background = selected ? colors.action.primary : isToday ? colors.surface.tealSubtle : colors.surface.default
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      aria-selected={selected}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.dateOption,
-        {
-          minHeight: 44,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
-          borderRadius: radius.control,
-          borderWidth: 1,
-          borderColor: selected ? colors.action.primary : colors.action.primaryOutline,
-          backgroundColor: pressed && !selected ? colors.surface.pinkSubtle : background,
-        },
-      ]}
-    >
-      <View style={[styles.dateRow, { gap: spacing.xs }]}>
-        {selected ? <MGIcon name="check" size={14} color={textColor} /> : null}
-        <MGText variant="label" numberOfLines={1} style={{ color: textColor }}>{label}</MGText>
-      </View>
-    </Pressable>
-  )
-}
-
 export default function RescheduleBookingSheet({
   visible,
   bookingId,
@@ -88,7 +51,7 @@ export default function RescheduleBookingSheet({
   onClose,
   onSuccess,
 }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const insets = useSafeAreaInsets()
   const dates = useMemo(() => calendarDates(14), [])
   const [date, setDate] = useState(dates[0] ?? '')
@@ -113,79 +76,73 @@ export default function RescheduleBookingSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <MGSheetScrim visible={visible} />
-        <Pressable style={[StyleSheet.absoluteFill, { zIndex: 0 }]} onPress={onClose} />
-        <Pressable
-          style={[styles.sheet, { zIndex: 1, backgroundColor: colors.surface.canvas, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}
-          onPress={event => event.stopPropagation()}
+        <Pressable accessibilityElementsHidden importantForAccessibility="no" style={[StyleSheet.absoluteFill, { zIndex: 0 }]} onPress={onClose} />
+        <View
+          accessibilityViewIsModal
+          style={[styles.sheet, { zIndex: 1, backgroundColor: colors.surface.default, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}
         >
-          {/* CMP-05 / Q1: cabeçalho teal da folha, com texto inverso (branco) sobre a faixa. */}
-          <View style={{ backgroundColor: colors.brand.teal, paddingHorizontal: spacing.base, paddingTop: spacing.base, paddingBottom: spacing.md }}>
-            <MGText variant="heading2" color="inverse" accessibilityRole="header">Reagendar atendimento</MGText>
-            <MGText variant="bodySmall" color="inverse" style={{ marginTop: spacing.xs }}>
-              Escolha uma nova data e horário disponíveis.
-            </MGText>
+          {/* v1.1 (057): folha branca com alça, título Nunito 800 e fechar só com ícone. */}
+          <View style={{ alignItems: 'center', paddingTop: space[2] }}>
+            <View style={{ width: 40, height: 4, borderRadius: radius.pill, backgroundColor: colors.border.subtle }} />
           </View>
-          <View style={{ flexShrink: 1, padding: spacing.base, paddingBottom: spacing.base + insets.bottom }}>
-            <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: spacing.sm }} keyboardShouldPersistTaps="handled">
-              <MGCard>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
-                  <MGIcon name="calendar-days" color={colors.action.primary} size={20} />
-                  <MGText variant="title">Nova data</MGText>
-                </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }}>
-                  {dates.map(item => (
-                    <DateOption
-                      key={item}
-                      label={dateChipLabel(item)}
-                      selected={item === date}
-                      isToday={item === dates[0]}
-                      onPress={() => { setDate(item); setSlot(null) }}
-                    />
-                  ))}
-                </ScrollView>
-              </MGCard>
-              <View style={{ marginTop: spacing.md }}>
-                <MGCard>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
-                    <MGIcon name="clock-3" color={colors.action.primary} size={20} />
-                    <MGText variant="title">Novo horário</MGText>
-                  </View>
-                  {slots.isLoading ? (
-                    <View accessibilityRole="progressbar" accessibilityLabel="Carregando horários disponíveis" style={{ paddingVertical: spacing.lg, alignItems: 'center', gap: spacing.sm }}>
-                      <ActivityIndicator color={colors.action.primary} />
-                      <MGText variant="bodySmall" color="secondary">Carregando horários disponíveis</MGText>
-                    </View>
-                  ) : slots.isError ? (
-                    <View style={{ gap: spacing.sm }}>
-                      <MGText variant="bodySmall" color="error" accessibilityRole="alert">Não foi possível carregar os horários.</MGText>
-                      <MGButton label="Tentar novamente" variant="secondary" onPress={() => { void slots.refetch() }} />
-                    </View>
-                  ) : (slots.data?.length ?? 0) === 0 ? (
-                    <MGText variant="bodySmall" color="secondary">Nenhum horário livre neste dia.</MGText>
-                  ) : (
-                    <View style={[styles.slotGrid, { gap: spacing.sm, marginTop: spacing.sm }]}>
-                      {slots.data!.map(item => (
-                        <MGChip
-                          key={item}
-                          label={slotLabel(item)}
-                          selected={slot === item}
-                          onPress={() => setSlot(item)}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </MGCard>
-              </View>
-              {error ? (
-                <MGText variant="bodySmall" color="error" accessibilityRole="alert" style={{ marginTop: spacing.md }}>{error}</MGText>
-              ) : null}
-            </ScrollView>
-            <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-              <MGButton label="Confirmar novo horário" onPress={() => { void submit() }} loading={reschedule.isPending} disabled={!slot || reschedule.isPending} />
-              <MGButton label="Cancelar" variant="secondary" onPress={onClose} disabled={reschedule.isPending} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[4], paddingRight: space[2], paddingTop: space[2] }}>
+            <MGText variant="subheading" accessibilityRole="header" style={{ flex: 1 }}>Reagendar atendimento</MGText>
+            <MGIconButton accessibilityLabel="Fechar" icon={<MGIcon name="x" size={20} color={colors.text.primary} />} onPress={onClose} disabled={reschedule.isPending} />
+          </View>
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: space[4], paddingBottom: space[2], gap: space[3] }} keyboardShouldPersistTaps="handled">
+            <MGText variant="bodySmall" color="secondary">Escolha uma nova data e um horário livre. O tutor precisa aceitar.</MGText>
+            <View style={{ gap: space[1] }}>
+              <MGText variant="caption" caps color="secondary" accessibilityRole="header">Nova data</MGText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Nova data" contentContainerStyle={{ gap: space[2] }}>
+                {dates.map(item => (
+                  <MGChip
+                    key={item}
+                    label={dateChipLabel(item)}
+                    size="sm"
+                    selected={item === date}
+                    onPress={() => { setDate(item); setSlot(null) }}
+                  />
+                ))}
+              </ScrollView>
             </View>
+            <View style={{ gap: space[1] }}>
+              <MGText variant="caption" caps color="secondary" accessibilityRole="header">Novo horário</MGText>
+              {slots.isLoading ? (
+                <View accessibilityRole="progressbar" accessibilityLabel="Carregando horários disponíveis" style={{ paddingVertical: space[4], flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                  <ActivityIndicator color={colors.action.primary} />
+                  <MGText variant="bodySmall" color="secondary">Carregando horários disponíveis</MGText>
+                </View>
+              ) : slots.isError ? (
+                <View style={{ gap: space[2], alignItems: 'flex-start' }}>
+                  <MGText variant="bodySmall" color="error" accessibilityRole="alert">Não foi possível carregar os horários.</MGText>
+                  <MGButton label="Tentar novamente" variant="secondary" size="sm" fullWidth={false} onPress={() => { void slots.refetch() }} />
+                </View>
+              ) : (slots.data?.length ?? 0) === 0 ? (
+                <MGText variant="bodySmall" color="secondary" style={{ paddingVertical: space[2] }}>Nenhum horário livre neste dia.</MGText>
+              ) : (
+                <View style={[styles.slotGrid, { columnGap: space[2] }]}>
+                  {slots.data!.map(item => (
+                    <View key={item} style={styles.slotCell}>
+                      <MGChip
+                        label={slotLabel(item)}
+                        fill
+                        selected={slot === item}
+                        onPress={() => setSlot(item)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+            {error ? (
+              <MGText variant="bodySmall" color="error" accessibilityRole="alert">{error}</MGText>
+            ) : null}
+          </ScrollView>
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] + insets.bottom, gap: space[1] }}>
+            <MGButton label="Enviar novo horário" size="lg" onPress={() => { void submit() }} loading={reschedule.isPending} disabled={!slot || reschedule.isPending} />
+            <MGButton label="Cancelar" variant="tertiary" onPress={onClose} disabled={reschedule.isPending} />
           </View>
-        </Pressable>
+        </View>
       </View>
     </Modal>
   )
@@ -193,8 +150,8 @@ export default function RescheduleBookingSheet({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { maxHeight: '85%', width: '100%', maxWidth: 720, overflow: 'hidden' },
+  sheet: { maxHeight: '90%', width: '100%', maxWidth: 720, overflow: 'hidden' },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dateOption: { alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
-  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Quatro horários por linha em 390 px; em telas largas a célula mantém um mínimo legível.
+  slotCell: { width: '23%' },
 })

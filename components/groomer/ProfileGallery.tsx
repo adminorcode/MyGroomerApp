@@ -24,7 +24,7 @@ function GalleryPhoto({ photoId, index, size, onRemove, removing }: {
   onRemove?: (photoId: string) => void
   removing: boolean
 }) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const uri = useAuthorizedImage(`/providers/gallery/${photoId}`)
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [uri])
@@ -40,7 +40,7 @@ function GalleryPhoto({ photoId, index, size, onRemove, removing }: {
           overflow: 'hidden',
           backgroundColor: colors.state.disabledSurface,
           borderWidth: 1,
-          borderColor: colors.border.default,
+          borderColor: colors.border.subtle,
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -61,8 +61,8 @@ function GalleryPhoto({ photoId, index, size, onRemove, removing }: {
           onPress={() => onRemove(photoId)}
           style={({ pressed }) => ({
             position: 'absolute',
-            top: spacing.xs,
-            right: spacing.xs,
+            top: space[1],
+            right: space[1],
             width: 36,
             height: 36,
             borderRadius: 18,
@@ -70,7 +70,7 @@ function GalleryPhoto({ photoId, index, size, onRemove, removing }: {
             justifyContent: 'center',
             backgroundColor: colors.surface.default,
             borderWidth: 1,
-            borderColor: colors.border.default,
+            borderColor: colors.border.subtle,
             opacity: removing ? 0.5 : pressed ? 0.8 : 1,
           })}
         >
@@ -92,18 +92,18 @@ export default function ProfileGallery({
   emptyTitle,
   emptyDescription,
 }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const { width } = useWindowDimensions()
   const [available, setAvailable] = useState(0)
   const columns = width >= 480 ? 4 : 3
-  const base = available > 0 ? available : Math.min(width, 720) - spacing.base * 2
-  const tile = Math.max(72, Math.floor((base - spacing.sm * (columns - 1)) / columns))
+  const base = available > 0 ? available : Math.min(width, 720) - space[4] * 2
+  const tile = Math.max(72, Math.floor((base - space[2] * (columns - 1)) / columns))
 
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View style={{ gap: space[2] }}>
       <View
         onLayout={(event) => setAvailable(event.nativeEvent.layout.width)}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
       >
         {photoIds.map((photoId, index) => (
           <GalleryPhoto
@@ -128,12 +128,12 @@ export default function ProfileGallery({
               borderRadius: radius.lg,
               borderWidth: 2,
               borderStyle: 'dashed',
-              borderColor: colors.action.primaryOutline,
-              backgroundColor: pressed ? colors.surface.pinkSubtle : 'transparent',
+              borderColor: colors.action.link,
+              backgroundColor: pressed ? colors.surface.band : 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: spacing.xs,
-              padding: spacing.sm,
+              gap: space[1],
+              padding: space[2],
             })}
           >
             {adding ? (
@@ -141,7 +141,7 @@ export default function ProfileGallery({
             ) : (
               <>
                 <MGIcon name="plus" size={22} color={colors.action.primary} />
-                <MGText variant="caption" color="brand" style={{ textAlign: 'center' }}>
+                <MGText variant="caption" color="link" style={{ textAlign: 'center' }}>
                   {addLabel}
                 </MGText>
               </>
@@ -150,7 +150,7 @@ export default function ProfileGallery({
         ) : null}
       </View>
       {photoIds.length === 0 ? (
-        <View style={{ gap: spacing.xs }}>
+        <View style={{ gap: space[1] }}>
           <MGText variant="body" color="secondary">{emptyTitle}</MGText>
           {emptyDescription ? <MGText variant="caption" color="secondary">{emptyDescription}</MGText> : null}
         </View>

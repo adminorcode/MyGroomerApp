@@ -1,10 +1,10 @@
 import { ReactNode, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
-import { Bone, Cake, Dog, FileText, LucideIcon, MapPin, Phone, Scale } from 'lucide-react-native'
 import { RouteProp } from '@react-navigation/core'
+import { CompositeNavigationProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { ProviderRequestsStackParamList } from '../../navigation/types'
+import { ProviderRequestsStackParamList, RootParamList } from '../../navigation/types'
 import {
   MGBadge,
   MGBadgeTone,
@@ -17,31 +17,37 @@ import {
   MGText,
   MGTextField,
 } from '../../design-system/components'
-import MGAvatar from '../../design-system/components/MGAvatar'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
+import { useOpenBookingConversation } from '../../hooks/useBooking'
 import { useRequestProfile, useSaveAnamnesisNote } from '../../hooks/useRequestProfile'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { motion } from '../../design-system/tokens'
+import { layout } from '../../constants/theme'
+import PetCareSection from '../../components/pet/PetCareSection'
 import { petSizeLabel, petSpeciesLabel } from '../../types/pet.types'
-import { RequestProfile } from '../../types/requestProfile.types'
 import { formatMoney } from '../../utils/formatMoney'
 import { formatWeightLabel } from '../../utils/weight'
 import { formatDisplayPhone } from '../../utils/formatPhone'
 import { getErrorMessage } from '../../utils/error'
 import { requestDateLabel } from './requestsModel'
+import { FactGrid, InfoSection, IconLine, PetAvatar, StatusBadge, StatusBadgeConfig, TaskHeader, formatAgeYears } from './providerDetailParts'
 
 type Props = {
-  navigation: StackNavigationProp<ProviderRequestsStackParamList, 'ProviderRequestProfile'>
+  navigation: CompositeNavigationProp<
+    StackNavigationProp<ProviderRequestsStackParamList, 'ProviderRequestProfile'>,
+    StackNavigationProp<RootParamList>
+  >
   route: RouteProp<ProviderRequestsStackParamList, 'ProviderRequestProfile'>
 }
 
-const STATUS: Record<string, { label: string, tone: MGBadgeTone }> = {
-  pending_confirmation: { label: 'Pendente', tone: 'pending' },
-  confirmed: { label: 'Aceita', tone: 'confirmed' },
-  en_route: { label: 'Em deslocamento', tone: 'info' },
-  in_progress: { label: 'Em andamento', tone: 'info' },
-  completed: { label: 'Concluído', tone: 'success' },
-  cancelled: { label: 'Cancelado', tone: 'neutral' },
+// Na ficha, a reserva confirmada é "Aceita" (o grupo da solicitação), como antes.
+const STATUS: Record<string, StatusBadgeConfig> = {
+  pending_confirmation: { label: 'Pendente', tone: 'info', icon: 'clock-3' },
+  confirmed: { label: 'Aceita', tone: 'confirmed', icon: 'check' },
+  en_route: { label: 'Em deslocamento', tone: 'info', icon: 'navigation' },
+  in_progress: { label: 'Em andamento', tone: 'info', icon: 'navigation' },
+  completed: { label: 'Concluído', tone: 'success', icon: 'badge-check' },
+  cancelled: { label: 'Cancelado', tone: 'neutral', icon: 'ban' },
 }
 
 function shown(value?: string | null) {
@@ -55,89 +61,24 @@ function previousLabel(count: number) {
   return `${count} atendimentos anteriores com você`
 }
 
-function vaccinationLabel(value: boolean | null | undefined) {
-  if (value === true) return 'Em dia'
-  if (value === false) return 'Não está em dia'
-  return 'Não informado'
-}
-
-function formatAge(years?: number | null) {
-  if (years == null || !Number.isFinite(years)) return 'Não informado'
-  if (years === 1) return '1 ano'
-  return `${years} anos`
-}
-
-type SectionProps = { icon: Parameters<typeof MGIcon>[0]['name'], title: string, iconColor?: string, children: ReactNode }
-
-function ProfileSection({ icon, title, iconColor, children }: SectionProps) {
-  const { colors, spacing } = useMGTheme()
-  return (
-    <View role="group" accessibilityLabel={title} style={{ marginBottom: spacing.md }}>
-      <MGCard padding={spacing.md}>
-        <View style={[styles.sectionHead, { gap: spacing.sm, marginBottom: spacing.md }]}>
-          <MGIcon name={icon} size={20} color={iconColor ?? colors.action.primary} />
-          <MGText variant="title">{title}</MGText>
-        </View>
-        {children}
-      </MGCard>
-    </View>
-  )
-}
-
-type FactProps = { icon: LucideIcon, label: string, value: string, iconColor?: string, style?: StyleProp<ViewStyle> }
-
-function ProfileFact({ icon: Icon, label, value, iconColor, style }: FactProps) {
-  const { colors, spacing } = useMGTheme()
-  const missing = value === 'Não informado' || value === 'Não informada' || value === 'Nenhuma observação'
-  return (
-    <View style={[styles.fact, { gap: spacing.sm }, style]}>
-      <Icon size={18} color={iconColor ?? colors.action.primary} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <MGText variant="caption" color="secondary">{label}</MGText>
-        <MGText variant="body" color={missing ? 'secondary' : 'primary'}>{value}</MGText>
-      </View>
-    </View>
-  )
-}
-
-function AnamnesisLine({ label, value }: { label: string, value: string }) {
-  const missing = value === 'Não informado'
-  return (
-    <View style={styles.lineBlock}>
-      <MGText variant="caption" color="secondary">{label}</MGText>
-      <MGText variant="body" color={missing ? 'secondary' : 'primary'}>{value}</MGText>
-    </View>
-  )
-}
-
 export default function ProviderRequestProfileScreen({ navigation, route }: Props) {
   const { bookingId } = route.params
-  const { colors, spacing } = useMGTheme()
+  const { colors, space } = useMGTheme()
   const profile = useRequestProfile(bookingId)
   const storedPetPhoto = useAuthorizedImage(
     profile.data?.pet?.photo_id ? `/providers/requests/${bookingId}/pet-photo?v=${profile.data.pet.photo_id}` : null,
   )
   const saveNote = useSaveAnamnesisNote(bookingId)
+  const openConversation = useOpenBookingConversation()
   const [draft, setDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-
-  const header = (
-    <View style={[styles.header, { paddingHorizontal: spacing.base, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={() => navigation.goBack()} hitSlop={8} style={styles.back}>
-        <MGIcon name="arrow-left" size={24} color={colors.action.primary} />
-      </Pressable>
-      <View style={{ flex: 1, gap: spacing.xs }}>
-        <MGText variant="heading2" accessibilityRole="header">Ficha do atendimento</MGText>
-        <MGText variant="bodySmall" color="secondary">Pet, tutor e cuidados para este atendimento</MGText>
-      </View>
-    </View>
-  )
+  const [chatError, setChatError] = useState<string | null>(null)
 
   const frame = (children: ReactNode) => (
-    <View style={{ flex: 1, backgroundColor: colors.surface.canvas, alignItems: 'center' }}>
-      <View style={{ flex: 1, width: '100%', maxWidth: 720 }}>
-        {header}
+    <View style={{ flex: 1, backgroundColor: colors.surface.canvas }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }}>
+        <TaskHeader title="Ficha do atendimento" onBack={() => navigation.goBack()} />
         {children}
       </View>
     </View>
@@ -153,7 +94,7 @@ export default function ProviderRequestProfileScreen({ navigation, route }: Prop
 
   if (profile.isError || !profile.data) {
     return frame(
-      <View style={[styles.centered, { paddingHorizontal: spacing.lg }]}>
+      <View style={[styles.centered, { paddingHorizontal: space[5] }]}>
         <MGErrorState message="Não foi possível carregar a ficha." onRetry={() => { void profile.refetch() }} />
       </View>,
     )
@@ -171,8 +112,9 @@ export default function ProviderRequestProfileScreen({ navigation, route }: Prop
       : trimmed.length > 1000
         ? 'A nota deve ter no máximo 1000 caracteres.'
         : undefined
-  const status = STATUS[data.booking.booking_status] ?? { label: data.booking.booking_status, tone: 'neutral' as MGBadgeTone }
+  const status = STATUS[data.booking.booking_status] ?? { label: data.booking.booking_status, tone: 'neutral' as MGBadgeTone, icon: 'info' as const }
   const petName = pet?.name?.trim() || 'Pet não informado'
+  const tutorName = data.customer.name.trim() || 'Tutor não informado'
 
   const submit = async () => {
     if (!pet || noteError || saveNote.isPending) return
@@ -187,38 +129,35 @@ export default function ProviderRequestProfileScreen({ navigation, route }: Prop
     }
   }
 
+  const openChat = async () => {
+    setChatError(null)
+    try {
+      const response = await openConversation.mutateAsync(bookingId)
+      navigation.navigate('Chat', { conversationId: response.data.id, otherName: data.customer.name })
+    } catch (error) {
+      setChatError(getErrorMessage(error))
+    }
+  }
+
   return frame(
     <KeyboardAwareScrollView
-      contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: spacing.xl }}
+      contentContainerStyle={{ paddingHorizontal: space[4], paddingBottom: space[6], gap: space[2] }}
       enableOnAndroid
       extraScrollHeight={80}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {/* CMP-04 / R2: bloco do pet em rosa suave; texto primário sobre pinkSubtle (R5). */}
-      <MGCard variant="pink" padding={spacing.md} style={{ marginBottom: spacing.md }}>
-        <View style={[styles.hero, { gap: spacing.md }]}>
-          <View style={[styles.avatarRing, { backgroundColor: colors.surface.default }]}>
-            <MGAvatar uri={storedPetPhoto ?? pet?.photo_url} name={petName} kind="pet" size={72} />
-          </View>
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <View style={styles.heroTitle}>
-              <MGText variant="title" style={{ flex: 1 }}>{petName}</MGText>
-              <MGBadge label={status.label} tone={status.tone} />
+      <MGCard padding={space[4]}>
+        <View style={[styles.hero, { gap: space[4] }]}>
+          <PetAvatar uri={storedPetPhoto ?? pet?.photo_url} name={petName} size={64} />
+          <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
+            <View style={[styles.heroTitle, { gap: space[2] }]}>
+              <MGText variant="subheading" style={{ flex: 1, minWidth: 0 }}>{petName}</MGText>
+              <StatusBadge config={status} />
             </View>
-            <MGText variant="bodySmall">Tutor: {data.customer.name.trim() || 'Tutor não informado'}</MGText>
-            <View style={[styles.line, { gap: spacing.sm }]}>
-              <MGIcon name="scissors" size={16} color={colors.action.primary} />
-              <MGText variant="bodySmall" style={{ flex: 1 }}>{data.booking.service_name || 'Serviço'}</MGText>
-            </View>
-            <View style={[styles.line, { gap: spacing.sm }]}>
-              <MGIcon name="calendar-days" size={16} color={colors.brand.teal} />
-              <MGText variant="bodySmall" style={{ flex: 1 }}>{requestDateLabel(data.booking.scheduled_at)}</MGText>
-            </View>
-            <View style={[styles.line, { gap: spacing.sm }]}>
-              <MGIcon name="map-pin" size={16} color={colors.brand.teal} />
-              <MGText variant="bodySmall" style={{ flex: 1 }}>{shown(data.booking.customer_location)}</MGText>
-            </View>
+            <MGText variant="bodySmall" color="secondary">Tutor: {tutorName}</MGText>
+            <IconLine icon="scissors">{data.booking.service_name || 'Serviço'}</IconLine>
+            <IconLine icon="calendar-days">{requestDateLabel(data.booking.scheduled_at)}</IconLine>
           </View>
         </View>
       </MGCard>
@@ -226,151 +165,161 @@ export default function ProviderRequestProfileScreen({ navigation, route }: Prop
       <MGButton
         label="Ver agendamento"
         variant="secondary"
+        size="sm"
+        iconRight={<MGIcon name="chevron-right" size={16} color={colors.action.link} />}
         onPress={() => navigation.navigate('ProviderBookingDetail', { bookingId })}
-        style={{ marginBottom: spacing.md }}
       />
 
-      <ProfileSection icon="paw-print" title="Dados do pet">
-        {pet ? (
-          <View style={[styles.grid, { gap: spacing.md }]}>
-            <ProfileFact icon={Dog} label="Espécie" value={petSpeciesLabel(pet.species)} style={styles.factGridItem} />
-            <ProfileFact icon={Dog} label="Porte" value={petSizeLabel(pet.size)} style={styles.factGridItem} />
-            <ProfileFact icon={Bone} label="Raça" value={pet.breed.trim() || 'Não informada'} style={styles.factGridItem} />
-            <ProfileFact icon={Cake} label="Idade" value={formatAge(pet.age_years)} style={styles.factGridItem} />
-            <ProfileFact icon={Scale} label="Peso" value={formatWeightLabel(pet.weight_kg)} style={styles.factGridItem} />
-            <ProfileFact icon={FileText} label="Observações" value={pet.notes?.trim() || 'Nenhuma observação'} style={styles.factWide} />
-          </View>
-        ) : <MGText variant="body">Pet não informado</MGText>}
-      </ProfileSection>
+      <InfoSection title="Pet">
+        <MGCard padding={space[4]}>
+          {pet ? (
+            <FactGrid facts={[
+              { label: 'Espécie', value: petSpeciesLabel(pet.species) },
+              { label: 'Porte', value: petSizeLabel(pet.size) },
+              { label: 'Raça', value: pet.breed.trim() || 'Não informada' },
+              { label: 'Idade', value: formatAgeYears(pet.age_years) },
+              { label: 'Peso', value: formatWeightLabel(pet.weight_kg) },
+            ]} />
+          ) : <MGText variant="body" color="secondary">Pet não informado</MGText>}
+        </MGCard>
+      </InfoSection>
 
-      <ProfileSection icon="badge-check" title="Dados do tutor" iconColor={colors.brand.teal}>
-        <View style={[styles.twoColumns, { gap: spacing.md }]}>
-          <View style={styles.column}>
-            <ProfileFact icon={Phone} label="Telefone" value={data.customer.phone_number ? formatDisplayPhone(data.customer.phone_number) : 'Não informado'} />
-          </View>
-          <View style={styles.column}>
-            <ProfileFact icon={MapPin} iconColor={colors.brand.teal} label="Endereço" value={shown(data.booking.customer_location)} />
-          </View>
-        </View>
-        <MGText variant="body" style={{ marginTop: spacing.md }}>{previousLabel(data.customer.previous_bookings_with_provider)}</MGText>
-      </ProfileSection>
-
-      <ProfileSection icon="file-text" title="Anamnese">
+      <View>
         {data.anamnesis ? (
-          <View style={{ gap: spacing.md }}>
-            <AnamnesisLine label="Alergias" value={shown(data.anamnesis.allergies)} />
-            <AnamnesisLine label="Medicamentos em uso" value={shown(data.anamnesis.medications)} />
-            <AnamnesisLine label="Condições de saúde" value={shown(data.anamnesis.health_conditions)} />
-            <AnamnesisLine label="Vacinação em dia" value={vaccinationLabel(data.anamnesis.vaccination_up_to_date)} />
-            <AnamnesisLine label="Comportamento" value={shown(data.anamnesis.behavior)} />
-            <AnamnesisLine label="Cuidados especiais" value={shown(data.anamnesis.special_care)} />
-          </View>
-        ) : <MGText variant="body">Pet não informado</MGText>}
-      </ProfileSection>
-
-      <ProfileSection icon="file-text" title="Suas notas">
-        {pet ? (
-          <View>
-            <MGTextField
-              label="Nota"
-              accessibilityLabel="Nota"
-              value={note}
-              onChangeText={(value) => {
-                setDraft(value)
-                setSaved(false)
-                setSaveError(null)
-              }}
-              multiline
-              error={noteError}
-              style={styles.noteInput}
-            />
-            <MGText variant="caption" color="secondary" style={{ marginBottom: spacing.sm }}>{`${note.length}/1000`}</MGText>
-            {saveError ? (
-              <MGText variant="bodySmall" color="error" accessibilityRole="alert" style={{ marginBottom: spacing.sm }}>{saveError}</MGText>
-            ) : null}
-            {saved ? (
-              <MGEnter duration={motion.success}>
-                <MGText variant="bodySmall" color="success" accessibilityRole="alert" style={{ marginBottom: spacing.sm }}>Nota salva.</MGText>
-              </MGEnter>
-            ) : null}
-            <MGButton
-              label="Salvar nota"
-              onPress={() => { void submit() }}
-              loading={saveNote.isPending}
-              disabled={Boolean(noteError) || saveNote.isPending}
-            />
-            {data.notes.length === 0 ? (
-              <MGEmptyState title="Você ainda não registrou notas deste pet." />
-            ) : (
-              <View style={{ marginTop: spacing.md, gap: spacing.md }}>
-                {data.notes.map(item => (
-                  <View key={item.id} style={{ gap: spacing.xs }}>
-                    <MGText variant="caption" color="secondary">{requestDateLabel(item.created_at)}</MGText>
-                    <MGText variant="body">{item.note}</MGText>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
+          <InfoSection title="Saúde e cuidados" titleInside>
+            <PetCareSection vaccinationStatus={data.anamnesis.vaccination_status} care={data.anamnesis} />
+          </InfoSection>
         ) : (
-          <View style={{ gap: spacing.sm }}>
-            <MGText variant="body">Pet não informado</MGText>
-            <MGTextField
-              label="Nota"
-              accessibilityLabel="Nota"
-              value=""
-              editable={false}
-              helperText="Este agendamento não tem pet para receber a nota."
-            />
-            <MGButton label="Salvar nota" disabled />
+          <View style={{ gap: space[2] }}>
+            <InfoSection title="Saúde e cuidados">
+              <MGCard padding={space[4]}><MGText variant="body" color="secondary">Pet não informado</MGText></MGCard>
+            </InfoSection>
           </View>
         )}
-      </ProfileSection>
+      </View>
 
-      <ProfileSection icon="calendar-days" title="Histórico">
-        {!pet ? (
-          <MGText variant="body">Pet não informado</MGText>
-        ) : data.history.length === 0 ? (
-          <MGEmptyState title="Primeiro atendimento deste pet." />
-        ) : (
-          <View style={{ gap: spacing.md }}>
-            {data.history.map(item => (
-              <View key={item.booking_id} style={{ gap: spacing.xs }}>
-                <View style={[styles.heroTitle, { gap: spacing.sm }]}>
-                  <MGText variant="body" style={{ flex: 1 }}>{requestDateLabel(item.completed_at)}</MGText>
-                  {/* R6: "Você" identifica o próprio atendimento; não é status, então não usa a cor de pendência. */}
-                  {item.own ? <MGBadge label="Você" tone="info" /> : null}
+      <InfoSection title="Tutor">
+        <MGCard padding={space[4]}>
+          <FactGrid facts={[
+            { label: 'Telefone', value: data.customer.phone_number ? formatDisplayPhone(data.customer.phone_number) : 'Não informado', wide: true },
+            { label: 'Endereço', value: shown(data.booking.customer_location), wide: true },
+          ]} />
+          <MGText variant="bodySmall" color="secondary" style={{ marginTop: space[3] }}>{previousLabel(data.customer.previous_bookings_with_provider)}</MGText>
+        </MGCard>
+      </InfoSection>
+
+      <InfoSection title="Suas notas">
+        <MGCard padding={space[4]}>
+          {pet ? (
+            <View>
+              <MGTextField
+                label="Nota"
+                accessibilityLabel="Nota"
+                value={note}
+                onChangeText={(value) => {
+                  setDraft(value)
+                  setSaved(false)
+                  setSaveError(null)
+                }}
+                multiline
+                // O erro aparece depois da primeira edição; Salvar nota fica desabilitado desde o início.
+                error={draft === null ? undefined : noteError}
+                style={styles.noteInput}
+              />
+              <MGText variant="caption" color="secondary" style={{ marginBottom: space[2] }}>{`${note.length}/1000`}</MGText>
+              {saveError ? (
+                <MGText variant="bodySmall" color="error" accessibilityRole="alert" style={{ marginBottom: space[2] }}>{saveError}</MGText>
+              ) : null}
+              {saved ? (
+                <MGEnter duration={motion.success}>
+                  <MGText variant="bodySmall" color="success" accessibilityRole="alert" style={{ marginBottom: space[2] }}>Nota salva.</MGText>
+                </MGEnter>
+              ) : null}
+              <MGButton
+                label="Salvar nota"
+                onPress={() => { void submit() }}
+                loading={saveNote.isPending}
+                disabled={Boolean(noteError) || saveNote.isPending}
+              />
+              {data.notes.length === 0 ? (
+                <MGEmptyState title="Você ainda não registrou notas deste pet." />
+              ) : (
+                <View style={{ marginTop: space[3], gap: space[3] }}>
+                  {data.notes.map(item => (
+                    <View key={item.id} style={{ gap: space[1] }}>
+                      <MGText variant="caption" color="secondary">{requestDateLabel(item.created_at)}</MGText>
+                      <MGText variant="body">{item.note}</MGText>
+                    </View>
+                  ))}
                 </View>
-                <MGText variant="body">{item.service_name}</MGText>
-                <MGText variant="bodySmall" color="secondary">{item.provider_name}</MGText>
-                {item.own && item.price != null ? <MGText variant="body" color="money">{formatMoney(item.price)}</MGText> : null}
-              </View>
-            ))}
-          </View>
-        )}
-      </ProfileSection>
-      <MGCard variant="teal">
-        <MGText variant="bodySmall">As informações do pet ajudam você a oferecer um atendimento mais seguro e personalizado.</MGText>
-      </MGCard>
+              )}
+            </View>
+          ) : (
+            <View style={{ gap: space[2] }}>
+              <MGText variant="body">Pet não informado</MGText>
+              <MGTextField
+                label="Nota"
+                accessibilityLabel="Nota"
+                value=""
+                editable={false}
+                helperText="Este agendamento não tem pet para receber a nota."
+              />
+              <MGButton label="Salvar nota" disabled />
+            </View>
+          )}
+        </MGCard>
+      </InfoSection>
+
+      <InfoSection title="Histórico">
+        <MGCard padding={space[4]}>
+          {!pet ? (
+            <MGText variant="body">Pet não informado</MGText>
+          ) : data.history.length === 0 ? (
+            <MGEmptyState title="Primeiro atendimento deste pet." />
+          ) : (
+            <View style={{ gap: space[3] }}>
+              {data.history.map(item => (
+                <View key={item.booking_id} style={{ gap: space[1] }}>
+                  <View style={[styles.heroTitle, { gap: space[2] }]}>
+                    <MGText variant="body" style={{ flex: 1 }}>{requestDateLabel(item.completed_at)}</MGText>
+                    {/* R6: "Você" identifica o próprio atendimento; não é status. */}
+                    {item.own ? <MGBadge label="Você" tone="info" /> : null}
+                  </View>
+                  <MGText variant="body">{item.service_name}</MGText>
+                  <MGText variant="bodySmall" color="secondary">{item.provider_name}</MGText>
+                  {item.own && item.price != null ? <MGText variant="body" color="support">{formatMoney(item.price)}</MGText> : null}
+                </View>
+              ))}
+            </View>
+          )}
+        </MGCard>
+      </InfoSection>
+
+      {chatError ? (
+        <MGText variant="bodySmall" color="error" accessibilityRole="alert" style={{ marginTop: space[2] }}>{chatError}</MGText>
+      ) : null}
+      <View style={{ marginTop: space[2] }}>
+        <MGButton
+          label="Mensagens"
+          accessibilityLabel={`Mensagens com ${tutorName}`}
+          variant="secondary"
+          size="lg"
+          iconLeft={<MGIcon name="message-circle" size={18} color={colors.action.link} />}
+          onPress={() => { void openChat() }}
+          loading={openConversation.isPending}
+          disabled={openConversation.isPending}
+        />
+      </View>
+      <MGText variant="caption" color="secondary" style={{ marginTop: space[2], textAlign: 'center' }}>
+        As informações do pet ajudam você a oferecer um atendimento mais seguro e personalizado.
+      </MGText>
     </KeyboardAwareScrollView>,
   )
 }
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center' },
-  back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hero: { flexDirection: 'row', alignItems: 'flex-start' },
-  avatarRing: { borderRadius: 999, padding: 3 },
-  heroTitle: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  line: { flexDirection: 'row', alignItems: 'flex-start' },
-  sectionHead: { flexDirection: 'row', alignItems: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  twoColumns: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
-  column: { flex: 1, minWidth: 140 },
-  fact: { flexDirection: 'row', alignItems: 'flex-start' },
-  factGridItem: { width: '48%', minWidth: 140 },
-  factWide: { width: '100%' },
-  lineBlock: { gap: 2 },
+  heroTitle: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
   noteInput: { minHeight: 120, textAlignVertical: 'top' },
 })

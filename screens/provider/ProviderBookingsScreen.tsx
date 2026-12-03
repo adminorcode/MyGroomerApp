@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, ScrollView, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { MGButton, MGCard, MGChip, MGDisclosure, MGDisclosureChevron, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../design-system/components'
+import { MGButton, MGChip, MGDisclosure, MGDisclosureChevron, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../design-system/components'
 import { AgendaAppointmentCard } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useCreateAgendaBlock, useDeleteAgendaBlock, useProviderAgenda } from '../../hooks/useAgenda'
@@ -46,7 +46,8 @@ type Row =
   | { key: string, at: string, kind: 'manual', interval: AgendaInterval }
 
 export default function ProviderBookingsScreen({ navigation }: Props) {
-  const { colors, spacing } = useMGTheme()
+  const { colors, space, radius, fonts } = useMGTheme()
+  const kpiStyle = { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: colors.support.strong, fontVariant: ['tabular-nums' as const] }
   const [view, setView] = useState<AgendaView>('today')
   const [filter, setFilter] = useState<AgendaFilter>('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -99,77 +100,93 @@ export default function ProviderBookingsScreen({ navigation }: Props) {
     }
   }
 
+  const blockAction = (
+    <View style={{ gap: space[2] }}>
+      {blockError ? <MGText variant="bodySmall" color="error" accessibilityRole="alert">{blockError}</MGText> : null}
+      <MGButton
+        label="Bloquear horário"
+        variant="secondary"
+        size="lg"
+        iconLeft={<MGIcon name="ban" size={20} color={colors.action.link} />}
+        onPress={() => { setBlockError(null); setSheetOpen(true) }}
+      />
+    </View>
+  )
+
   return (
-    <MGScreen
-      header="teal"
-      headerSlot={<MGText variant="heading2" accessibilityRole="header">Agenda do profissional</MGText>}
-    >
-      <View style={{ flex: 1, width: '100%', maxWidth: 720, paddingTop: spacing.md }}>
-        <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md }}>
+    <MGScreen>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: space[2], paddingBottom: space[6], gap: space[3] }}
+        showsVerticalScrollIndicator={false}
+      >
+        <MGText variant="heading" accessibilityRole="header">Agenda do profissional</MGText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {VIEWS.map(item => (
-            <View key={item.id} style={{ flex: 1 }}>
-              <MGChip
-                label={item.label}
-                density="compact"
-                selected={view === item.id}
-                onPress={() => setView(item.id)}
-              />
-            </View>
+            <MGChip
+              key={item.id}
+              label={item.label}
+              size="sm"
+              selected={view === item.id}
+              onPress={() => setView(item.id)}
+            />
           ))}
         </View>
 
         {view === 'today' && agenda.data ? (
-          <MGCard variant="teal" padding={spacing.md} style={{ marginBottom: spacing.md }}>
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
-              <View accessible accessibilityLabel={visitLabel(summary.visits)} style={{ flex: 1, gap: spacing.xs }}>
-                <MGIcon name="calendar-days" color={colors.action.secondary} />
-                <MGText variant="title">{summary.visits}</MGText>
-                <MGText variant="caption">{summary.visits === 1 ? 'atendimento' : 'atendimentos'}</MGText>
-              </View>
-              <View accessible accessibilityLabel={pendingLabel(summary.pending)} style={{ flex: 1, gap: spacing.xs }}>
-                <MGIcon name="file-text" color={colors.feedback.warning} />
-                <MGText variant="title">{summary.pending}</MGText>
-                <MGText variant="caption">{summary.pending === 1 ? 'solicitação pendente' : 'solicitações pendentes'}</MGText>
-              </View>
-              <View accessible accessibilityLabel={summary.upcoming ? `Próximo às ${clockInSaoPaulo(summary.upcoming.scheduled_at)}, ${summary.upcoming.service_name ?? 'serviço'}` : 'Não há próximo horário'} style={{ flex: 1, gap: spacing.xs }}>
-                <MGIcon name="clock-3" color={colors.action.secondary} />
-                {summary.upcoming ? <MGText variant="caption">próximo às</MGText> : null}
-                <MGText variant="title">{summary.upcoming ? clockInSaoPaulo(summary.upcoming.scheduled_at) : '—'}</MGText>
-                <MGText variant="caption" numberOfLines={2}>{summary.upcoming ? (summary.upcoming.service_name ?? 'Serviço') : 'Não há próximo horário'}</MGText>
-              </View>
+          <View
+            style={{ flexDirection: 'row', gap: space[3], padding: space[4], borderRadius: radius.lg, backgroundColor: colors.surface.supportSubtle }}
+          >
+            <View accessible accessibilityLabel={visitLabel(summary.visits)} style={{ flex: 1, gap: space[0.5] }}>
+              <MGText style={kpiStyle}>{summary.visits}</MGText>
+              <MGText variant="caption">{summary.visits === 1 ? 'atendimento hoje' : 'atendimentos hoje'}</MGText>
             </View>
-          </MGCard>
+            <View accessible accessibilityLabel={pendingLabel(summary.pending)} style={{ flex: 1, gap: space[0.5] }}>
+              <MGText style={kpiStyle}>{summary.pending}</MGText>
+              <MGText variant="caption">{summary.pending === 1 ? 'solicitação pendente hoje' : 'solicitações pendentes hoje'}</MGText>
+            </View>
+            <View accessible accessibilityLabel={summary.upcoming ? `Próximo às ${clockInSaoPaulo(summary.upcoming.scheduled_at)}, ${summary.upcoming.service_name ?? 'serviço'}` : 'Não há próximo horário'} style={{ flex: 1, gap: space[0.5] }}>
+              <MGText style={kpiStyle}>{summary.upcoming ? clockInSaoPaulo(summary.upcoming.scheduled_at) : '—'}</MGText>
+              <MGText variant="caption" numberOfLines={2}>{summary.upcoming ? `próximo · ${summary.upcoming.service_name ?? 'Serviço'}` : 'Não há próximo horário'}</MGText>
+            </View>
+          </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm }}>
-          <MGText variant="title" style={{ flex: 1 }}>{window.label}</MGText>
-          <MGButton
-            label="Filtrar"
-            variant="secondary"
-            fullWidth={false}
-            onPress={() => setFiltersOpen(open => !open)}
-            accessibilityState={{ expanded: filtersOpen }}
-            aria-expanded={filtersOpen}
-            aria-controls={filtersOpen ? 'agenda-filter-panel' : undefined}
-            iconRight={<MGDisclosureChevron expanded={filtersOpen} size={16} color={colors.action.primaryOutline} />}
-          />
-        </View>
-        <MGDisclosure open={filtersOpen} nativeID="agenda-filter-panel">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md }}>
-            {FILTERS.map(item => (
-              <MGChip
-                key={item.id}
-                label={item.label}
-                selected={filter === item.id}
-                onPress={() => setFilter(item.id)}
-              />
-            ))}
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+            <MGText variant="subheading" accessibilityRole="header" style={{ flex: 1 }}>{window.label}</MGText>
+            <MGButton
+              label="Filtrar"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => setFiltersOpen(open => !open)}
+              accessibilityState={{ expanded: filtersOpen }}
+              aria-expanded={filtersOpen}
+              aria-controls={filtersOpen ? 'agenda-filter-panel' : undefined}
+              iconLeft={<MGIcon name="sliders-horizontal" size={16} color={colors.action.link} />}
+              iconRight={<MGDisclosureChevron expanded={filtersOpen} size={16} color={colors.action.link} />}
+            />
           </View>
-        </MGDisclosure>
+          <MGDisclosure open={filtersOpen} nativeID="agenda-filter-panel">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingTop: space[2] }}>
+              {FILTERS.map(item => (
+                <MGChip
+                  key={item.id}
+                  label={item.label}
+                  size="sm"
+                  selected={filter === item.id}
+                  onPress={() => setFilter(item.id)}
+                />
+              ))}
+            </View>
+          </MGDisclosure>
+        </View>
 
         {loading ? (
-          <View accessibilityRole="progressbar" accessibilityLabel="Carregando agenda" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <View accessibilityRole="progressbar" accessibilityLabel="Carregando agenda" style={{ paddingVertical: space[10], alignItems: 'center', justifyContent: 'center', gap: space[2] }}>
             <ActivityIndicator size="large" color={colors.action.primary} />
+            <MGText variant="bodySmall" color="secondary">Carregando agenda</MGText>
           </View>
         ) : agenda.isError ? (
           <MGErrorState message="Não foi possível carregar a agenda." onRetry={() => { void agenda.refetch() }} />
@@ -178,10 +195,10 @@ export default function ProviderBookingsScreen({ navigation }: Props) {
         ) : filterEmpty ? (
           <MGEmptyState title="Nenhum atendimento" description="O filtro não encontrou atendimentos." />
         ) : (
-          <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }} showsVerticalScrollIndicator={false}>
+          <View>
             {groups.map(group => (
               <View key={group.key}>
-                {group.title ? <MGText variant="label" style={{ marginBottom: spacing.sm, marginTop: spacing.sm }}>{group.title}</MGText> : null}
+                {group.title ? <MGText variant="label" color="secondary" style={{ marginBottom: space[2], marginTop: space[2] }}>{group.title}</MGText> : null}
                 {group.rows.map(row => {
                   if (row.kind === 'appointment') {
                     const item = row.appointment
@@ -204,39 +221,59 @@ export default function ProviderBookingsScreen({ navigation }: Props) {
                   const end = clockInSaoPaulo(row.interval.ends_at)
                   const title = row.kind === 'block' ? 'Horário bloqueado' : 'Encaixe manual'
                   return (
-                    <MGCard key={row.key} padding={spacing.md} style={{ marginBottom: spacing.sm, gap: spacing.sm }}>
-                      <MGText variant="title">{title}</MGText>
-                      <MGText variant="bodySmall" color="secondary">{start} – {end}</MGText>
+                    <View
+                      key={row.key}
+                      accessible={row.kind !== 'block'}
+                      accessibilityLabel={`${title} das ${start} às ${end}`}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: space[3],
+                        marginBottom: space[2],
+                        paddingHorizontal: space[3],
+                        paddingVertical: space[2],
+                        minHeight: 56,
+                        borderRadius: radius.lg,
+                        borderWidth: 1,
+                        borderStyle: 'dashed',
+                        borderColor: colors.border.control,
+                        backgroundColor: colors.state.disabledSurface,
+                      }}
+                    >
+                      <MGText style={{ width: 52, fontSize: 18, lineHeight: 24, fontFamily: fonts.display, color: colors.text.primary, fontVariant: ['tabular-nums'] }}>{start}</MGText>
+                      <View style={{ flex: 1, minWidth: 140, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                        <MGIcon name={row.kind === 'block' ? 'ban' : 'clock-3'} size={18} color={colors.text.secondary} />
+                        <MGText variant="bodySmall" style={{ flex: 1 }}>{title} · até {end}</MGText>
+                      </View>
                       {row.kind === 'block' ? (
                         <MGButton
                           label="Desbloquear"
-                          variant="secondary"
+                          variant="tertiary"
+                          size="sm"
                           fullWidth={false}
                           loading={removeBlock.isPending && removeBlock.variables === row.interval.id}
                           accessibilityLabel={`Desbloquear ${start}`}
                           onPress={() => { void removeBlock.mutateAsync(row.interval.id) }}
                         />
                       ) : null}
-                    </MGCard>
+                    </View>
                   )
                 })}
               </View>
             ))}
-          </ScrollView>
+          </View>
         )}
 
-        <View style={{ paddingTop: spacing.sm, paddingBottom: spacing.base }}>
-          {blockError ? <MGText variant="caption" color="error" style={{ marginBottom: spacing.sm }}>{blockError}</MGText> : null}
-          <MGButton label="Bloquear horário" onPress={() => { setBlockError(null); setSheetOpen(true) }} />
-        </View>
-        <BlockTimeSheet
-          visible={sheetOpen}
-          initialDate={initialBlockDate(window.from, window.to)}
-          submitting={createBlock.isPending}
-          onClose={() => setSheetOpen(false)}
-          onConfirm={(starts, ends) => { void confirmBlock(starts, ends) }}
-        />
-      </View>
+        {loading ? null : blockAction}
+      </ScrollView>
+      <BlockTimeSheet
+        visible={sheetOpen}
+        initialDate={initialBlockDate(window.from, window.to)}
+        submitting={createBlock.isPending}
+        onClose={() => setSheetOpen(false)}
+        onConfirm={(starts, ends) => { void confirmBlock(starts, ends) }}
+      />
     </MGScreen>
   )
 }

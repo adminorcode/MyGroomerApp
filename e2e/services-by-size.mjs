@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import {
+  apiUrl,
   checkContrast,
   evidenceFile,
   fillServiceAddress,
@@ -20,7 +21,7 @@ require(path.join(apiRoot, 'node_modules/dotenv')).config({ path: path.join(apiR
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 const bcrypt = require(path.join(apiRoot, 'node_modules/bcrypt'))
 
-const api = 'http://127.0.0.1:3000/api/v1'
+const api = `${apiUrl}/api/v1`
 const password = 'admin'
 const session = startRun({
   command: 'node e2e/services-by-size.mjs',
@@ -144,29 +145,30 @@ async function run() {
 
     mode = 'delay'
     await page.getByRole('button', { name: 'Tentar novamente' }).click()
-    await page.getByLabel('Carregando').waitFor({ timeout: 5000 })
+    await page.getByLabel('Carregando').filter({ visible: true }).first().waitFor({ timeout: 5000 })
     check('carregando', true)
     mode = 'pass'
-    await page.getByText('Dados do serviço', { exact: true }).waitFor({ timeout: 15000 })
-    await visibleAgainstBackground(page, 'Dados do serviço', 'tema claro em 390')
+    // Plano 057: o groomer do seed já configurou, então a aba abre "Serviços e preços" (sem passos).
+    await page.getByText('Serviços e preços', { exact: true }).first().waitFor({ timeout: 15000 })
+    await visibleAgainstBackground(page, 'Serviços e preços', 'tema claro em 390')
     await page.setViewportSize({ width: 1440, height: 900 })
-    await visibleAgainstBackground(page, 'Dados do serviço', 'tema claro em 1440')
+    await visibleAgainstBackground(page, 'Serviços e preços', 'tema claro em 1440')
     await page.setViewportSize({ width: 390, height: 844 })
 
     const body = await page.locator('body').innerText()
-    check('AC-06 tipo no cardápio', body.includes('Tipo: Groomer'))
-    check('AC-02 preços e durações iniciais', body.includes('Pequeno') && body.includes('80,00') && body.includes('40 min') && body.includes('60 min') && body.includes('90 min'))
-    const continueButton = page.getByRole('button', { name: 'Continuar' })
-    check('cardápio completo habilita Continuar', !(await disabled(continueButton)))
+    check('AC-06 tipo no cardápio', body.includes('Groomer'))
+    check('AC-02 preços e durações iniciais', body.includes('Pequeno') && /R\$\s80,00/.test(body) && body.includes('40 min') && body.includes('60 min') && body.includes('90 min'))
+    const saveButton = page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true })
+    check('cardápio completo habilita Salvar', !(await disabled(saveButton)))
 
     await page.getByRole('button', { name: 'Editar Banho', exact: true }).click()
     await page.getByRole('textbox', { name: 'Preço grande' }).fill('')
-    await page.getByRole('button', { name: 'Concluir' }).click()
+    await page.getByRole('button', { name: 'Salvar serviço' }).click()
     await page.getByText('Complete a descrição, o preço e a duração de cada porte antes de continuar.').waitFor()
-    check('AC-03 porte incompleto bloqueia Continuar', await disabled(page.getByRole('button', { name: 'Continuar' })))
+    check('AC-03 porte incompleto bloqueia Salvar', await disabled(saveButton))
     await page.getByRole('button', { name: 'Editar Banho', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Preço grande' }).fill('80,00')
-    await page.getByRole('button', { name: 'Concluir' }).click()
+    await page.getByRole('textbox', { name: 'Preço grande' }).fill('8000')
+    await page.getByRole('button', { name: 'Salvar serviço' }).click()
 
     await page.getByRole('button', { name: 'Adicionar serviço' }).click()
     await page.getByText('Tipo fora 011').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
@@ -176,42 +178,38 @@ async function run() {
     check('AC-04 escolha do tipo da conta', editor.includes('Tipo escolhido: Groomer') || editor.includes('Groomer'))
     await page.getByRole('textbox', { name: 'Nome do serviço' }).fill('Hidratação teste')
     await page.getByRole('textbox', { name: 'Descrição' }).fill('Hidratação da pelagem')
-    await page.getByRole('textbox', { name: 'Preço pequeno' }).fill('70,00')
-    await page.getByRole('textbox', { name: 'Preço médio' }).fill('90,00')
-    await page.getByRole('textbox', { name: 'Preço grande' }).fill('120,00')
+    await page.getByRole('textbox', { name: 'Preço pequeno' }).fill('7000')
+    await page.getByRole('textbox', { name: 'Preço médio' }).fill('9000')
+    await page.getByRole('textbox', { name: 'Preço grande' }).fill('12000')
     await page.getByRole('textbox', { name: 'Duração pequeno' }).fill('30')
     await page.getByRole('textbox', { name: 'Duração médio' }).fill('45')
     await page.getByRole('textbox', { name: 'Duração grande' }).fill('60')
-    await page.getByRole('button', { name: 'Concluir' }).click()
+    await page.getByRole('button', { name: 'Salvar serviço' }).click()
     await page.getByText('Hidratação teste', { exact: true }).first().waitFor()
-    check('AC-04 serviço extra no cardápio', (await page.locator('body').innerText()).includes('Tipo: Groomer'))
+    check('AC-04 serviço extra no cardápio', await page.getByText('Hidratação teste', { exact: true }).filter({ visible: true }).count() > 0)
 
-    await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByText('Local de atendimento', { exact: true }).waitFor({ timeout: 15000 })
-    check('AC-05 Continuar abre o local', true)
-    await page.getByRole('button', { name: 'Voltar' }).click()
-    await page.getByText('Hidratação teste', { exact: true }).first().waitFor()
+    const firstSave = page.waitForResponse(response => response.url().includes('/providers/menu') && response.request().method() === 'PUT')
+    await saveButton.click()
+    check('AC-05 Salvar grava o cardápio', (await firstSave).status() === 200)
+    await page.getByText('Cardápio salvo.', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
     const savedCard = await page.locator('body').innerText()
-    check('AC-05 card mantém preço e duração salvos', savedCard.includes('70,00') && savedCard.includes('45 min') && savedCard.includes('Tipo: Groomer'))
+    check('AC-05 card mantém preço e duração salvos', /R\$\s70,00/.test(savedCard) && savedCard.includes('45 min') && savedCard.includes('Groomer'))
     await page.getByRole('button', { name: 'Editar Hidratação teste', exact: true }).click()
     const description = await page.getByRole('textbox', { name: 'Descrição' }).inputValue()
     const smallPrice = await page.getByRole('textbox', { name: 'Preço pequeno' }).inputValue()
     const mediumDuration = await page.getByRole('textbox', { name: 'Duração médio' }).inputValue()
     check(
       'AC-02 descrição, preço e duração permanecem no editor',
-      description === 'Hidratação da pelagem' && smallPrice === '70,00' && mediumDuration === '45',
+      description === 'Hidratação da pelagem' && /^R\$\s70,00$/.test(smallPrice) && mediumDuration === '45',
       `${description} | ${smallPrice} | ${mediumDuration}`,
     )
-    await page.getByRole('button', { name: 'Concluir' }).click()
-    await page.getByRole('button', { name: 'Voltar' }).click()
-    await page.getByRole('textbox', { name: 'CPF / CNPJ', exact: true }).waitFor()
-    check('AC-05 Voltar abre G02 editável', await page.getByRole('textbox', { name: 'Experiência', exact: true }).isEditable())
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByText('Hidratação teste', { exact: true }).first().waitFor()
+    await page.getByRole('button', { name: 'Salvar serviço' }).click()
+    await page.getByText('Hidratação teste', { exact: true }).filter({ visible: true }).first().waitFor()
 
     await page.getByRole('button', { name: 'Desativar Banho', exact: true }).click()
-    await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByText('Local de atendimento', { exact: true }).waitFor({ timeout: 15000 })
+    const secondSave = page.waitForResponse(response => response.url().includes('/providers/menu') && response.request().method() === 'PUT')
+    await saveButton.click()
+    check('AC-01 desativar e salvar grava o cardápio', (await secondSave).status() === 200)
 
     const tutor = await openPage(browser, { viewport: 'mobile' })
     await loginTutor(tutor)
@@ -219,7 +217,13 @@ async function run() {
     await fillServiceAddress(tutor, 'Avenida Paulista, São Paulo')
     await openCoverageFilters(tutor)
     await tutor.getByRole('radio', { name: 'Banho', exact: true }).click()
-    await tutor.getByText('Nenhum profissional atende este endereço.').waitFor({ timeout: 15000 })
+    // A folha de filtros (056) aplica a escolha no botão "Aplicar".
+    const apply = tutor.getByRole('button', { name: 'Aplicar', exact: true }).filter({ visible: true })
+    if (await apply.count()) await apply.click()
+    await tutor.getByText('Nenhum profissional atende este endereço.').waitFor({ timeout: 15000 }).catch(async error => {
+      console.log('tutor:', (await tutor.locator('body').innerText()).slice(0, 1500))
+      throw error
+    })
     check('AC-01 serviço desativado some para o tutor', !(await tutor.locator('body').innerText()).includes('Groomer de Teste'))
     await tutor.context().close()
 

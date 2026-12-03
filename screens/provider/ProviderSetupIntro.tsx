@@ -5,11 +5,11 @@ import { useMGTheme } from '../../design-system/theme/useMGTheme'
 
 /** G03–G05 share the same compact introduction and supplied AS-04 artwork. */
 export default function ProviderSetupIntro({ title, description }: { title: string; description: string }) {
-  const { spacing } = useMGTheme()
+  const { space } = useMGTheme()
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-        <MGText variant="heading2" accessibilityRole="header">{title}</MGText>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+      <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
+        <MGText variant="heading" accessibilityRole="header">{title}</MGText>
         <MGText variant="bodySmall" color="secondary">{description}</MGText>
       </View>
       <MGArtwork name="professional" width={80} height={88} />

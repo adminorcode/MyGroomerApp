@@ -34,10 +34,25 @@ async function capture() {
     [providerId],
   )
   snapshot = current.rows[0]
+  // Plano 057: sem dia ligado, a aba Serviços abre a configuração em passos (setupReady falso).
+  weekdayRows = (await pool.query('SELECT weekday, start_minute, end_minute, break_start_minute, break_end_minute FROM provider_weekdays WHERE provider_id = $1', [providerId])).rows
+  await pool.query('DELETE FROM provider_weekdays WHERE provider_id = $1', [providerId])
+}
+let weekdayRows = []
+
+async function restoreWeekdays() {
+  await pool.query('DELETE FROM provider_weekdays WHERE provider_id = $1', [providerId])
+  for (const day of weekdayRows) {
+    await pool.query(
+      'INSERT INTO provider_weekdays (provider_id, weekday, start_minute, end_minute, break_start_minute, break_end_minute) VALUES ($1, $2, $3, $4, $5, $6)',
+      [providerId, day.weekday, day.start_minute, day.end_minute, day.break_start_minute, day.break_end_minute],
+    )
+  }
 }
 
 async function restore() {
   if (!snapshot) return
+  await restoreWeekdays()
   await pool.query(
     `UPDATE providers SET
         base_address = $2,
@@ -98,9 +113,16 @@ async function waitEnabled(page) {
 
 async function leaveServices(page) {
   await openServices(page)
-  await page.getByText('Dados do serviço', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).waitFor({ timeout: 20000 })
   await waitEnabled(page)
   await page.getByRole('button', { name: 'Continuar' }).click()
+}
+
+// Passo 4 (horários) e volta ao passo 3 (local), com o filtro das telas empilhadas.
+async function toAvailabilityAndBack(page) {
+  await page.getByText('Passo 4 de 5 · Horários', { exact: true }).filter({ visible: true }).waitFor({ timeout: 25000 })
+  await page.getByRole('button', { name: 'Voltar ao passo anterior' }).filter({ visible: true }).click()
+  await page.getByText('Passo 3 de 5 · Local', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
 }
 
 async function searchTutor(page, address) {
@@ -128,13 +150,13 @@ async function run() {
 
     mode = 'delay'
     await page.getByRole('button', { name: 'Tentar novamente' }).click()
-    await page.getByLabel('Carregando').waitFor({ timeout: 5000 })
+    await page.getByTestId('service-location-sheet').getByLabel('Carregando').waitFor({ timeout: 5000 })
     check('carregando', true)
     mode = 'pass'
     await page.getByRole('combobox', { name: 'Endereço-base' }).waitFor({ timeout: 15000 })
-    await checkContrast(page, page.getByText('Local de atendimento', { exact: true }), 'tema claro em 390', check)
+    await checkContrast(page, page.getByRole('heading', { name: 'Onde você atende', exact: true }), 'tema claro em 390', check)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await checkContrast(page, page.getByText('Local de atendimento', { exact: true }), 'tema claro em 1440', check)
+    await checkContrast(page, page.getByRole('heading', { name: 'Onde você atende', exact: true }), 'tema claro em 1440', check)
     await page.setViewportSize({ width: 390, height: 844 })
 
     const address = page.getByRole('combobox', { name: 'Endereço-base' })
@@ -144,13 +166,14 @@ async function run() {
     await waitEnabled(page)
 
     await address.fill('')
-    check('AC-04', await disabled(continueButton) && await page.getByText('Local de atendimento', { exact: true }).isVisible(), 'sem endereço Continuar não avança')
+    check('AC-04', await disabled(continueButton) && await page.getByText('Passo 3 de 5 · Local', { exact: true }).isVisible(), 'sem endereço Continuar não avança')
     await address.fill('Avenida Paulista, São Paulo')
     await postalCode.fill('')
     check('AC-04', await disabled(continueButton), 'sem CEP Continuar não avança')
-    await postalCode.fill('01310-100')
+    await postalCode.pressSequentially('01310100')
+    check('057 AC-mascara CEP digitado vira 01310-100', await postalCode.inputValue() === '01310-100', await postalCode.inputValue())
     for (const km of [3, 5, 8, 10]) {
-      const selected = page.getByRole('button', { name: `${km} km, selecionado` })
+      const selected = page.getByRole('radio', { name: `${km} km, selecionado` })
       if (await selected.count()) {
         await selected.click()
         break
@@ -158,22 +181,22 @@ async function run() {
     }
     check('AC-04', await disabled(continueButton), 'sem raio Continuar não avança')
 
-    if (await page.getByRole('button', { name: /10 km, selecionado/ }).count() === 0) {
-      await page.getByRole('button', { name: '10 km' }).click()
+    if (await page.getByRole('radio', { name: /10 km, selecionado/ }).count() === 0) {
+      await page.getByRole('radio', { name: '10 km', exact: true }).click()
     }
     await page.getByTitle( /Mapa do atendimento\. Avenida Paulista, São Paulo\. raio de 10 km/).waitFor({ timeout: 20000 })
     const zoom10 = await mapZoom(page, 'raio de 10 km')
     await page.getByText('Powered by Geoapify · OpenStreetMap', { exact: true }).waitFor()
-    await page.getByRole('button', { name: /10 km/ }).click()
-    await page.getByRole('button', { name: '3 km' }).click()
+    await page.getByRole('radio', { name: /^10 km/ }).click()
+    await page.getByRole('radio', { name: '3 km', exact: true }).click()
     await page.getByTitle( /raio de 3 km/).waitFor({ timeout: 15000 })
     const zoom3 = await mapZoom(page, 'raio de 3 km')
-    await page.getByRole('button', { name: /3 km/ }).click()
-    await page.getByRole('button', { name: '5 km' }).click()
+    await page.getByRole('radio', { name: /^3 km/ }).click()
+    await page.getByRole('radio', { name: '5 km', exact: true }).click()
     await page.getByTitle( /raio de 5 km/).waitFor()
     const zoom5 = await mapZoom(page, 'raio de 5 km')
-    await page.getByRole('button', { name: /5 km/ }).click()
-    await page.getByRole('button', { name: '8 km' }).click()
+    await page.getByRole('radio', { name: /^5 km/ }).click()
+    await page.getByRole('radio', { name: '8 km', exact: true }).click()
     await page.getByTitle( /raio de 8 km/).waitFor()
     const zoom8 = await mapZoom(page, 'raio de 8 km')
     check('AC-02', zoom3 > zoom5 && zoom5 > zoom8 && zoom8 > zoom10, `zoom ${zoom3} > ${zoom5} > ${zoom8} > ${zoom10}`)
@@ -225,72 +248,67 @@ async function run() {
     await address.fill('Avenida Paulista, São Paulo')
     await page.getByTitle( /raio de 8 km/).waitFor({ timeout: 15000 })
 
-    await page.getByRole('button', { name: 'Por km' }).click()
-    check('AC-03', await disabled(continueButton) && await page.getByRole('textbox', { name: 'Valor por quilômetro' }).isVisible(), 'faixa por km pede o valor')
-    await page.getByRole('textbox', { name: 'Valor por quilômetro' }).fill('4,50')
+    await page.getByRole('radio', { name: 'Por km', exact: true }).click()
+    check('AC-03', await disabled(continueButton) && await page.getByRole('textbox', { name: 'Valor por km' }).isVisible(), 'faixa por km pede o valor')
+    await page.getByRole('textbox', { name: 'Valor por km' }).pressSequentially('450')
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Disponibilidade', exact: true }).waitFor({ timeout: 25000 })
+    await toAvailabilityAndBack(page)
     check('AC-03', true, 'faixa por km salva e abre a disponibilidade')
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Local de atendimento', exact: true }).waitFor({ timeout: 15000 })
 
-    await page.getByRole('button', { name: 'Inclusa' }).click()
+    await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Disponibilidade', exact: true }).waitFor({ timeout: 25000 })
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Local de atendimento', exact: true }).waitFor({ timeout: 15000 })
-    check('AC-03', await page.getByRole('textbox', { name: 'Valor por quilômetro' }).count() === 0, 'taxa inclusa não pede valor')
+    await toAvailabilityAndBack(page)
+    check('AC-03', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0, 'taxa inclusa não pede valor')
 
-    await page.getByRole('button', { name: 'Sob consulta' }).click()
+    await page.getByRole('radio', { name: 'Sob consulta', exact: true }).click()
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Disponibilidade', exact: true }).waitFor({ timeout: 25000 })
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Local de atendimento', exact: true }).waitFor({ timeout: 15000 })
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByText('Dados do serviço', { exact: true }).first().waitFor()
-    await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByRole('button', { name: 'Sob consulta, selecionada' }).waitFor({ timeout: 15000 })
+    await toAvailabilityAndBack(page)
+    await page.getByRole('button', { name: 'Voltar ao passo anterior' }).filter({ visible: true }).click()
+    await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Continuar' }).filter({ visible: true }).click()
+    await page.getByText('Passo 3 de 5 · Local', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
+    await page.locator('[role="radio"][aria-checked="true"]', { hasText: 'Sob consulta' }).filter({ visible: true }).waitFor({ timeout: 15000 })
     check('AC-03', true, 'sob consulta permanece')
 
     await complement.fill('')
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Disponibilidade', exact: true }).waitFor({ timeout: 25000 })
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Local de atendimento', exact: true }).waitFor({ timeout: 15000 })
+    await toAvailabilityAndBack(page)
     check('AC-01', (await complement.inputValue()) === '', 'complemento vazio ainda salva')
     await complement.fill('Apto 2')
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Disponibilidade', exact: true }).waitFor({ timeout: 25000 })
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByRole('heading', { name: 'Local de atendimento', exact: true }).waitFor({ timeout: 15000 })
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByRole('textbox', { name: 'Complemento' }).waitFor()
+    await toAvailabilityAndBack(page)
+    await page.getByRole('button', { name: 'Voltar ao passo anterior' }).filter({ visible: true }).click()
+    await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Continuar' }).filter({ visible: true }).click()
+    await page.getByText('Passo 3 de 5 · Local', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
+    await page.getByRole('textbox', { name: 'Complemento' }).filter({ visible: true }).waitFor()
     const keptComplement = await page.getByRole('textbox', { name: 'Complemento' }).inputValue()
     const keptAddress = await page.getByRole('combobox', { name: 'Endereço-base' }).inputValue()
     const keptCep = await page.getByRole('textbox', { name: 'CEP' }).inputValue()
     check('AC-01', keptAddress === 'Avenida Paulista, São Paulo' && keptCep === '01310-100' && keptComplement === 'Apto 2', `${keptAddress} | ${keptCep} | ${keptComplement}`)
 
-    await page.getByRole('button', { name: /8 km/ }).click()
-    await page.getByRole('button', { name: '10 km' }).click()
-    await page.getByRole('button', { name: 'Inclusa' }).click()
+    await page.getByRole('radio', { name: /^8 km/ }).click()
+    await page.getByRole('radio', { name: '10 km', exact: true }).click()
+    await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByRole('heading', { name: 'Disponibilidade', exact: true }).waitFor({ timeout: 25000 })
+    await page.getByText('Passo 4 de 5 · Horários', { exact: true }).filter({ visible: true }).waitFor({ timeout: 25000 })
+    // O tutor só encontra quem tem dia ligado: devolve a rotina antes da busca.
+    await restoreWeekdays()
 
     const tutor = await openPage(browser, { viewport: 'mobile' })
     await loginTutor(tutor)
     await tutor.getByRole('button', { name: 'Buscar um serviço' }).click()
     await searchTutor(tutor, 'Avenida Paulista, São Paulo')
-    await tutor.getByText('Groomer de Teste').waitFor({ timeout: 15000 })
+    await tutor.getByText('Groomer de Teste', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
     check('AC-05', true, 'a base entra no raio')
     await searchTutor(tutor, 'Copacabana, Rio de Janeiro')
     await tutor.getByText('Nenhum profissional atende este endereço.').waitFor({ timeout: 15000 })
-    check('AC-05', await tutor.getByText('Groomer de Teste').count() === 0, 'Copacabana fica fora do raio')
+    check('AC-05', await tutor.getByText('Groomer de Teste', { exact: true }).filter({ visible: true }).count() === 0, 'Copacabana fica fora do raio')
     await tutor.context().close()
 
     const empty = await openPage(browser, { viewport: 'mobile' })

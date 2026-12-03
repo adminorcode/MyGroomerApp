@@ -1,4 +1,4 @@
-import { saveScreenshot } from './harness.mjs'
+import { saveScreenshot, apiUrl } from './harness.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,7 +23,7 @@ const run = startRun({
   evidence: evidenceFile('017-booking-detail-groomer', 'booking-detail-groomer.log'),
 })
 const { check, fail, finish } = run
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${apiUrl}/api/v1`
 const shotDir = path.dirname(evidenceFile('017-booking-detail-groomer', 'ui-review/detail-mobile.png'))
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const addDays = (date, days) => {
@@ -64,12 +64,12 @@ async function request(route, method = 'GET', body, token = tutorToken) {
 
 async function capture(page, name, fullPage = true) {
   mkdirSync(shotDir, { recursive: true })
-  await saveScreenshot(page, path.join(shotDir, `${name}.png`), { fullPage })
+  await saveScreenshot(page, path.join(shotDir, `a-${name}.png`), { fullPage })
 }
 
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   pool = new Pool({ connectionString: process.env.DATABASE_URL })
@@ -149,8 +149,9 @@ async function execute() {
   await openDetailFromRequests(page)
 
   check('AC-01 título da tela', await page.getByText('Detalhes do agendamento', { exact: true }).isVisible())
-  check('AC-01 seção Dados do pet', await page.getByText('Dados do pet', { exact: true }).last().isVisible())
-  check('AC-01 seção Dados do tutor', await page.getByText('Dados do tutor', { exact: true }).last().isVisible())
+  check('AC-01 seção Pet', await page.getByRole('group', { name: 'Pet', exact: true }).last().isVisible())
+  check('AC-01 seção Tutor', await page.getByRole('group', { name: 'Tutor', exact: true }).last().isVisible())
+  check('AC-01 seção Saúde e cuidados (054)', await page.getByRole('group', { name: 'Saúde e cuidados', exact: true }).last().isVisible())
   check('AC-01 seção Serviço solicitado', await page.getByText('Serviço solicitado', { exact: true }).isVisible())
   check(
     'AC-01 telefone do tutor',
@@ -161,11 +162,11 @@ async function execute() {
   await capture(page, '01-mobile-detalhe-pendente')
 
   check('AC-02 aceitar visível', await page.getByRole('button', { name: 'Aceitar agendamento' }).isVisible())
-  check('AC-03 reagendar visível', await page.getByRole('button', { name: 'Reagendar' }).isVisible())
+  check('AC-03 propor outro horário visível', await page.getByRole('button', { name: 'Propor outro horário' }).isVisible())
   check('AC-04 falar com tutor visível', await page.getByRole('button', { name: 'Falar com tutor' }).isVisible())
   check('AC-02 recusar visível', await page.getByRole('button', { name: 'Recusar agendamento' }).isVisible())
 
-  await page.getByRole('button', { name: 'Reagendar' }).click()
+  await page.getByRole('button', { name: 'Propor outro horário' }).click()
   check('AC-03 sheet de reagendamento', await page.getByText('Reagendar atendimento', { exact: true }).isVisible())
   await page.getByRole('button', { name: 'Cancelar' }).click()
 

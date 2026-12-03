@@ -1,5 +1,4 @@
 import { ReactNode, useCallback, useRef, useState } from 'react'
-import MGArtwork from '../../design-system/components/MGArtwork'
 import { ActivityIndicator, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useFocusEffect } from '@react-navigation/native'
@@ -18,6 +17,7 @@ import { GroomerProfileHeader } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import ProfileGallery from '../../components/groomer/ProfileGallery'
 import ScreenHeader from '../../components/shared/ScreenHeader'
+import VerificationStatusCard from '../../components/provider/VerificationStatusCard'
 import {
   useAddOwnGalleryPhoto,
   useGetOwnPublicProfile,
@@ -41,7 +41,7 @@ type Props = {
 }
 
 export default function PublicProfileScreen({ navigation }: Props) {
-  const { colors, spacing, radius, fonts } = useMGTheme()
+  const { colors, space, radius, fonts } = useMGTheme()
   const profileQuery = useGetOwnPublicProfile()
   const profile = profileQuery.data
   const saveDescription = useSaveOwnPublicDescription()
@@ -138,11 +138,11 @@ export default function PublicProfileScreen({ navigation }: Props) {
   return (
     <MGScreen safeArea={false} scrollable>
       <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <ScreenHeader title="Perfil público" description="O que o tutor vê na busca" showBackButton onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Perfil público" description="É isso que o tutor vê na busca." showBackButton onBack={() => navigation.goBack()} />
 
       {loading ? (
-        <View style={{ alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xxxl }} accessibilityLabel="Carregando perfil">
-          <ActivityIndicator size="large" color={colors.brand.teal} />
+        <View style={{ alignItems: 'center', justifyContent: 'center', gap: space[3], paddingVertical: space[10] }} accessibilityLabel="Carregando perfil">
+          <ActivityIndicator size="large" color={colors.action.link} />
           <MGText variant="body">Carregando perfil</MGText>
         </View>
       ) : profileQuery.isError || !profile ? (
@@ -151,19 +151,16 @@ export default function PublicProfileScreen({ navigation }: Props) {
           onRetry={() => { void profileQuery.refetch() }}
         />
       ) : (
-        <View style={{ gap: spacing.lg, paddingBottom: spacing.xl }}>
+        <View style={{ gap: space[5], paddingBottom: space[6] }}>
           <View
             style={{
-              gap: spacing.md,
-              padding: spacing.base,
-              borderRadius: radius.xl,
-              borderWidth: 1,
-              borderColor: colors.border.default,
-              backgroundColor: colors.surface.tealSubtle,
+              gap: space[3],
+              padding: space[4],
+              borderRadius: radius.lg,
+              backgroundColor: colors.surface.band,
               overflow: 'hidden',
             }}
           >
-            <MGArtwork name="paw-decoration" width={80} height={96} style={{ position: 'absolute', top: spacing.sm, right: spacing.sm, opacity: 0.55 }} />
             <GroomerProfileHeader
               name={profile.name}
               photoUrl={photoUri}
@@ -171,17 +168,32 @@ export default function PublicProfileScreen({ navigation }: Props) {
               ratingLabel={profileRatingLabel(profile.average_rating, profile.review_count)}
               specialties={profile.services.map(service => service.name)}
             />
-          </View>
-          {/* Ações fora do bloco teal: rosa-texto só sobre branco ou pinkSubtle (R5). */}
-          <View style={{ gap: spacing.sm }}>
-            {/* Ações empilhadas em largura total: "Visualizar como tutor" não quebra em duas linhas em 390 pt. */}
-            <View style={{ gap: spacing.sm }}>
-              <MGButton label="Editar foto" variant="secondary" onPress={() => setEditingPhoto((current) => !current)} />
-              <MGButton label="Visualizar como tutor" onPress={() => navigation.navigate('PublicProfilePreview')} />
+            {/* Canvas G-PublicProfile: as duas ações lado a lado dentro do bloco do cabeçalho. */}
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <MGButton
+                  label="Trocar foto"
+                  accessibilityLabel="Editar foto"
+                  variant="secondary"
+                  onPress={() => setEditingPhoto((current) => !current)}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <MGButton
+                  label="Ver como tutor"
+                  accessibilityLabel="Visualizar como tutor"
+                  onPress={() => navigation.navigate('PublicProfilePreview')}
+                />
+              </View>
             </View>
+          </View>
+          {/* Plano 058, AC-02: situação da validação no perfil público editável. */}
+          <VerificationStatusCard />
+          {editingPhoto ? (
+          <View style={{ gap: space[2] }}>
             {editingPhoto ? (
               <MGCard>
-                <View style={{ gap: spacing.sm }}>
+                <View style={{ gap: space[2] }}>
                   <MGText variant="bodySmall" color="secondary">
                     A foto redonda aparece no cabeçalho do perfil público. JPG ou PNG, até 10 MB.
                   </MGText>
@@ -217,15 +229,16 @@ export default function PublicProfileScreen({ navigation }: Props) {
               </MGCard>
             ) : null}
           </View>
+          ) : null}
 
           <Section
             icon="paw-print"
-            title="Descrição profissional"
+            title="Descrição"
             actionLabel={editingDescription ? undefined : 'Editar descrição'}
             onAction={editingDescription ? undefined : startDescription}
           >
             {editingDescription ? (
-              <View style={{ gap: spacing.sm }}>
+              <View style={{ gap: space[2] }}>
                 <MGTextField
                   label="Sua descrição"
                   value={descriptionDraft}
@@ -234,13 +247,13 @@ export default function PublicProfileScreen({ navigation }: Props) {
                   numberOfLines={5}
                   maxLength={DESCRIPTION_LIMIT}
                   textAlignVertical="top"
-                  style={{ minHeight: 132, paddingTop: spacing.md }}
+                  style={{ minHeight: 132, paddingTop: space[3] }}
                   helperText={`${descriptionDraft.length}/${DESCRIPTION_LIMIT} caracteres`}
                 />
                 {descriptionError ? (
                   <MGText variant="bodySmall" color="error" accessibilityRole="alert">{descriptionError}</MGText>
                 ) : null}
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <View style={{ flexDirection: 'row', gap: space[2] }}>
                   <View style={{ flex: 1 }}>
                     <MGButton
                       label="Cancelar"
@@ -275,8 +288,8 @@ export default function PublicProfileScreen({ navigation }: Props) {
             onAction={() => navigation.navigate('ServiceLocation', { origin: 'profile' })}
           >
             {profile.area ? (
-              <View style={{ gap: spacing.xxs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface.tealSubtle }}>
-                <MGText variant="title">{areaRadiusLabel(profile.area.radius_km)}</MGText>
+              <View style={{ gap: space[0.5], padding: space[3], borderRadius: radius.md, backgroundColor: colors.surface.supportSubtle }}>
+                <MGText variant="title" style={{ color: colors.support.strong }}>{areaRadiusLabel(profile.area.radius_km)}</MGText>
                 <MGText variant="body">{profile.area.address}</MGText>
               </View>
             ) : (
@@ -296,12 +309,11 @@ export default function PublicProfileScreen({ navigation }: Props) {
                 description="Ative um serviço para aparecer na busca do tutor."
               />
             ) : (
-              <View style={{ gap: spacing.sm }}>
+              <View style={{ gap: space[2] }}>
                 {profile.services.map(service => (
-                  <View key={service.id} style={{ gap: spacing.xxs, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default }}>
-                    <MGText variant="title">{service.name}</MGText>
-                    {/* R3: preço do atendimento em teal, sobre branco (R5). */}
-                    <MGText variant="body" color="money" style={{ fontFamily: fonts.bold }}>
+                  <View key={service.id} style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space[2] }}>
+                    <MGText variant="label" style={{ flex: 1, minWidth: 0 }}>{service.name}</MGText>
+                    <MGText variant="body" style={{ fontFamily: fonts.display, color: colors.support.strong, fontVariant: ['tabular-nums'] }}>
                       A partir de {formatMoney(service.price)}
                     </MGText>
                   </View>
@@ -319,7 +331,7 @@ export default function PublicProfileScreen({ navigation }: Props) {
             {scheduleDays(profile.schedule).length === 0 ? (
               <MGText variant="body" color="secondary">Nenhum dia de atendimento configurado.</MGText>
             ) : (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 {scheduleDays(profile.schedule).map(day => (
                   <ScheduleDay key={day.weekday} day={day} />
                 ))}
@@ -350,50 +362,47 @@ export default function PublicProfileScreen({ navigation }: Props) {
   )
 }
 
-function Section({ icon, title, actionLabel, onAction, children }: {
-  icon: MGIconName
+function Section({ title, actionLabel, onAction, children }: {
+  icon?: MGIconName
   title: string
   actionLabel?: string
   onAction?: () => void
   children: ReactNode
 }) {
-  const { colors, spacing } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   return (
-    <MGCard>
-    <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        {/* R3: seções do profissional em teal. */}
-        <MGIcon name={icon} size={20} color={colors.brand.teal} />
-        <MGText variant="heading3" style={{ flex: 1 }}>{title}</MGText>
+    <View style={{ gap: space[2], padding: space[4], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.default }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <MGText variant="subheading" accessibilityRole="header" style={{ flex: 1, minWidth: 0 }}>{title}</MGText>
         {actionLabel && onAction ? (
           <MGButton
             label="Editar"
             accessibilityLabel={actionLabel}
-            variant="secondary"
+            variant="tertiary"
+            size="sm"
             fullWidth={false}
+            iconLeft={<MGIcon name="pencil" size={16} color={colors.action.link} />}
             onPress={onAction}
-            style={{ paddingHorizontal: spacing.md }}
           />
         ) : null}
       </View>
       {children}
     </View>
-    </MGCard>
   )
 }
 
 function ScheduleDay({ day }: { day: PublicProfileScheduleDay }) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   return (
     <View
       accessible
       accessibilityLabel={`${weekdayLabel(day.weekday)}, ${scheduleText(day)}`}
       style={{
         minWidth: 84,
-        paddingHorizontal: spacing.sm,
-        paddingVertical: spacing.xs,
+        paddingHorizontal: space[2],
+        paddingVertical: space[1],
         borderRadius: radius.md,
-        backgroundColor: colors.surface.tealSubtle,
+        backgroundColor: colors.surface.band,
         gap: 2,
       }}
     >

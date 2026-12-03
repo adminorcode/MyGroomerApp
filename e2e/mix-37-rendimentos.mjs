@@ -6,14 +6,15 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-37-rendimentos.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 
 const EARNINGS = '**/api/v1/providers/earnings'
-const TEAL = 'rgb(22, 125, 131)' // brand.teal: valores de rendimento (R3)
-const ALERT_TEXT = 'rgb(165, 59, 32)' // feedback.warning: Pendente como alerta (R6)
-const ALERT_SURFACE = 'rgb(255, 241, 231)' // feedback.warningSurface
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary
+// v1.1 (plano 057): dinheiro e ganhos em support.default (#007A77).
+const SUPPORT = 'rgb(0, 122, 119)'
 const WHITE = 'rgb(255, 255, 255)'
+const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
+const luminance = values => values.map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+const ratio = (a, b) => { const v = [luminance(rgb(a)), luminance(rgb(b))].sort((x, y) => y - x); return (v[0] + 0.05) / (v[1] + 0.05) }
 
 // Telas empilhadas permanecem no DOM: só interessa o que está visível.
 const visible = locator => locator.filter({ visible: true })
@@ -47,37 +48,46 @@ try {
   const totalLabel = visible(page.getByText('Total recebido', { exact: true }))
   await totalLabel.waitFor({ timeout: 20000 })
 
-  // Destaque 20 pt: o card do total é o pai do rótulo.
-  const summary = totalLabel.locator('xpath=..')
+  // AC-07: destaque em support.default com o total e o valor a receber em branco (canvas G-Earnings).
+  const summary = visible(page.getByTestId('earnings-summary'))
   const summaryStyle = await styleOf(summary)
-  check('AC-07 destaque do total em card 20 pt com borda 1 pt', summaryStyle.radius === '20px' && summaryStyle.border === '1px' && summaryStyle.background === WHITE, JSON.stringify(summaryStyle))
-
-  // R3 + CMP-01: valor total em 24 pt Bold teal, sobre branco (R5).
+  check('AC-07 destaque dos rendimentos em support.default', summaryStyle.background === SUPPORT, JSON.stringify(summaryStyle))
   const totalValue = totalLabel.locator('xpath=following-sibling::*[1]')
   const totalStyle = await styleOf(totalValue)
-  // Bold do RN-Web é a família Inter-Bold (fontWeight computado permanece 400).
-  check('AC-03 R3 total recebido em 24 pt Bold teal', totalStyle.fontSize === '24px' && /Inter-Bold/.test(totalStyle.family) && totalStyle.color === TEAL, JSON.stringify(totalStyle))
-  check('AC-04 texto teal do total fica sobre branco (R5)', summaryStyle.background === WHITE && totalStyle.color === TEAL)
-
-  // R6: Pendente é alerta com texto; o valor pendente não vira destaque de saldo.
-  const pendingBadge = visible(page.getByText('Pendente', { exact: true })).first()
-  const badgeStyle = await styleOf(pendingBadge)
-  const badgeSurface = await pendingBadge.locator('xpath=..').evaluate(el => getComputedStyle(el).backgroundColor)
-  check('AC-09 R6 Pendente usa semântica de alerta com texto', badgeStyle.color === ALERT_TEXT && badgeSurface === ALERT_SURFACE, `${badgeStyle.color} sobre ${badgeSurface}`)
-  // Valor pendente = MGText (title, 16 pt) logo após o rótulo "Valor pendente" (caption), não o contêiner.
-  const pendingValueStyle = await styleOf(visible(page.getByText('Valor pendente', { exact: true })).locator('xpath=following-sibling::*[1]'))
-  check('AC-09 R6 valor pendente sem destaque de saldo (16 pt, texto primário)', pendingValueStyle.fontSize === '16px' && pendingValueStyle.color === TEXT_PRIMARY, JSON.stringify(pendingValueStyle))
+  check('AC-07 total recebido em Nunito 800 40 pt branco sobre support.default (contraste >= 4,5:1)', totalStyle.fontSize === '40px' && /Nunito-ExtraBold/.test(totalStyle.family) && totalStyle.color === WHITE && ratio(WHITE, SUPPORT) >= 4.5, `${JSON.stringify(totalStyle)} ${ratio(WHITE, SUPPORT).toFixed(2)}:1`)
+  const pendingLabel = visible(page.getByText('A receber', { exact: true })).first()
+  check('AC-07 valor a receber mostrado no destaque', await pendingLabel.count() === 1 && /^R\$/.test(await pendingLabel.locator('xpath=following-sibling::*[1]').innerText()))
+  check('D-04 sem recorte mensal nem contagem de atendimentos', await visible(page.getByText(/Recebido em|Atendimentos/)).count() === 0)
   check('AC-13 nenhum rótulo de saldo disponível para saque', await visible(page.getByText('Disponível', { exact: true })).count() === 0)
 
-  // Histórico: card 16 pt com borda 1 pt e valor do repasse em teal.
+  // Histórico: valor do repasse em support.default e status com texto.
+  check('AC-07 título Histórico de repasses', await visible(page.getByText('Histórico de repasses', { exact: true })).count() === 1)
   const txSubtitle = visible(page.getByText(/ · /)).first()
-  check('AC-03 histórico de repasses lista itens do seed', await txSubtitle.count() === 1)
-  const txCard = txSubtitle.locator('xpath=../../..')
-  const txCardStyle = await styleOf(txCard)
-  check('AC-07 cartão do repasse com raio 16 e borda 1 pt', txCardStyle.radius === '16px' && txCardStyle.border === '1px' && txCardStyle.background === WHITE, JSON.stringify(txCardStyle))
-  const txAmountStyle = await styleOf(txCard.getByText(/R\$/).first())
-  check('AC-03 R3 valor do repasse em teal', txAmountStyle.color === TEAL, JSON.stringify(txAmountStyle))
+  check('AC-07 histórico de repasses lista itens do seed', await txSubtitle.count() === 1)
+  const txRow = visible(page.getByLabel(/, (Pago|A receber|Cancelado)$/)).first()
+  const txAmountStyle = await styleOf(txRow.getByText(/R\$/).first())
+  check('AC-07 valor do repasse em support.default', txAmountStyle.color === SUPPORT && ratio(SUPPORT, WHITE) >= 4.5, JSON.stringify(txAmountStyle))
+  check('AC-07 repasse pago mostra o status "Pago"', await txRow.getByText('Pago', { exact: true }).count() === 1)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  check('AC-09 rendimentos sem rolagem horizontal em 390 px', overflow <= 0, String(overflow))
   await shot(page, 'rendimentos')
+
+  // Status a receber: a resposta real ganha um repasse pendente (só nesta página).
+  const pendingPage = await openPage(browser)
+  await pendingPage.route(EARNINGS, async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const base = body.data.transactions[0]
+    body.data.transactions = [{ ...base, id: 'e2e-pending', amount: 54, transaction_status: 'pending', service_name: 'Tosa' }, ...body.data.transactions]
+    body.data.pending = 54
+    await route.fulfill({ response, json: body })
+  })
+  await loginProfessional(pendingPage)
+  await tab(pendingPage).click()
+  await visible(pendingPage.getByText('Tosa', { exact: true })).waitFor({ timeout: 20000 })
+  check('AC-07 repasse pendente mostra o status "A receber" com texto', await visible(pendingPage.getByText('A receber', { exact: true })).count() === 2)
+  await shot(pendingPage, 'rendimentos-a-receber')
+  await pendingPage.close()
 
   // --- Carregando (tela 37): indicador com rótulo acessível ---
   const loading = await openPage(browser)
@@ -123,8 +133,7 @@ try {
   await emptyTitle.waitFor({ timeout: 20000 })
   check('AC-08 vazio explica que ainda não há repasses', await emptyTitle.count() === 1
     && await visible(empty.getByText('Nenhum repasse ainda. Atendimentos concluídos aparecem aqui.', { exact: true })).count() === 1)
-  const emptyTotal = await styleOf(visible(empty.getByText('Total recebido', { exact: true })).locator('xpath=following-sibling::*[1]'))
-  check('AC-03 vazio mantém o total em teal', emptyTotal.color === TEAL && emptyTotal.fontSize === '24px', JSON.stringify(emptyTotal))
+  check('AC-08 vazio mantém o destaque do total', await visible(empty.getByTestId('earnings-summary')).count() === 1)
   await shot(empty, 'rendimentos-vazio')
 } catch (error) {
   run.fail(error)

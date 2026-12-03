@@ -1,178 +1,124 @@
-import { View, StyleSheet, ActivityIndicator, FlatList } from 'react-native'
-import { ArrowDownLeft } from 'lucide-react-native'
-import { spacing } from '../../design-system/tokens'
-import ScreenContainer from '../../components/shared/ScreenContainer'
-import ScreenHeader from '../../components/shared/ScreenHeader'
-import TransactionStatusBadge from '../../components/shared/TransactionStatusBadge'
-import { MGBadge, MGCard, MGEmptyState, MGErrorState, MGIcon, MGText } from '../../design-system/components'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { MGBadge, MGBadgeTone, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useGetProviderEarnings } from '../../hooks/useProviders'
-import { ProviderTransaction } from '../../types/transaction.types'
+import { ProviderTransaction, TransactionStatus } from '../../types/transaction.types'
 import { formatMoney } from '../../utils/formatMoney'
+
+// Status do repasse com texto e ícone (R6), nos termos do canvas v1.1.
+const STATUS: Record<TransactionStatus, { label: string, tone: MGBadgeTone, icon: 'check' | 'clock-3' | 'ban' }> = {
+  [TransactionStatus.COMPLETED]: { label: 'Pago', tone: 'success', icon: 'check' },
+  [TransactionStatus.PENDING]: { label: 'A receber', tone: 'warning', icon: 'clock-3' },
+  [TransactionStatus.CANCELLED]: { label: 'Cancelado', tone: 'error', icon: 'ban' },
+}
 
 function formatDate(value: string) {
   const date = new Date(value)
   if (isNaN(date.getTime())) return value
-  return date.toLocaleDateString('pt-BR', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'short', year: 'numeric' })
+    .format(date)
+    .replace(/\./g, '')
 }
 
+/**
+ * Plano 057 (D-04): total recebido, valor a receber e o histórico de repasses que a API entrega.
+ * O recorte por mês e a contagem de atendimentos do canvas ficam fora.
+ */
 export default function Earnings() {
-  // Rendimentos é superfície do profissional: valor e ícones em teal (R3).
-  const { colors, radius } = useMGTheme()
+  const { colors, space, radius, fonts } = useMGTheme()
   const { data, isLoading, isError, refetch } = useGetProviderEarnings()
+  const transactions = data?.transactions ?? []
 
-  const renderSummary = () => (
-    <MGCard shape="hero" style={styles.summary}>
-      <MGText variant="label" color="secondary">Total recebido</MGText>
-      <MGText variant="numeric" color="money">
-        {formatMoney(data?.totalEarned ?? 0)}
-      </MGText>
-      {/* R6: pendente é status de alerta com texto, não saldo disponível para saque. */}
-      <View style={styles.pendingRow}>
-        <MGBadge label="Pendente" tone="pending" />
-        <View>
-          <MGText variant="caption" color="secondary">Valor pendente</MGText>
-          <MGText variant="title" color="primary">
-            {formatMoney(data?.pending ?? 0)}
+  const statusIconColor = (tone: MGBadgeTone) =>
+    tone === 'success' ? colors.feedback.success : tone === 'warning' ? colors.feedback.warning : colors.feedback.error
+
+  const renderTransaction = (item: ProviderTransaction, index: number) => {
+    const status = STATUS[item.transaction_status] ?? { label: String(item.transaction_status), tone: 'neutral' as MGBadgeTone, icon: 'clock-3' as const }
+    return (
+      <View
+        key={item.id}
+        accessible
+        accessibilityLabel={`${item.service_name ?? 'Repasse'}, ${item.customer_name ?? 'Tutor'}, ${formatDate(item.created_at)}, ${formatMoney(item.amount)}, ${status.label}`}
+        style={[
+          styles.row,
+          { gap: space[3], paddingVertical: space[4] },
+          index > 0 ? { borderTopWidth: 1, borderTopColor: colors.border.subtle } : null,
+        ]}
+      >
+        <View style={[styles.rowIcon, { backgroundColor: colors.surface.supportSubtle, borderRadius: radius.md }]}>
+          <MGIcon name="trending-up" size={20} color={colors.support.strong} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: space[0.5] }}>
+          <MGText variant="body" style={{ fontFamily: fonts.bold }}>{item.service_name ?? 'Repasse'}</MGText>
+          {/* Data inteira visível: quebra linha em vez de reticências. */}
+          <MGText variant="caption" color="secondary">{item.customer_name ?? 'Tutor'} · {formatDate(item.created_at)}</MGText>
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: space[1] }}>
+          <MGText style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 24, color: colors.support.default, fontVariant: ['tabular-nums'] }}>
+            {formatMoney(item.amount)}
           </MGText>
+          <MGBadge label={status.label} tone={status.tone} icon={<MGIcon name={status.icon} size={12} strokeWidth={2.5} color={statusIconColor(status.tone)} />} />
         </View>
       </View>
-    </MGCard>
-  )
-
-  const renderTransaction = ({ item }: { item: ProviderTransaction }) => (
-    <MGCard style={styles.transaction}>
-      <View style={styles.transactionRow}>
-        <View style={[styles.txIcon, { backgroundColor: colors.surface.tealSubtle, borderRadius: radius.lg }]}>
-          <ArrowDownLeft size={20} color={colors.brand.teal} />
-        </View>
-
-        <View style={styles.txContent}>
-          <View style={styles.txHeader}>
-            <MGText variant="title" color="primary" numberOfLines={2} style={styles.txTitle}>
-              {item.service_name ?? 'Repasse'}
-            </MGText>
-            <MGText variant="title" color="money" numberOfLines={1}>
-              {formatMoney(item.amount)}
-            </MGText>
-          </View>
-
-          {/* Data inteira visível: quebra em duas linhas em vez de reticências no meio da data. */}
-          <MGText variant="bodySmall" color="secondary" numberOfLines={2}>
-            {item.customer_name ? `De ${item.customer_name}` : 'Tutor'} · {formatDate(item.created_at)}
-          </MGText>
-
-          <TransactionStatusBadge status={item.transaction_status} />
-        </View>
-      </View>
-    </MGCard>
-  )
+    )
+  }
 
   return (
-    <ScreenContainer>
-      <ScreenHeader
-        title="Rendimentos"
-        description="Acompanhe repasses e saldo pendente"
-      />
+    <MGScreen>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: space[2], paddingBottom: space[6], gap: space[4] }} showsVerticalScrollIndicator={false}>
+        <View>
+          <MGText variant="heading" accessibilityRole="header">Rendimentos</MGText>
+          <MGText variant="bodySmall" color="secondary">Acompanhe repasses e saldo pendente.</MGText>
+        </View>
 
-      {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator accessibilityLabel="Carregando rendimentos" size="large" color={colors.brand.teal} />
-        </View>
-      ) : isError ? (
-        <View style={styles.centered}>
-          <MGErrorState message="Não foi possível carregar os rendimentos." onRetry={() => { void refetch() }} />
-        </View>
-      ) : (
-        <>
-          {renderSummary()}
-          <View style={styles.sectionHeader}>
-            <MGIcon name="file-text" color={colors.brand.teal} size={20} />
-            <MGText variant="title">Histórico de repasses</MGText>
+        {isLoading ? (
+          <View accessibilityRole="progressbar" accessibilityLabel="Carregando rendimentos" style={[styles.centered, { gap: space[2] }]}>
+            <ActivityIndicator size="large" color={colors.support.default} />
+            <MGText variant="bodySmall" color="secondary">Carregando rendimentos</MGText>
           </View>
-          <FlatList
-            data={data?.transactions ?? []}
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            renderItem={renderTransaction}
-            ListEmptyComponent={
-              <View style={styles.centered}>
-                <MGEmptyState
-                  title="Nenhum repasse"
-                  description="Nenhum repasse ainda. Atendimentos concluídos aparecem aqui."
-                />
+        ) : isError ? (
+          <View style={styles.centered}>
+            <MGErrorState message="Não foi possível carregar os rendimentos." onRetry={() => { void refetch() }} />
+          </View>
+        ) : (
+          <>
+            {/* Destaque em support.default com texto branco (contraste 5,4:1). */}
+            <View
+              testID="earnings-summary"
+              style={{ backgroundColor: colors.support.default, borderRadius: radius.lg, padding: space[4], gap: space[2] }}
+            >
+              <View accessible accessibilityLabel={`Total recebido ${formatMoney(data?.totalEarned ?? 0)}`}>
+                <MGText variant="bodySmall" color="inverse">Total recebido</MGText>
+                <MGText variant="numeric" large color="inverse">{formatMoney(data?.totalEarned ?? 0)}</MGText>
               </View>
-            }
-            keyExtractor={(item) => item.id}
-          />
-        </>
-      )}
-    </ScreenContainer>
+              <View style={{ height: 1, backgroundColor: colors.surface.supportSubtle, opacity: 0.4 }} />
+              <View accessible accessibilityLabel={`A receber ${formatMoney(data?.pending ?? 0)}`}>
+                <MGText variant="caption" color="inverse">A receber</MGText>
+                <MGText color="inverse" style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 28, fontVariant: ['tabular-nums'] }}>{formatMoney(data?.pending ?? 0)}</MGText>
+              </View>
+            </View>
+
+            <View style={{ backgroundColor: colors.surface.default, borderColor: colors.border.subtle, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space[4], paddingTop: space[4] }}>
+              <MGText variant="subheading" accessibilityRole="header" style={{ paddingBottom: space[1] }}>Histórico de repasses</MGText>
+              {transactions.length === 0 ? (
+                <View style={{ paddingBottom: space[4] }}>
+                  <MGEmptyState title="Nenhum repasse" description="Nenhum repasse ainda. Atendimentos concluídos aparecem aqui." />
+                </View>
+              ) : (
+                <View style={{ borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+                  {transactions.map(renderTransaction)}
+                </View>
+              )}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </MGScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  list: {
-    flex: 1,
-  },
-  listContent: {
-    flexGrow: 1,
-    paddingBottom: spacing.xl,
-  },
-  summary: {
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  pendingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  transaction: {
-    marginBottom: spacing.sm,
-  },
-  transactionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  txIcon: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  txContent: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  txHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  txTitle: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
-  },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  rowIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
 })

@@ -6,7 +6,7 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-40-bloquear-horario.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
 // Data do bloqueio: dois dias à frente em São Paulo. A tela digita DD/MM/AAAA; a API recebe AAAA-MM-DD.
@@ -39,8 +39,8 @@ async function countAgendaBlocks() {
   return body.data.length
 }
 
-const PINK_CTA = 'rgb(198, 72, 120)' // action.primary (R1)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (CMP-05, Q1)
+const PINK_CTA = 'rgb(196, 45, 111)' // action.primary #C42D6F (v1.1)
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary #492F35
 const WHITE = 'rgb(255, 255, 255)'
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
 const luminance = values => values.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
@@ -82,15 +82,14 @@ try {
   const confirm = button(page, 'Confirmar bloqueio')
   await confirm.waitFor()
 
-  // Cabeçalho teal com texto inverso (CMP-05, Q1)
+  // v1.1 (057): folha branca, título Nunito 800 em text.primary e fechar só com ícone.
   const title = page.getByRole('heading', { name: 'Bloquear horário', exact: true })
   await title.waitFor()
   const band = await backgroundAbove(title)
-  check('CMP-05 cabeçalho da folha em teal', band === TEAL, band)
+  check('AC-ui folha de bloqueio em surface.default (branca)', band === WHITE, band)
   const titleStyle = await computed(title)
-  check('AC-04 título inverso sobre teal atende 4,5:1', titleStyle.color === WHITE && ratio(titleStyle.color, band) >= 4.5, `${titleStyle.color} sobre ${band}`)
-  const close = await computed(button(page, 'Fechar').getByText('Fechar', { exact: true }))
-  check('AC-04 Fechar usa texto inverso no cabeçalho teal', close.color === WHITE, close.color)
+  check('AC-ui título em text.primary atende 4,5:1', titleStyle.color === TEXT_PRIMARY && ratio(titleStyle.color, band) >= 4.5, `${titleStyle.color} sobre ${band}`)
+  check('AC-ui fechar é botão só com ícone e nome acessível', await button(page, 'Fechar').isVisible() && await button(page, 'Fechar').getByText('Fechar', { exact: true }).count() === 0)
   await settle(title)
   await shot(page, 'mix-40-cabecalho')
 
@@ -104,6 +103,19 @@ try {
   await dateField.pressSequentially(toBr(blockDate).replace(/\D/g, ''))
   check('AC-13 data digitada recebe máscara DD/MM/AAAA', await dateField.inputValue() === toBr(blockDate), await dateField.inputValue())
 
+  // Hora com máscara HH:MM na digitação e a mesma validação de intervalos de 15 minutos (AC-mascara).
+  const startField = page.getByRole('textbox', { name: 'Início', exact: true })
+  await startField.fill('')
+  await startField.pressSequentially('0830')
+  check('AC-mascara início digitado recebe máscara HH:MM', await startField.inputValue() === '08:30', await startField.inputValue())
+  await startField.fill('')
+  await startField.pressSequentially('0807')
+  await page.getByText('O início usa intervalos de 15 minutos.', { exact: true }).waitFor()
+  check('AC-mascara hora fora do intervalo de 15 min mostra erro no campo e bloqueia confirmar', (await computed(confirm)).disabled)
+  await startField.fill('')
+  await startField.pressSequentially('09a00')
+  check('AC-mascara letras são descartadas na hora', await startField.inputValue() === '09:00', await startField.inputValue())
+
   // Estado inválido: fim não posterior ao início (AC-08 com texto)
   await page.getByRole('textbox', { name: 'Fim', exact: true }).fill('08:00')
   await page.getByText('O fim precisa ser depois do início.', { exact: true }).waitFor()
@@ -116,7 +128,7 @@ try {
   // Estado válido: período sem campo de motivo (AC-13, plano 022 item 10)
   await page.getByRole('textbox', { name: 'Fim', exact: true }).fill('10:00')
   check('AC-02 confirmar bloqueio válido habilita', await confirm.isEnabled())
-  const valid = await computed(confirm)
+  const valid = { background: await backgroundAbove(confirm.getByText('Confirmar bloqueio', { exact: true })) }
   const validText = await computed(confirm.getByText('Confirmar bloqueio', { exact: true }))
   check('AC-02 CTA Confirmar bloqueio em action.primary com texto branco', valid.background === PINK_CTA && validText.color === WHITE, JSON.stringify(valid))
   check('AC-13 sem campo de motivo', await page.getByRole('textbox', { name: 'Descrição', exact: true }).count() === 0 && await page.getByRole('textbox', { name: /motivo/i }).count() === 0)

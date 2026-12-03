@@ -1,17 +1,18 @@
 import { evidenceFile, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+// Plano 057 parte B: editor de oferta no padrão v1.1 (canvas G-ServiceOfferEditor).
+const plan = '057-telas-profissional-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-28-oferta.mjs',
   evidence: evidenceFile(plan, 'mix-28-oferta.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/b-${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (R3, valores)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle (bloco de resumo)
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary (R5 sobre tealSubtle)
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
+const BAND = 'rgb(251, 241, 236)' // surface.band
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
 const WHITE = 'rgb(255, 255, 255)'
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
@@ -40,10 +41,16 @@ async function styleOf(locator) {
   }))
 }
 
+// Botões, chips e opções têm uma área tocável transparente por fora (D-03): mede a caixa visível.
 async function boxOf(control) {
   return control.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, radius: cs.borderRadius, minHeight: cs.minHeight }
+    const nodes = [el, ...el.querySelectorAll('*')]
+    const visual = nodes.find(node => {
+      const cs = getComputedStyle(node)
+      return cs.borderTopWidth !== '0px' || cs.backgroundColor !== 'rgba(0, 0, 0, 0)'
+    }) ?? el
+    const cs = getComputedStyle(visual)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, radius: cs.borderRadius, minHeight: cs.minHeight, height: `${Math.round(visual.getBoundingClientRect().height)}px` }
   })
 }
 
@@ -64,81 +71,69 @@ try {
   await openServices(page)
   await button(page, 'Editar Banho').click()
 
-  // --- Editor de oferta (tela 28): serviço existente ---
-  const summaryTitle = await visible(page.getByText('Resumo do serviço', { exact: true }))
-  check('AC-08 resumo do serviço aparece no editor', summaryTitle !== null)
-  if (summaryTitle) {
-    await summaryTitle.scrollIntoViewIfNeeded()
-    // Bloco de resumo: MGCard teal (filho do contêiner do título).
-    const summary = summaryTitle.locator('xpath=../..')
-    const summaryBox = await summary.evaluate(el => {
-      const cs = getComputedStyle(el)
-      return { background: cs.backgroundColor, radius: cs.borderRadius, borderWidth: cs.borderTopWidth }
-    })
-    check('Tela 28 bloco de resumo em tealSubtle', summaryBox.background === TEAL_SUBTLE, JSON.stringify(summaryBox))
-    check('AC-07 bloco de resumo em destaque de raio 20', summaryBox.radius === '20px', summaryBox.radius)
-    const titleStyle = await styleOf(summaryTitle)
-    check('R5 título do resumo em text.primary sobre tealSubtle', titleStyle.color === TEXT_PRIMARY, titleStyle.color)
+  // --- Editor de oferta: serviço existente ---
+  await page.getByText('Preço e duração por porte', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
+  const band = await visible(page.getByTestId('service-offer-editor-band'))
+  check('057 AC-01 editor é tarefa em BandSheet (faixa surface.band)', band !== null && await band.evaluate(el => getComputedStyle(el).backgroundColor) === BAND)
+  const title = await visible(page.getByRole('heading', { name: 'Editar serviço', exact: true }))
+  check('057 AC-ui título "Editar serviço" em Nunito 800', title !== null && /Nunito/.test((await styleOf(title)).family))
+  const dogs = await Promise.all(['small', 'medium', 'large'].map(async size => {
+    const icon = await visible(page.getByTestId(`dog-${size}`))
+    return icon ? icon.locator('svg').evaluate(el => el.getAttribute('width')) : null
+  }))
+  check('057 AC-05 ícone dog em três tamanhos (16, 20, 24)', dogs.join('|') === '16|20|24', dogs.join('|'))
+  const small = await visible(page.getByRole('textbox', { name: 'Preço pequeno' }))
+  check('057 AC-mascara preço existente aparece mascarado em R$', small !== null && /^R\$ \d{1,3}(\.\d{3})*,\d{2}$/.test(await small.inputValue()), small ? await small.inputValue() : '')
+  if (small) {
+    await small.fill('')
+    await small.pressSequentially('7550')
+    check('057 AC-mascara digitação do preço vira R$ 75,50', await small.inputValue() === 'R$ 75,50', await small.inputValue())
+    await small.press('End')
+    await small.press('Backspace')
+    check('057 AC-mascara Backspace apaga o último dígito (R$ 7,55)', await small.inputValue() === 'R$ 7,55', await small.inputValue())
+    await small.fill('')
+    await small.pressSequentially('20000000')
+    const priceError = await visible(page.getByText('Maior que zero, até R$ 100.000,00', { exact: true }))
+    check('057 AC-mascara preço acima do teto mostra erro no campo', priceError !== null && (await styleOf(priceError)).color === ERROR)
+    await small.fill('')
+    await small.pressSequentially('8000')
   }
-
-  // Valores de preço: 24 pt Bold em teal, sobre bloco branco (CMP-01, R3, R5).
-  const amounts = page.getByText(/^R\$\s?\d/)
-  const amountCount = await amounts.count()
-  let amount = null
-  for (let index = 0; index < amountCount; index += 1) {
-    const item = amounts.nth(index)
-    if (!(await item.isVisible())) continue
-    const style = await styleOf(item)
-    if (style.fontSize === '24px') {
-      amount = { item, style }
-      break
-    }
+  const duration = await visible(page.getByRole('textbox', { name: 'Duração pequeno' }))
+  if (duration) {
+    await duration.fill('0')
+    check('057 AC-05 duração 0 mostra erro no campo', (await visible(page.getByText('De 1 a 600 minutos', { exact: true }))) !== null)
+    await duration.fill('abc45')
+    check('057 AC-05 duração aceita só dígitos', await duration.inputValue() === '45', await duration.inputValue())
+    await duration.fill('40')
   }
-  check('Tela 28 valor do porte em 24 pt', amount !== null)
-  if (amount) {
-    check('R3 valor do porte em teal', amount.style.color === TEAL, amount.style.color)
-    // O RN-Web não expõe fontWeight 700 para Inter: o peso Bold é a família Inter-Bold.
-    check('Tela 28 valor do porte em peso Bold (Inter-Bold)', /Inter-Bold/.test(amount.style.family), amount.style.family)
-    const tileBackground = await amount.item.evaluate(el => getComputedStyle(el.parentElement).backgroundColor)
-    check('R5 valor teal sobre superfície branca com 4,5:1 ou mais', tileBackground === WHITE && ratio(amount.style.color, tileBackground) >= 4.5, `${amount.style.color} sobre ${tileBackground}`)
-  }
+  const active = await visible(page.getByRole('switch', { name: 'Serviço ativo' }))
+  check('057 AC-ui "Serviço ativo" é interruptor acessível', active !== null && await active.getAttribute('aria-checked') === 'true')
 
-  const size = await visible(page.getByText('Pequeno', { exact: true }))
-  check('R5 rótulo do porte em text.primary sobre superfície branca', size !== null && (await styleOf(size)).color === TEXT_PRIMARY)
-
-  // Tipo escolhido: chip selecionado em rosa sólido com texto branco (R1, CMP-06).
-  const selectedType = await visible(page.locator('[role="button"][aria-selected="true"]'))
-  check('R1 tipo selecionado em rosa sólido', selectedType !== null)
+  // Tipo escolhido: D-04 (fundo branco, borda 2 px text.primary, texto 800).
+  const selectedType = await visible(page.locator('[role="radio"][aria-checked="true"]'))
+  check('057 AC-05 tipo de atuação escolhido segue a D-04', selectedType !== null)
   if (selectedType) {
     const typeBox = await boxOf(selectedType)
-    const typeText = await styleOf(selectedType.getByText(/.+/).first())
-    check('R1 chip selecionado usa action.primary com texto branco', typeBox.background === CTA_PINK && typeText.color === WHITE, JSON.stringify(typeBox))
+    check('057 AC-05 chip escolhido: fundo branco e borda 2 px text.primary', typeBox.borderWidth === '2px' && typeBox.border === TEXT_PRIMARY, JSON.stringify(typeBox))
   }
 
-  const concluir = button(page, 'Concluir')
-  const concluirBox = await boxOf(concluir)
-  const concluirText = await styleOf(concluir.getByText('Concluir', { exact: true }))
-  check('AC-02 Concluir é CTA action.primary com texto branco', concluirBox.background === CTA_PINK && concluirText.color === WHITE, JSON.stringify(concluirBox))
+  const save = button(page, 'Salvar serviço')
+  const saveBox = await boxOf(save)
+  const saveText = await styleOf(save.getByText('Salvar serviço', { exact: true }))
+  check('AC-02 Salvar serviço é CTA action.primary com texto branco', saveBox.background === CTA_PINK && saveText.color === WHITE, JSON.stringify(saveBox))
   await shot(page, 'oferta-existente')
+  await save.click()
+  const savedCard = await visible(page.getByLabel('Pequeno: R$ 80,00, 40 min'))
+  check('057 AC-05 voltar ao cardápio mostra o preço e a duração editados', savedCard !== null)
 
-  // --- Novo serviço (tela 28): resumo sem valores informados mostra texto, não só cor ---
-  await concluir.click()
+  // --- Novo serviço ---
   await button(page, 'Adicionar serviço').click()
-  // Há outro texto "Novo serviço" oculto no DOM (telas empilhadas): espera o que está visível.
-  await page.getByText('Novo serviço', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
-  const missingPrice = await visible(page.getByText('Preço não informado', { exact: true }))
-  check('AC-08 porte sem preço informa em texto no resumo', missingPrice !== null)
-  const missingDuration = await visible(page.getByText('Duração não informada', { exact: true }))
-  check('AC-08 porte sem duração informa em texto no resumo', missingDuration !== null)
-  if (missingPrice) {
-    const missingStyle = await styleOf(missingPrice)
-    check('R5 aviso de preço ausente em text.primary', missingStyle.color === TEXT_PRIMARY, missingStyle.color)
-  }
-  const nameField = page.getByRole('textbox', { name: 'Nome do serviço', exact: true })
-  check('AC-13 campo Nome do serviço segue no editor de serviço novo', (await nameField.count()) > 0)
-  const newConcluir = button(page, 'Concluir').filter({ visible: true }).first()
-  const newBox = await boxOf(newConcluir)
-  check('AC-02 Concluir no serviço novo segue action.primary', newBox.background === CTA_PINK, JSON.stringify(newBox))
+  await page.getByRole('heading', { name: 'Novo serviço', exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
+  const nameField = await visible(page.getByRole('textbox', { name: 'Nome do serviço', exact: true }))
+  check('AC-13 campo Nome do serviço segue no editor de serviço novo', nameField !== null)
+  const emptyPrice = await visible(page.getByRole('textbox', { name: 'Preço grande' }))
+  check('AC-08 porte sem preço mostra campo vazio com exemplo R$ 0,00', emptyPrice !== null && await emptyPrice.inputValue() === '' && await emptyPrice.getAttribute('placeholder') === 'R$ 0,00')
+  check('AC-08 serviço novo pode ser removido', (await visible(page.getByRole('button', { name: /^Remover / }))) !== null)
   await shot(page, 'oferta-novo')
 } catch (error) {
   run.fail(error)

@@ -9,8 +9,7 @@ import {
   loginProfessional,
   openPage,
   saveScreenshot,
-  startRun,
-} from './harness.mjs'
+  startRun, apiUrl } from './harness.mjs'
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -23,18 +22,16 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-34-ficha-atendimento.log'),
 })
 const { check, fail, finish } = run
-const base = 'http://127.0.0.1:3000/api/v1'
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const base = `${apiUrl}/api/v1`
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 
 // Tokens resolvidos (tokens/colors.ts) em rgb para leitura computada.
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary #C64878
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline #C62669
-const PINK_SUBTLE = 'rgb(252, 229, 237)' // surface.pinkSubtle #FCE5ED
-const TEAL = 'rgb(22, 125, 131)' // brand.teal #167D83
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary #253D42
-const DISABLED = 'rgb(228, 232, 232)' // state.disabledSurface #E4E8E8
+// v1.1 (plano 057).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary #C42D6F
+const LINK = 'rgb(176, 18, 86)' // action.link #B01256
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary #492F35
+const DISABLED = 'rgb(239, 232, 228)' // state.disabledSurface #EFE8E4
 const WHITE = 'rgb(255, 255, 255)'
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // feedback.info = surface.tealSubtle #E9F3F2 (badge "Você")
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const addDays = (date, days) => {
@@ -78,7 +75,7 @@ async function request(route, method = 'GET', body, token = tutorToken) {
 
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   pool = new Pool({ connectionString: process.env.DATABASE_URL })
@@ -139,7 +136,7 @@ async function openFichaFromRequests(page) {
   await createdCard(page).click()
   await page.getByRole('heading', { name: 'Ficha do atendimento' }).waitFor({ timeout: 15000 })
   // O cabeçalho aparece durante o carregamento: espera as seções (só existem com os dados).
-  await page.getByRole('group', { name: 'Dados do pet', exact: true }).waitFor({ timeout: 15000 })
+  await page.getByRole('group', { name: 'Pet', exact: true }).last().waitFor({ timeout: 15000 })
 }
 
 // Telas empilhadas permanecem no DOM: a ficha é empilhada por último, então vale o último visível.
@@ -213,7 +210,7 @@ async function scenarios() {
   await gateRoute(loadingPage, `**/api/v1/providers/requests/${bookingId}/profile`, { delayMs: 2500 })
   await openRequests(loadingPage)
   await createdCard(loadingPage).click()
-  check('FE-01 carregando mostra o indicador da ficha', await loadingPage.getByRole('progressbar', { name: 'Carregando ficha' }).isVisible().catch(() => false))
+  check('AC-08 carregando mostra o indicador da ficha', await loadingPage.getByRole('progressbar', { name: 'Carregando ficha' }).isVisible().catch(() => false))
   await shot(loadingPage, 'mix-34-ficha-carregando')
   await loadingPage.close()
 
@@ -224,11 +221,11 @@ async function scenarios() {
   await gateRoute(errorPage, `**/api/v1/providers/requests/${bookingId}/profile`, errorGate)
   await openRequests(errorPage)
   await createdCard(errorPage).click()
-  check('FE-02 erro mostra a mensagem com texto', await errorPage.getByText('Não foi possível carregar a ficha.').waitFor({ timeout: 20000 }).then(() => true, () => false))
+  check('AC-08 erro mostra a mensagem com texto', await errorPage.getByText('Não foi possível carregar a ficha.').waitFor({ timeout: 20000 }).then(() => true, () => false))
   await shot(errorPage, 'mix-34-ficha-erro')
   errorGate.fail = false
   await errorPage.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
-  check('FE-02 tentar novamente recupera a ficha', await errorPage.getByRole('group', { name: 'Dados do pet' }).waitFor({ timeout: 15000 }).then(() => true, () => false))
+  check('AC-08 tentar novamente recupera a ficha', await errorPage.getByRole('group', { name: 'Pet', exact: true }).last().waitFor({ timeout: 15000 }).then(() => true, () => false))
   await errorPage.close()
 
   const page = await openPage(browser)
@@ -245,89 +242,77 @@ async function scenarios() {
   await page.getByRole('heading', { name: 'Ficha do atendimento' }).scrollIntoViewIfNeeded()
   await shot(page, 'ficha-topo')
 
-  // Estrutura e campos (preservados)
-  check('AC-13 seções da ficha preservadas', await page.getByRole('group', { name: 'Dados do pet' }).isVisible()
-    && await page.getByRole('group', { name: 'Dados do tutor' }).isVisible()
-    && await page.getByRole('group', { name: 'Anamnese' }).isVisible()
-    && await page.getByRole('group', { name: 'Suas notas' }).isVisible()
-    && await page.getByRole('group', { name: 'Histórico' }).isVisible())
-  const anamnesis = page.getByRole('group', { name: 'Anamnese' })
-  const labels = ['Alergias', 'Medicamentos em uso', 'Condições de saúde', 'Vacinação em dia', 'Comportamento', 'Cuidados especiais']
-  const labelsFound = await Promise.all(labels.map(label => anamnesis.getByText(label, { exact: true }).count()))
-  check('AC-13 campos da anamnese sem alteração', labelsFound.every(count => count === 1), labelsFound.join(' / '))
+  // AC-06: ficha mantém tutor, telefone, endereço, atendimentos anteriores, pet, notas e histórico.
+  const group = name => page.getByRole('group', { name, exact: true }).last()
+  check('AC-06 seções Pet, Saúde e cuidados, Tutor, Suas notas e Histórico', await group('Pet').isVisible()
+    && await group('Saúde e cuidados').isVisible()
+    && await group('Tutor').isVisible()
+    && await group('Suas notas').isVisible()
+    && await group('Histórico').isVisible())
+  const tutorGroup = group('Tutor')
+  check('AC-06 tutor com telefone, endereço e atendimentos anteriores', await tutorGroup.getByText('Telefone', { exact: true }).isVisible()
+    && await tutorGroup.getByText('Endereço', { exact: true }).isVisible()
+    && await tutorGroup.getByText(/atendimentos? anteriore?s? com você|Primeiro atendimento com você/).isVisible())
+  check('AC-06 pet com espécie, porte, raça, idade e peso', (await Promise.all(['Espécie', 'Porte', 'Raça', 'Idade', 'Peso'].map(label => group('Pet').getByText(label, { exact: true }).isVisible()))).every(Boolean))
+  check('AC-ui antiga seção "Anamnese" de seis campos saiu (054)', await page.getByRole('group', { name: 'Anamnese' }).count() === 0)
 
-  // Anamnese: rola até a seção (entre Dados do tutor e Suas notas) e captura.
-  await anamnesis.scrollIntoViewIfNeeded()
-  await shot(page, 'ficha-anamnese')
+  // Plano 054 AC-09: Josefino (pet migrado) — vacinação não informada, itens com detalhe e "Não informado:".
+  const care = group('Saúde e cuidados')
+  const careText = await care.innerText()
+  check('054 AC-09 ficha do Josefino: vacinação "Não informado"', pet.name === 'Josefino' && /Vacinação em dia\s+Não informado/.test(careText), `${pet.name}: ${careText.slice(0, 80)}`)
+  check('054 AC-09 alergia com detalhe "Frango"', /Alergia\s+Frango/.test(careText))
+  check('054 AC-09 remédio com detalhe', /Toma remédio\s+Apoquel, 1 comprimido pela manhã/.test(careText))
+  check('054 AC-09 "Outros" com o texto migrado', /Outros\s+Comportamento: Fica arisco no começo/.test(careText) && careText.includes('Condições de saúde: Otite recorrente'))
+  check('054 AC-09 linha "Não informado:" com os tipos não marcados', careText.includes('Não informado: estresse com secador, agitação com estranhos, cuidado especial.'))
+  await care.scrollIntoViewIfNeeded()
+  await shot(page, 'ficha-saude-cuidados')
 
-  // Histórico: fica abaixo da dobra; rola até o grupo e captura.
-  await page.getByRole('group', { name: 'Histórico' }).scrollIntoViewIfNeeded()
+  // AC-10 (054) e D-05 (057): notas de anamnese e histórico continuam.
+  const historyGroup = group('Histórico')
+  await historyGroup.scrollIntoViewIfNeeded()
   await shot(page, 'ficha-historico')
-
-  // R6 / AC-13: badge "Você" identifica o próprio atendimento concluído (criado e concluído no setup pela API).
-  // Salvar nota não cria entrada de histórico.
-  const historyGroup = page.getByRole('group', { name: 'Histórico' })
   const ownBadge = await lastVisible(historyGroup.getByText('Você', { exact: true }))
-  check('R6 badge Você no histórico do próprio atendimento', Boolean(ownBadge), ownBadge
-    ? 'Você'
-    : 'ausente no histórico da ficha')
-  if (ownBadge) {
-    await ownBadge.scrollIntoViewIfNeeded()
-    await shot(page, 'ficha-historico-voce')
-    const badgeStyle = await styleOf(ownBadge)
-    const badgeBackground = await backgroundAbove(ownBadge)
-    const badgeRatio = ratio(badgeStyle.color, badgeBackground)
-    check('R6 badge Você: texto text.primary sobre feedback.info (tealSubtle), contraste >= 4.5:1',
-      badgeStyle.color === TEXT_PRIMARY && badgeBackground === TEAL_SUBTLE && badgeRatio >= 4.5,
-      `${badgeStyle.color} sobre ${badgeBackground} (${badgeRatio.toFixed(2)}:1)`)
-  }
-
-  // Cabeçalho do pet em bloco rosa suave com texto primário (R2, R5)
-  const hero = await lastVisible(page.getByText(/^Tutor:/))
-  const heroBackground = hero ? await backgroundAbove(hero) : ''
-  check('CMP-04 cabeçalho do pet em rosa suave (pinkSubtle)', heroBackground === PINK_SUBTLE, heroBackground)
-  const heroText = hero ? await styleOf(hero) : null
-  check('R5 texto do cabeçalho rosa usa text.primary', heroText?.color === TEXT_PRIMARY, heroText?.color)
-  const badge = await lastVisible(page.getByText('Pendente', { exact: true }))
-  check('R6 status com texto no cabeçalho', Boolean(badge), 'Pendente')
-
-  // Seções de tutor e endereço com ícone teal; telefone segue o tutor em rosa (R2, R3)
-  const tutorGroup = page.getByRole('group', { name: 'Dados do tutor' })
-  const sectionIcon = await tutorGroup.evaluate(el => {
-    const svg = el.querySelector('svg')
-    if (!svg) return ''
-    const target = svg.querySelector('path, line, polyline, circle, rect') || svg
-    return getComputedStyle(target).stroke
-  })
-  check('R3 ícone da seção do tutor em teal', sectionIcon === TEAL, sectionIcon)
-  const addressIcon = await iconStrokeNear(tutorGroup.getByText('Endereço', { exact: true }))
-  check('R3 ícone de endereço em teal', addressIcon === TEAL, addressIcon)
-  const phoneIcon = await iconStrokeNear(tutorGroup.getByText('Telefone', { exact: true }))
-  check('R2 ícone do telefone do tutor em rosa', phoneIcon === CTA_PINK, phoneIcon)
-
-  // Anamnese em card branco (sem cor de marca no fundo)
-  const anamnesisBackground = await anamnesis.evaluate(el => getComputedStyle(el.firstElementChild).backgroundColor)
-  check('AC-03 anamnese em card branco', anamnesisBackground === WHITE, anamnesisBackground)
-
-  // Ação e notas: CTA rosa, desabilitado com texto (R1, AC-08)
-  const note = page.getByRole('textbox', { name: 'Nota' })
-  const save = page.getByRole('button', { name: 'Salvar nota', exact: true })
+  check('054 AC-10 histórico mostra o atendimento concluído com o badge Você', Boolean(ownBadge))
+  const note = page.getByRole('textbox', { name: 'Nota' }).last()
+  const save = page.getByRole('button', { name: 'Salvar nota', exact: true }).last()
+  check('AC-08 nota intocada não mostra erro e Salvar nota fica desabilitado', await page.getByText('Informe a nota.', { exact: true }).count() === 0 && await save.isDisabled())
+  await note.fill('x')
   await note.fill('')
-  check('AC-08 nota vazia mostra o erro com texto e desabilita Salvar nota', await page.getByText('Informe a nota.', { exact: true }).isVisible() && await save.isDisabled())
-  const disabledStyle = await styleOf(save)
-  check('AC-08 Salvar nota desabilitado usa superfície desabilitada', disabledStyle.background === DISABLED, disabledStyle.background)
-  await note.fill('Teste visual')
-  const enabledStyle = await styleOf(save)
-  const enabledLabel = await styleOf(save.getByText('Salvar nota', { exact: true }))
-  check('AC-02 Salvar nota habilitado é CTA action.primary com texto branco', enabledStyle.background === CTA_PINK && enabledLabel.color === WHITE, JSON.stringify(enabledStyle))
-  check('AC-07 botão Salvar nota com altura 40 e raio 16', enabledStyle.minHeight === '40px' && enabledStyle.radius === '16px', `${enabledStyle.minHeight} ${enabledStyle.radius}`)
-  await note.fill('')
+  check('AC-08 nota vazia mostra o erro com texto e desabilita Salvar nota', await page.getByText('Informe a nota.', { exact: true }).last().isVisible() && await save.isDisabled())
+  check('AC-08 Salvar nota desabilitado usa superfície desabilitada', (await backgroundAbove(save.getByText('Salvar nota', { exact: true }))) === DISABLED)
+  const noteText = `Nota 057 ${Date.now()}`
+  await note.fill(noteText)
+  const saveBg = await backgroundAbove(save.getByText('Salvar nota', { exact: true }))
+  check('AC-ui Salvar nota habilitado é action.primary com texto branco', saveBg === CTA_PINK && (await styleOf(save.getByText('Salvar nota', { exact: true }))).color === WHITE, saveBg)
+  await save.click()
+  await page.getByText('Nota salva.', { exact: true }).last().waitFor({ timeout: 15000 })
+  const saved = (await request(`/providers/requests/${bookingId}/profile`, 'GET', undefined, providerToken)).data.notes
+  check('054 AC-10 nota de anamnese salva e listada', saved.some(item => item.note === noteText) && await group('Suas notas').getByText(noteText, { exact: true }).count() > 0)
 
-  const viewBooking = await styleOf(page.getByRole('button', { name: 'Ver agendamento', exact: true }))
-  check('AC-02 Ver agendamento é ação secundária em contorno rosa', viewBooking.background === 'rgba(0, 0, 0, 0)' && viewBooking.border === TEXT_PINK, JSON.stringify(viewBooking))
+  // Ações: Ver agendamento e Mensagens em action.link; status com texto no topo.
+  check('AC-ui status com texto no topo da ficha', Boolean(await lastVisible(page.getByText('Pendente', { exact: true }))))
+  check('AC-ui Ver agendamento em action.link', (await styleOf(page.getByRole('button', { name: 'Ver agendamento', exact: true }).last().getByText('Ver agendamento', { exact: true }))).color === LINK)
+  check('AC-06 Mensagens com o tutor disponível na ficha', await page.getByRole('button', { name: /^Mensagens com / }).last().isVisible())
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-  check('AC-12 sem rolagem horizontal em 390 pt', overflow <= 1, `overflow ${overflow}`)
+  check('AC-09 sem rolagem horizontal em 390 pt', overflow <= 1, `overflow ${overflow}`)
   await shot(page, 'mix-34-ficha-atendimento')
+
+  // Plano 054 AC-09: variação "Nada a informar" com vacinação em dia (resposta da API ajustada só neste caso).
+  const variant = await openPage(browser)
+  await variant.route(`**/api/v1/providers/requests/${bookingId}/profile`, async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data.anamnesis = { vaccination_status: 'up_to_date', nothing_to_report: true, items: [] }
+    await route.fulfill({ response, json: body })
+  })
+  await loginProfessional(variant)
+  await openFichaFromRequests(variant)
+  const variantText = await variant.getByRole('group', { name: 'Saúde e cuidados', exact: true }).last().innerText()
+  check('054 AC-09 vacinação em dia mostra "Sim"', /Vacinação em dia\s+Sim/.test(variantText), variantText)
+  check('054 AC-09 "Nada a informar" aparece sozinho, sem "Não informado:"', variantText.includes('Nada a informar') && !variantText.includes('Não informado:'))
+  await variant.getByRole('group', { name: 'Saúde e cuidados', exact: true }).last().scrollIntoViewIfNeeded()
+  await shot(variant, 'ficha-nada-a-informar')
+  await variant.close()
   await page.close()
 }
 

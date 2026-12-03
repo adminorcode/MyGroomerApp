@@ -1,9 +1,10 @@
 import { Ref, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import MGChip from '../components/MGChip'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import MGIcon from '../components/MGIcon'
+import MGIconButton from '../components/MGIconButton'
 import MGText from '../components/MGText'
 import MGTextField from '../components/MGTextField'
+import { control } from '../tokens'
 import { useMGTheme } from '../theme/useMGTheme'
 
 export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
@@ -26,6 +27,30 @@ const DAYS: { key: WeekdayKey; label: string; name: string; title: string }[] = 
   { key: 'sun', label: 'Dom', name: 'domingo', title: 'Domingo' },
 ]
 
+/** Hora HH:MM na digitação (AC-mascara): só dígitos e os dois pontos depois da hora. */
+export function maskClockInput(text: string): string {
+  const digits = text.replace(/\D/g, '').slice(0, 4)
+  if (digits.length <= 2) return digits
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`
+}
+
+/**
+ * D-03 (plano 057): a interface mostra "faixas", no máximo duas por dia. O modelo
+ * continua com início, fim e intervalo: a faixa 1 vai de `start` a `breakStart`
+ * (ou até `end` sem intervalo) e a faixa 2 de `breakEnd` a `end`.
+ */
+export function dayHasSecondRange(day: DayAvailability): boolean {
+  return !!day.breakStart?.trim() || !!day.breakEnd?.trim()
+}
+
+export function dayRangesLabel(day: DayAvailability): string {
+  if (!day.enabled) return 'Desligado'
+  if (dayHasSecondRange(day)) {
+    return `${day.start || '--:--'}–${day.breakStart || '--:--'} e ${day.breakEnd || '--:--'}–${day.end || '--:--'}`
+  }
+  return `${day.start || '--:--'}–${day.end || '--:--'}`
+}
+
 type Props = {
   value: Record<WeekdayKey, DayAvailability>
   onChange: (next: Record<WeekdayKey, DayAvailability>) => void
@@ -35,19 +60,20 @@ type Props = {
   anchorRef?: Ref<View>
 }
 
+/** Canvas G-WeeklyAvailability: dias de trabalho, o dia em foco com até duas faixas e o resumo da semana. */
 export default function WeeklyAvailabilityEditor({ value, onChange, issues, focus, onFocus, anchorRef }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
-  const [menuKey, setMenuKey] = useState<WeekdayKey | null>(null)
-  const [applied, setApplied] = useState(false)
+  const { colors, space, radius, fonts, textStyles } = useMGTheme()
+  const [copied, setCopied] = useState(false)
   const day = DAYS.find((item) => item.key === focus) ?? DAYS[0]
   const current = value[day.key]
   const issue = issues?.[day.key]
-  const breakIssue = !!issue && issue.includes('intervalo')
+  const twoRanges = dayHasSecondRange(current)
   const others = DAYS.filter((item) => item.key !== day.key && value[item.key]?.enabled)
   const focusIndex = DAYS.findIndex((item) => item.key === day.key)
+  const enabledDays = DAYS.filter((item) => value[item.key]?.enabled)
 
   const update = (key: WeekdayKey, patch: Partial<DayAvailability>) => {
-    setApplied(false)
+    setCopied(false)
     onChange({ ...value, [key]: { ...value[key], ...patch } })
   }
 
@@ -65,10 +91,23 @@ export default function WeeklyAvailabilityEditor({ value, onChange, issues, focu
   const shift = (direction: -1 | 1) => {
     const next = DAYS[(focusIndex + direction + DAYS.length) % DAYS.length]
     onFocus(next.key)
-    setMenuKey(null)
   }
 
-  const applyToActive = () => {
+  const addRange = () => {
+    // A faixa 1 termina onde terminava o dia; a faixa 2 começa vazia, com o exemplo no campo.
+    update(day.key, { breakStart: current.end ?? '', breakEnd: '', end: '' })
+  }
+
+  const removeRange = (index: 0 | 1) => {
+    if (!twoRanges) {
+      update(day.key, { enabled: false })
+      return
+    }
+    if (index === 1) update(day.key, { end: current.breakStart ?? '', breakStart: '', breakEnd: '' })
+    else update(day.key, { start: current.breakEnd ?? '', breakStart: '', breakEnd: '' })
+  }
+
+  const copyToAll = () => {
     const source = value[day.key]
     const next = { ...value }
     for (const item of DAYS) {
@@ -81,234 +120,205 @@ export default function WeeklyAvailabilityEditor({ value, onChange, issues, focu
         breakEnd: source.breakEnd,
       }
     }
-    setApplied(true)
     onChange(next)
+    setCopied(true)
   }
 
-  const clock = () => <MGIcon name="clock-3" size={16} color={colors.text.secondary} />
+  const timeField = (label: string, accessibilityLabel: string, field: keyof Omit<DayAvailability, 'enabled'>, placeholder: string) => (
+    <View style={styles.timeField}>
+      <MGTextField
+        compact
+        hideLabel
+        label={label}
+        accessibilityLabel={accessibilityLabel}
+        value={(current[field] as string | undefined) ?? ''}
+        onChangeText={(text) => update(day.key, { [field]: maskClockInput(text) })}
+        placeholder={placeholder}
+        keyboardType="number-pad"
+        autoCapitalize="none"
+        maxLength={5}
+        style={{ fontVariant: ['tabular-nums'] }}
+      />
+    </View>
+  )
+
+  const rangeRow = (index: 0 | 1) => {
+    const ordinal = index === 0 ? '1' : '2'
+    const startField = index === 0 ? 'start' : 'breakEnd'
+    const endField = index === 0 ? (twoRanges ? 'breakStart' : 'end') : 'end'
+    // Os rótulos da faixa 1 são os de antes ("Início de", "Fim de"): specs e leitores continuam iguais.
+    const startLabel = index === 0 ? `Início de ${day.name}` : `Início da faixa 2 de ${day.name}`
+    const endLabel = index === 0 ? `Fim de ${day.name}` : `Fim da faixa 2 de ${day.name}`
+    return (
+      <View key={ordinal} style={[styles.range, { gap: space[2] }]}>
+        {timeField(`Início da faixa ${ordinal}`, startLabel, startField, index === 0 ? '08:00' : '13:30')}
+        <MGText variant="bodySmall" color="secondary">até</MGText>
+        {timeField(`Fim da faixa ${ordinal}`, endLabel, endField, index === 0 ? '12:00' : '18:00')}
+        <MGIconButton
+          accessibilityLabel={twoRanges ? `Remover faixa ${ordinal} de ${day.name}` : `Desligar ${day.name}`}
+          icon={<MGIcon name="trash-2" size={18} color={colors.text.secondary} />}
+          onPress={() => removeRange(index)}
+        />
+      </View>
+    )
+  }
 
   return (
-    <View style={{ gap: spacing.lg }}>
-      {/* Revisão UI (027): a dica fica abaixo do título, alinhada à esquerda; à direita quebrava com palavra órfã em 390 pt. */}
-      <View style={{ gap: spacing.xs }}>
-        <View style={[styles.sectionTitle, { gap: spacing.sm }]}>
-          <MGIcon name="calendar-days" size={20} color={colors.action.primary} />
-          <MGText variant="heading3">Dias de trabalho</MGText>
-        </View>
-        <MGText variant="caption" color="secondary">
-          Selecione os dias que você atende.
-        </MGText>
-      </View>
-      {/* Revisão UI (027): sete chips com check não cabem em uma linha com folga de 8 pt em 390 pt; grade de 4 + 3. */}
-      <View style={[styles.days, { gap: spacing.xs }]}>
-        {DAYS.map((item) => {
-          const enabled = !!value[item.key]?.enabled
-          return (
-            <View key={item.key} style={styles.daySlot}>
-              <MGChip
-                label={item.label}
-                density="compact"
-                selected={enabled}
+    <View style={{ gap: space[5] }}>
+      <View style={{ gap: space[3] }}>
+        <MGText variant="label">Dias de trabalho<MGText variant="label" color="error"> *</MGText></MGText>
+        <View style={[styles.days, { gap: space[1] }]}>
+          {DAYS.map((item) => {
+            const enabled = !!value[item.key]?.enabled
+            return (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
                 accessibilityLabel={`${item.name}, ${enabled ? 'ligado' : 'desligado'}`}
+                accessibilityState={{ selected: enabled }}
+                aria-pressed={enabled}
                 onPress={() => {
                   toggle(item.key)
                   onFocus(item.key)
                 }}
-              />
-            </View>
-          )
-        })}
+                style={styles.dayHit}
+              >
+                <View
+                  style={[
+                    styles.dayPill,
+                    {
+                      borderRadius: radius.pill,
+                      borderWidth: enabled ? 2 : 1,
+                      borderColor: enabled ? colors.text.primary : colors.border.subtle,
+                      backgroundColor: colors.surface.default,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: enabled ? colors.text.primary : colors.text.secondary,
+                      fontFamily: enabled ? fonts.extrabold : fonts.semibold,
+                      fontWeight: 'normal',
+                      fontSize: textStyles.caption.fontSize + 1,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </View>
+              </Pressable>
+            )
+          })}
+        </View>
       </View>
 
-      <View style={[styles.focusCard, { backgroundColor: colors.surface.default, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xl, overflow: 'hidden' }]}>
-        <View style={[styles.focusHead, { gap: spacing.xs }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Dia anterior" onPress={() => shift(-1)} style={styles.iconHit}>
-            <MGIcon name="chevron-left" size={20} color={colors.text.primary} />
-          </Pressable>
-          <MGIcon name="calendar-days" size={18} color={colors.text.primary} />
-          <MGText variant="bodySmall" style={styles.dayTitle}>{day.title}</MGText>
-          <Pressable accessibilityRole="button" accessibilityLabel="Próximo dia" onPress={() => shift(1)} style={styles.iconHit}>
-            <MGIcon name="chevron-right" size={20} color={colors.text.primary} />
-          </Pressable>
-        </View>
-        <View style={[styles.focusHead, { justifyContent: 'space-between', gap: spacing.sm }]}>
-          <MGText variant="caption">Dia ativo</MGText>
-          <TrackSwitch
-            on={!!current.enabled}
-            label="Dia ativo"
-            tone="primary"
-            onPress={() => toggle(day.key)}
-          />
+      <View
+        ref={anchorRef}
+        collapsable={false}
+        style={{ backgroundColor: colors.surface.default, borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radius.lg, padding: space[4], gap: space[3] }}
+      >
+        <View style={[styles.head, { gap: space[2] }]}>
+          <View style={styles.headText}>
+            <MGText variant="caption" color="secondary">Horário de</MGText>
+            <Text style={{ color: colors.text.primary, fontFamily: fonts.extrabold, fontWeight: 'normal', fontSize: textStyles.title.fontSize, lineHeight: textStyles.title.lineHeight }}>
+              {day.title}
+            </Text>
+          </View>
+          <View style={[styles.head, { gap: space[1] }]}>
+            <MGIconButton accessibilityLabel="Dia anterior" variant="outline" icon={<MGIcon name="chevron-left" size={18} color={colors.text.primary} />} onPress={() => shift(-1)} />
+            <MGIconButton accessibilityLabel="Próximo dia" variant="outline" icon={<MGIcon name="chevron-right" size={18} color={colors.text.primary} />} onPress={() => shift(1)} />
+          </View>
         </View>
 
         {current.enabled ? (
-          <View style={{ gap: spacing.md }}>
-            <View ref={anchorRef} collapsable={false} style={[styles.schedule, { backgroundColor: colors.surface.canvas, borderRadius: radius.lg, padding: spacing.md }]}>
-            <View style={{ gap: spacing.sm }}>
-              <View style={[styles.sectionTitle, { gap: spacing.sm }]}>
-                <MGIcon name="clock-3" size={18} color={colors.text.secondary} />
-                <MGText variant="label">Horário de trabalho</MGText>
+          <View style={{ gap: space[2] }}>
+            {rangeRow(0)}
+            {twoRanges ? rangeRow(1) : null}
+            {issue ? (
+              <View nativeID="availability-day-card" style={[styles.head, { gap: space[1] }]}>
+                <MGIcon name="circle-alert" size={16} color={colors.feedback.error} />
+                <MGText variant="bodySmall" color="error" accessibilityRole="alert" style={styles.headText}>{issue}</MGText>
               </View>
-              <View style={[styles.times, { gap: spacing.sm }]}>
-                <View style={styles.timeField}>
-                  <MGTextField
-                    compact
-                    label="Início"
-                    accessibilityLabel={`Início de ${day.name}`}
-                    value={current.start ?? ''}
-                    onChangeText={(text) => update(day.key, { start: text })}
-                    placeholder="09:00"
-                    autoCapitalize="none"
-                    maxLength={5}
-                    trailing={clock()}
-                  />
-                </View>
-                <View style={styles.timeField} nativeID={issue && !breakIssue ? 'availability-day-card' : undefined}>
-                  <MGTextField
-                    compact
-                    label="Fim"
-                    accessibilityLabel={`Fim de ${day.name}`}
-                    value={current.end ?? ''}
-                    onChangeText={(text) => update(day.key, { end: text })}
-                    placeholder="18:00"
-                    autoCapitalize="none"
-                    maxLength={5}
-                    error={issue && !breakIssue ? issue : undefined}
-                    trailing={clock()}
-                  />
-                </View>
-              </View>
+            ) : null}
+            <View style={[styles.links, { columnGap: space[4], rowGap: space[1] }]}>
+              {!twoRanges ? (
+                <LinkAction icon="plus" label="Adicionar faixa" onPress={addRange} />
+              ) : null}
+              <LinkAction
+                icon="repeat"
+                label="Copiar para todos"
+                accessibilityLabel={`Copiar as faixas de ${day.name} para os outros dias ligados`}
+                disabled={others.length === 0}
+                onPress={copyToAll}
+              />
             </View>
-            <View style={{ height: 1, backgroundColor: colors.border.default, marginVertical: spacing.md }} />
-            <View style={{ gap: spacing.sm }}>
-              <View style={[styles.sectionTitle, { gap: spacing.sm }]}>
-                <MGIcon name="coffee" size={18} color={colors.action.secondary} />
-                <MGText variant="label">Intervalo (opcional)</MGText>
-              </View>
-              <View style={[styles.times, { gap: spacing.sm }]}>
-                <View style={styles.timeField} nativeID={breakIssue ? 'availability-day-card' : undefined}>
-                  <MGTextField
-                    compact
-                    label="Início do intervalo"
-                    accessibilityLabel={`Início do intervalo de ${day.name}`}
-                    value={current.breakStart ?? ''}
-                    onChangeText={(text) => update(day.key, { breakStart: text })}
-                    placeholder="Opcional"
-                    autoCapitalize="none"
-                    maxLength={5}
-                    error={breakIssue ? issue : undefined}
-                    trailing={clock()}
-                  />
-                </View>
-                <View style={styles.timeField}>
-                  <MGTextField
-                    compact
-                    label="Fim do intervalo"
-                    accessibilityLabel={`Fim do intervalo de ${day.name}`}
-                    value={current.breakEnd ?? ''}
-                    onChangeText={(text) => update(day.key, { breakEnd: text })}
-                    placeholder="Opcional"
-                    autoCapitalize="none"
-                    maxLength={5}
-                    trailing={clock()}
-                  />
-                </View>
-              </View>
-            </View>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Aplicar este horário aos dias ativos"
-              disabled={others.length === 0}
-              onPress={applyToActive}
-              style={[styles.applyRow, { minHeight: 48, gap: spacing.sm, backgroundColor: 'transparent' }]}
-            >
-              <View style={[styles.checkBox, { borderColor: others.length ? colors.action.primary : colors.border.default, backgroundColor: 'transparent' }]}>
-                {applied ? <MGIcon name="check" size={14} color={colors.action.primary} /> : null}
-              </View>
-              <MGText variant="bodySmall" color={others.length ? 'brand' : 'secondary'} style={styles.applyLabel}>
-                Aplicar este horário aos dias ativos
-              </MGText>
-              <MGIcon name="chevron-right" size={18} color={colors.action.primary} />
-            </Pressable>
-            {applied ? (
-              <MGText variant="caption" accessibilityRole="alert">Horário aplicado aos dias ativos.</MGText>
+            {copied ? (
+              <MGText variant="caption" color="success" accessibilityRole="alert">Faixas copiadas para os outros dias ligados.</MGText>
             ) : null}
           </View>
         ) : (
-          <MGText variant="body">Dia desligado não oferece horário.</MGText>
+          <View style={{ gap: space[2] }}>
+            <MGText variant="body" color="secondary">Dia desligado não oferece horário.</MGText>
+            <LinkAction icon="plus" label={`Ligar ${day.name}`} onPress={() => toggle(day.key)} />
+          </View>
         )}
       </View>
 
-      {others.length > 0 ? (
-        <View style={{ gap: spacing.sm }}>
-          <View style={[styles.sectionHead, { gap: spacing.sm }]}>
-            <View style={[styles.sectionTitle, { gap: spacing.sm }]}>
-              <MGIcon name="calendar-days" size={20} color={colors.text.primary} />
-              <MGText variant="heading3">Outros dias ativos</MGText>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Gerenciar todos os dias" onPress={() => onFocus('mon')} style={styles.manage}>
-              <MGText variant="caption" color="brand">Gerenciar todos os dias</MGText>
-            </Pressable>
+      {enabledDays.length > 0 ? (
+        <View style={{ gap: space[2] }}>
+          <MGText variant="label">Resumo da semana</MGText>
+          <View style={{ borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radius.lg, overflow: 'hidden' }}>
+            {enabledDays.map((item, index) => (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Editar ${item.name}: ${dayRangesLabel(value[item.key])}`}
+                onPress={() => onFocus(item.key)}
+                style={({ pressed }) => [
+                  styles.summaryRow,
+                  {
+                    minHeight: control.touch,
+                    paddingHorizontal: space[3],
+                    gap: space[2],
+                    backgroundColor: pressed || item.key === day.key ? colors.surface.canvas : colors.surface.default,
+                    borderTopWidth: index === 0 ? 0 : 1,
+                    borderTopColor: colors.border.subtle,
+                  },
+                ]}
+              >
+                <MGText variant="label" style={styles.summaryDay}>{item.title}</MGText>
+                <MGText variant="bodySmall" color={issues?.[item.key] ? 'error' : 'secondary'} style={styles.headText}>
+                  {dayRangesLabel(value[item.key])}
+                </MGText>
+                <MGIcon name="chevron-right" size={16} color={colors.text.secondary} />
+              </Pressable>
+            ))}
           </View>
-          <ScrollView
-            horizontal
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={false}
-            style={styles.otherScroll}
-            contentContainerStyle={{ gap: spacing.sm }}
-          >
-            {others.map((item) => {
-              const entry = value[item.key]
-              const range = entry.start && entry.end ? `${entry.start} às ${entry.end}` : 'Horário incompleto'
-              return (
-                <View key={item.key} style={[styles.otherCard, { backgroundColor: colors.surface.default, borderColor: colors.border.default, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs }]}>
-                  <View style={[styles.otherTop, { gap: spacing.sm }]}>
-                    <MGIcon name="clock-3" size={16} color={colors.text.secondary} />
-                    <MGText variant="label" style={styles.applyLabel}>{item.title}</MGText>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Ações de ${item.name}`}
-                      onPress={() => setMenuKey(menuKey === item.key ? null : item.key)}
-                      style={styles.iconHit}
-                    >
-                      <MGIcon name="ellipsis" size={18} color={colors.text.secondary} />
-                    </Pressable>
-                  </View>
-                  <MGText variant="caption" color="primary">{range}</MGText>
-                </View>
-              )
-            })}
-          </ScrollView>
-          {menuKey ? (
-            <View style={[styles.menuActions, { gap: spacing.sm }]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${DAYS.find((item) => item.key === menuKey)?.name}`} onPress={() => { onFocus(menuKey); setMenuKey(null) }} style={styles.menuButton}>
-                <MGText variant="label" color="brand">Editar</MGText>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Desligar ${DAYS.find((item) => item.key === menuKey)?.name}`} onPress={() => { toggle(menuKey); setMenuKey(null) }} style={styles.menuButton}>
-                <MGText variant="label" color="error">Desligar</MGText>
-              </Pressable>
-            </View>
-          ) : null}
         </View>
       ) : null}
     </View>
   )
 }
 
-function TrackSwitch({ on, label, tone, onPress }: { on: boolean; label: string; tone: 'primary' | 'secondary'; onPress: () => void }) {
-  const { colors, radius } = useMGTheme()
-  const track = on ? (tone === 'secondary' ? colors.action.secondary : colors.action.primary) : colors.border.default
+function LinkAction({ icon, label, accessibilityLabel, disabled = false, onPress }: {
+  icon: 'plus' | 'repeat'
+  label: string
+  accessibilityLabel?: string
+  disabled?: boolean
+  onPress: () => void
+}) {
+  const { colors, space } = useMGTheme()
+  const color = disabled ? colors.state.disabledText : colors.action.link
   return (
     <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: on }}
-      aria-checked={on}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.switchTrack, { backgroundColor: track, borderRadius: radius.pill }]}
+      style={[styles.link, { minHeight: control.touch, gap: space[1.5] }]}
     >
-      <View style={[styles.switchThumb, { backgroundColor: colors.surface.default, marginLeft: on ? 22 : 2 }]} />
+      <MGIcon name={icon} size={16} color={color} />
+      <MGText variant="label" style={{ color }}>{label}</MGText>
     </Pressable>
   )
 }
@@ -326,100 +336,49 @@ export function emptyWeeklyAvailability(): Record<WeekdayKey, DayAvailability> {
 }
 
 const styles = StyleSheet.create({
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sectionHint: {
-    flexShrink: 1,
-    textAlign: 'right',
-  },
   days: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
   },
-  daySlot: {
-    width: '23%',
+  dayHit: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: control.touch,
+    justifyContent: 'center',
   },
-  focusCard: {},
-  focusHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  iconHit: {
-    width: 36,
-    height: 48,
+  dayPill: {
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayTitle: {
-    flexGrow: 1,
-    flexShrink: 1,
-  },
-  otherScroll: {
-    height: 96,
-  },
-  schedule: {},
-  block: {},
-  times: {
+  head: {
     flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  range: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   timeField: {
     flex: 1,
+    minWidth: 0,
   },
-  applyRow: {
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  link: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  checkBox: {
-    width: 22,
-    height: 22,
-    borderWidth: 1.5,
-    borderRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  applyLabel: {
-    flex: 1,
-  },
-  manage: {
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  otherCard: {
-    borderWidth: 1,
-    minWidth: 148,
-  },
-  otherTop: {
+  summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  menuActions: {
-    flexDirection: 'row',
-  },
-  menuButton: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  switchTrack: {
-    width: 48,
-    height: 28,
-    justifyContent: 'center',
-  },
-  switchThumb: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  summaryDay: {
+    width: 104,
   },
 })

@@ -1,4 +1,4 @@
-import { evidenceFile, fixtures, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, fixtures, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun, apiUrl } from './harness.mjs'
 
 const plan = '027-mistura-acolhedora-editorial'
 const run = startRun({
@@ -6,15 +6,15 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-32-solicitacoes.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
-const base = 'http://127.0.0.1:3000/api/v1'
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
+const base = `${apiUrl}/api/v1`
 
-// Cores vêm dos tokens (CMP-14, R1, R3, R5, R6). Valores RGB medidos no navegador.
-const TEAL = 'rgb(22, 125, 131)' // brand.teal: faixa e valor estimado (R3)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle: aviso de nova solicitação
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary: aba ativa e Aceitar (R1)
-const OUTLINE_PINK = 'rgb(198, 38, 105)' // action.primaryOutline: Recusar (R1)
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary sobre tealSubtle (R5)
+// v1.1 (plano 057): cores dos tokens medidas no navegador.
+const SUPPORT = 'rgb(0, 122, 119)' // support.default #007A77: valor estimado
+const BAND = 'rgb(251, 241, 236)' // surface.band #FBF1EC: aviso de nova solicitação
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary #C42D6F: Aceitar
+const LINK = 'rgb(176, 18, 86)' // action.link #B01256: Recusar
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary #492F35
 const WHITE = 'rgb(255, 255, 255)'
 
 let tutorToken, providerToken, pet, offer, location, savedRoutine
@@ -106,6 +106,15 @@ const ratio = (foreground, background) => {
   return (values[0] + 0.05) / (values[1] + 0.05)
 }
 
+async function selectionOf(locator) {
+  return locator.evaluate(element => {
+    const box = element.firstElementChild ?? element
+    const label = box.lastElementChild ?? box
+    const cs = getComputedStyle(box)
+    return { selected: element.getAttribute('aria-selected'), background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, family: getComputedStyle(label).fontFamily }
+  })
+}
+
 async function styleOf(locator) {
   return locator.evaluate(element => {
     const cs = getComputedStyle(element)
@@ -127,42 +136,42 @@ try {
   const title = page.getByText('Solicitações recebidas', { exact: true })
   await title.waitFor({ timeout: 15000 })
 
-  // Faixa teal de cabeçalho (CMP-05, Q1) com título em texto inverso.
-  const band = await surfaceOf(title)
-  check('AC-03 faixa de cabeçalho das solicitações em teal (Q1)', band === TEAL, band)
-  const titleStyle = await styleOf(title)
-  check('AC-03 título sobre a faixa usa texto inverso', titleStyle.color === WHITE, titleStyle.color)
+  const titleStyle = await title.evaluate(element => ({ family: getComputedStyle(element).fontFamily, color: getComputedStyle(element).color }))
+  check('AC-ui título Nunito 800 em text.primary sobre o canvas', /Nunito-ExtraBold/.test(titleStyle.family) && titleStyle.color === TEXT_PRIMARY, JSON.stringify(titleStyle))
 
-  // Abas de grupo: ativa em rosa com texto branco (R1); inativa sem preenchimento e com texto primário.
-  const pendentes = await styleOf(page.getByRole('tab', { name: 'Pendentes', exact: true }))
-  check('AC-02 aba de grupo ativa usa action.primary (R1)', pendentes.selected === 'true' && pendentes.background === CTA_PINK, JSON.stringify(pendentes))
-  check('AC-02 texto da aba ativa é branco', (await styleOf(page.getByText('Pendentes', { exact: true }))).color === WHITE)
-  const aceitas = await styleOf(page.getByRole('tab', { name: 'Aceitas', exact: true }))
-  check('AC-02 aba inativa sem preenchimento rosa', aceitas.selected === 'false' && aceitas.background === 'rgba(0, 0, 0, 0)', JSON.stringify(aceitas))
-  check('AC-04 texto da aba inativa usa text.primary (R5)', (await styleOf(page.getByText('Aceitas', { exact: true }))).color === TEXT_PRIMARY)
+  // Abas de grupo em chip sm com a seleção D-04; ordem do canvas (Pendentes primeiro, Todas por último).
+  const tabNames = await page.getByRole('tab').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label') ?? node.textContent))
+  const groupTabs = tabNames.filter(name => ['Pendentes', 'Aceitas', 'Recusadas', 'Todas'].includes(name))
+  check('AC-ui abas na ordem Pendentes, Aceitas, Recusadas, Todas', groupTabs.join(',') === 'Pendentes,Aceitas,Recusadas,Todas', groupTabs.join(','))
+  const pendentes = await selectionOf(page.getByRole('tab', { name: 'Pendentes', exact: true }))
+  check('AC-ui aba ativa segue a D-04 (branco, borda 2 px text.primary, texto 800)', pendentes.selected === 'true' && pendentes.background === WHITE && pendentes.borderWidth === '2px' && pendentes.border === TEXT_PRIMARY && /ExtraBold/.test(pendentes.family), JSON.stringify(pendentes))
+  const aceitas = await selectionOf(page.getByRole('tab', { name: 'Aceitas', exact: true }))
+  check('AC-ui aba inativa: borda 1 px e texto 600', aceitas.selected === 'false' && aceitas.borderWidth === '1px' && /SemiBold/.test(aceitas.family), JSON.stringify(aceitas))
+  const tabTops = await page.getByRole('tab').evaluateAll(nodes => nodes.filter(node => ['Pendentes', 'Aceitas', 'Recusadas', 'Todas'].includes(node.getAttribute('aria-label'))).map(node => Math.round(node.getBoundingClientRect().top)))
+  check('AC-09 as quatro abas cabem numa linha em 390 px', new Set(tabTops).size === 1, tabTops.join(','))
 
-  // Aviso de nova solicitação em tealSubtle com texto primário.
-  const banner = page.getByLabel(pendingTitle(pendingCount), { exact: true })
+  // Aviso de nova solicitação em surface.band com texto primário.
+  const banner = page.getByLabel(new RegExp(`^${escape(pendingTitle(pendingCount))}\.`))
   await banner.waitFor({ timeout: 15000 })
-  const bannerText = page.getByText(pendingTitle(pendingCount), { exact: true })
-  check('AC-08 aviso de nova solicitação em tealSubtle', (await surfaceOf(bannerText)) === TEAL_SUBTLE)
-  check('AC-04 texto do aviso usa text.primary sobre tealSubtle (R5)', (await styleOf(bannerText)).color === TEXT_PRIMARY)
+  check('AC-08 aviso de nova solicitação em surface.band', (await styleOf(banner)).background === BAND, (await styleOf(banner)).background)
+  check('AC-09 texto do aviso usa text.primary', (await styleOf(banner.getByText(new RegExp(escape(pendingTitle(pendingCount)))).first())).color === TEXT_PRIMARY)
 
-  // Card de solicitação (CMP-14): valor estimado em teal; Aceitar em rosa; Recusar em contorno rosa.
+  // Card de solicitação: valor estimado em support.default; Aceitar primário; Recusar secundário.
   const article = page.getByRole('article', { name: /^Solicitação de / }).first()
   await article.waitFor({ timeout: 15000 })
+  check('AC-ui card mostra "Pet · Serviço"', await article.getByText(/ · Banho$/).first().isVisible())
   // Intl pt-BR põe espaço não separável (U+00A0) entre "R$" e o valor: \s cobre os dois.
   const price = article.getByText(/^R\$\s/).first()
   const priceStyle = await styleOf(price)
-  check('AC-05 valor estimado da solicitação em teal (CMP-14)', priceStyle.color === TEAL, priceStyle.color)
+  check('AC-ui valor estimado em support.default', priceStyle.color === SUPPORT, priceStyle.color)
   const priceRatio = ratio(priceStyle.color, await surfaceOf(price))
-  check('AC-04 valor em teal sobre branco mantém 4,5:1 ou mais', priceRatio >= 4.5, `${priceRatio.toFixed(2)}:1`)
-  const aceitar = await styleOf(article.getByRole('button', { name: /^Aceitar solicitação de / }))
-  check('AC-02 Aceitar usa action.primary (R1)', aceitar.background === CTA_PINK, JSON.stringify(aceitar))
-  check('AC-02 texto de Aceitar é branco', (await styleOf(article.getByText('Aceitar', { exact: true }))).color === WHITE)
-  const recusar = await styleOf(article.getByRole('button', { name: /^Recusar solicitação de / }))
-  check('AC-02 Recusar em contorno rosa sem preenchimento (R1)', recusar.background === 'rgba(0, 0, 0, 0)' && recusar.border === OUTLINE_PINK, JSON.stringify(recusar))
-  check('AC-02 texto de Recusar em rosa-texto', (await styleOf(article.getByText('Recusar', { exact: true }))).color === OUTLINE_PINK)
+  check('AC-09 valor sobre branco mantém 4,5:1 ou mais', priceRatio >= 4.5, `${priceRatio.toFixed(2)}:1`)
+  const aceitarBg = await surfaceOf(article.getByText('Aceitar', { exact: true }))
+  check('AC-ui Aceitar usa action.primary', aceitarBg === CTA_PINK, aceitarBg)
+  check('AC-ui texto de Aceitar é branco', (await styleOf(article.getByText('Aceitar', { exact: true }))).color === WHITE)
+  check('AC-ui Recusar é secundário em action.link', (await styleOf(article.getByText('Recusar', { exact: true }))).color === LINK)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  check('AC-09 solicitações sem rolagem horizontal em 390 px', overflow <= 0, String(overflow))
   await shot(page, 'solicitacoes-pendentes')
 
   // --- Carregando (AC-08): indicador com nome acessível ---
@@ -205,7 +214,7 @@ try {
   await empty.getByRole('tab', { name: 'Solicitações', exact: true }).first().click()
   await empty.getByText('Nenhuma solicitação', { exact: true }).waitFor({ timeout: 15000 })
   check('AC-08 vazio explica o que aparece em Pendentes', await empty.getByText('Não há solicitações aguardando a sua resposta.', { exact: true }).isVisible())
-  check('AC-08 vazio mostra o aviso do dia zerado', await empty.getByLabel('Nenhuma nova solicitação hoje', { exact: true }).isVisible())
+  check('AC-08 vazio mostra o aviso do dia zerado', await empty.getByLabel(/^Nenhuma nova solicitação hoje\./).isVisible())
   await shot(empty, 'solicitacoes-vazio')
   await empty.context().close()
 } catch (error) {
