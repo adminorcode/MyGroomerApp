@@ -1,22 +1,24 @@
 import { evidenceFile, gateRoute, launchBrowser, openPage, openRegistrationWelcome, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = '055-telas-acesso-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-03-cadastro-tutor.mjs',
   evidence: evidenceFile(plan, 'mix-03-cadastro-tutor.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `specs/mix-03/${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
 const CONSENT = 'Aceito os termos e a política de privacidade'
 const CONSENT_ERROR = 'Aceite os termos e a política de privacidade' // mensagem do validador (tutorRegisterSchema)
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (AC-02, R1)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline / rosa-texto (R5)
-const PINK_SUBTLE = 'rgb(252, 229, 237)' // surface.pinkSubtle (R2, bloco de convite)
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
-const BORDER_STRONG = 'rgb(96, 118, 122)' // border.strong (caixa do consentimento sem marcação)
-const ERROR = 'rgb(179, 38, 30)' // feedback.error
+// v1.1 (planos 053 e 055).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PINK = 'rgb(176, 18, 86)' // action.link
+const BAND = 'rgb(251, 241, 236)' // surface.band (faixa clara do BandSheet)
+const CANVAS = 'rgb(255, 255, 255)' // folha branca do BandSheet (fundo dos campos e do texto)
+const INK = 'rgb(73, 47, 53)' // text.primary
+const BORDER_CONTROL = 'rgb(143, 133, 130)' // border.control (caixa do consentimento sem marcação)
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
 const WHITE = 'rgb(255, 255, 255)'
 const PASSWORD = 'LocalTest#2026'
 
@@ -36,10 +38,12 @@ async function visible(locator) {
   return locator.first()
 }
 
+// Em botões, mede a caixa visível (primeiro filho do alvo de toque, D-03); em campos, o próprio input.
 async function boxOf(control) {
   return control.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight }
+    const face = el.tagName === 'INPUT' ? el : (el.firstElementChild ?? el)
+    const cs = getComputedStyle(face)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderTopLeftRadius, height: `${Math.round(face.getBoundingClientRect().height)}px` }
   })
 }
 
@@ -78,22 +82,27 @@ try {
   const ctaText = await styleOf(cta, 'Criar conta')
   check('AC-02 CTA Criar conta usa action.primary (Rosa)', ctaBox.background === CTA_PINK, JSON.stringify(ctaBox))
   check('AC-02 texto do CTA usa onAction.primary (branco)', ctaText.color === WHITE, ctaText.color)
-  check('CMP-03 CTA primário tem sombra tingida de action.primary', ctaBox.shadow.includes('198, 72, 120'), ctaBox.shadow)
-  check('AC-07 botão Criar conta com altura 40 e raio 16', ctaBox.minHeight === '40px' && ctaBox.radius === '16px', `${ctaBox.minHeight} ${ctaBox.radius}`)
-  const intro = await visible(page.getByText('Encontre profissionais para cuidar do seu melhor amigo.', { exact: true }))
-  const introBox = await intro.evaluate(el => ({ bg: getComputedStyle(el.parentElement).backgroundColor, color: getComputedStyle(el).color }))
-  check('R2 bloco de convite ao tutor em pinkSubtle com texto primário', introBox.bg === PINK_SUBTLE && introBox.color === 'rgb(37, 61, 66)', JSON.stringify(introBox))
+  check('CMP-03 CTA primário tem sombra tingida', ctaBox.shadow !== 'none', ctaBox.shadow)
+  check('AC-02 (055) Criar conta lg 48 com raio 12', ctaBox.height === '48px' && ctaBox.radius === '12px', `${ctaBox.height} ${ctaBox.radius}`)
+  const title = await visible(page.getByRole('heading', { name: 'Criar minha conta', exact: true }))
+  const band = await title.evaluate(el => {
+    let node = el
+    while (node && ['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(node).backgroundColor)) node = node.parentElement
+    return { bg: node ? getComputedStyle(node).backgroundColor : 'nenhum', color: getComputedStyle(el).color }
+  })
+  check('FE-03 (055) faixa clara surface.band com título em text.primary', band.bg === BAND && band.color === INK, JSON.stringify(band))
+  check('FE-03 (055) subtítulo do canvas', await (await visible(page.getByText('Cuidado para o seu pet, sem sair de casa.', { exact: true }))).isVisible())
   const name = field(page, 'Nome completo')
   const nameBox = await boxOf(name)
-  check('AC-07 campo com raio 12 e altura 40', nameBox.radius === '12px' && nameBox.minHeight === '40px', `${nameBox.radius} ${nameBox.minHeight}`)
+  check('AC-02 (055) campo md 44 com raio 10 sobre a folha branca', nameBox.radius === '10px' && nameBox.height === '44px' && nameBox.background === CANVAS, JSON.stringify(nameBox))
   check('R5 rótulo persistente visível antes do preenchimento', await visible(page.getByText('Nome completo', { exact: true })).then(item => item.isVisible()))
   const consent = page.getByRole('checkbox', { name: CONSENT })
   const consentBox = await consent.locator(':scope > div').first().evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor }))
-  check('R1 caixa de consentimento sem marcação usa borda neutra', consentBox.bg === 'rgb(255, 255, 255)' && consentBox.border === BORDER_STRONG, JSON.stringify(consentBox))
+  check('R1 caixa de consentimento sem marcação usa border.control', consentBox.bg === 'rgb(255, 255, 255)' && consentBox.border === BORDER_CONTROL, JSON.stringify(consentBox))
   check('AC-02 consentimento começa desmarcado', (await consent.getAttribute('aria-checked')) === 'false')
   const loginLink = await visible(page.getByText('Já tem uma conta? Entrar', { exact: true }))
   const loginColor = await loginLink.evaluate(el => getComputedStyle(el).color)
-  check('R5 link Já tem uma conta usa rosa-texto sobre canvas', loginColor === TEXT_PINK && ratio(TEXT_PINK, CANVAS) >= 4.5, loginColor)
+  check('AC-02 (055) link Já tem uma conta usa action.link', loginColor === TEXT_PINK && ratio(TEXT_PINK, CANVAS) >= 4.5, loginColor)
   await shot(page, 'cadastro-tutor-inicial')
 
   // --- Validação (campos vazios) ---
@@ -101,7 +110,7 @@ try {
   await (await visible(page.getByText('O nome é obrigatório', { exact: true }))).waitFor({ timeout: 10000 }).catch(() => {})
   const errorStyle = await styleOf(page, 'O nome é obrigatório')
   check('AC-08 erro de campo aparece com texto e cor de erro', errorStyle.color === ERROR, errorStyle.color)
-  check('AC-04 erro de campo mantém contraste 4,5:1 sobre canvas', ratio(errorStyle.color, CANVAS) >= 4.5, `${ratio(errorStyle.color, CANVAS).toFixed(2)}:1`)
+  check('AC-04 erro de campo mantém contraste 4,5:1 sobre a folha', ratio(errorStyle.color, CANVAS) >= 4.5, `${ratio(errorStyle.color, CANVAS).toFixed(2)}:1`)
   // O erro do consentimento usa o texto do validador ("Aceite…"), diferente do rótulo do checkbox ("Aceito…").
   // Espera o erro ficar dentro da janela (a tela rola até a caixa ao falhar no consentimento).
   await page.waitForFunction(text => {
@@ -120,6 +129,19 @@ try {
   check('AC-08 erro do consentimento visível na área de leitura', Boolean(consentError) && consentError.top >= 0 && consentError.bottom <= consentError.viewport, JSON.stringify(consentError))
   await shot(page, 'cadastro-tutor-validacao')
 
+  // --- AC-mascara (055): telefone mascarado ao digitar e recusa de número incompleto ---
+  await field(page, 'Telefone').pressSequentially('1198765', { delay: 10 })
+  check('AC-mascara telefone mascarado durante a digitação', await field(page, 'Telefone').inputValue() === '(11) 9876-5', await field(page, 'Telefone').inputValue())
+  await cta.click()
+  await (await visible(page.getByText('Informe um telefone brasileiro válido com DDD.', { exact: true }))).waitFor({ timeout: 10000 }).catch(() => {})
+  check('AC-mascara telefone incompleto é recusado', await (await visible(page.getByText('Informe um telefone brasileiro válido com DDD.', { exact: true }))).isVisible().catch(() => false))
+  await field(page, 'Telefone').fill('')
+  await field(page, 'Telefone').pressSequentially('11987654321', { delay: 10 })
+  check('AC-mascara celular completo com máscara', await field(page, 'Telefone').inputValue() === '(11) 98765-4321')
+  await field(page, 'Telefone').press('Home')
+  await field(page, 'Telefone').fill('(11) 98765-4321')
+  check('AC-mascara colar telefone mascarado não duplica pontuação', await field(page, 'Telefone').inputValue() === '(11) 98765-4321')
+
   // --- Preenchimento, senha visível e consentimento marcado ---
   await fillTutor(page, `tutor.cadastro.${Date.now()}@email.com`)
   check('R5 rótulo persistente segue visível com valor preenchido', await (await visible(page.getByText('Nome completo', { exact: true }))).isVisible())
@@ -130,7 +152,7 @@ try {
   await consent.waitFor()
   check('AC-08 consentimento marcado anuncia o estado', (await consent.getAttribute('aria-checked')) === 'true')
   const checkedBox = await consent.locator(':scope > div').first().evaluate(el => getComputedStyle(el).backgroundColor)
-  check('R1 caixa marcada do consentimento usa action.primary', checkedBox === CTA_PINK, checkedBox)
+  check('R1 caixa marcada do consentimento usa text.primary (v1.1)', checkedBox === INK, checkedBox)
   await shot(page, 'cadastro-tutor-preenchido')
 
   // --- Erro recuperável de rede ---

@@ -1,6 +1,6 @@
 import { evidenceFile, launchBrowser, loginTutor, openPage, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = '055-telas-acesso-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-38-conversao-profissional.mjs',
   evidence: evidenceFile(plan, 'mix-38-conversao-profissional.log'),

@@ -3,13 +3,12 @@ import { View, StyleSheet, ActivityIndicator } from 'react-native'
 import { useRoute } from '@react-navigation/native'
 import { Mail, MailCheck } from 'lucide-react-native'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { radius, spacing } from '../../design-system/tokens'
-import { MGErrorState, MGScreen, MGText } from '../../design-system/components'
-import MGBrand from '../../design-system/components/MGBrand'
+import { MGButton, MGErrorState, MGText } from '../../design-system/components'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { AuthStackParamList } from '../../navigation/types'
 import { useVerifyEmailMutation } from '../../hooks/useAuth'
 import { getErrorMessage } from '../../utils/error'
+import AuthMilestoneLayout from '../../components/auth/AuthMilestoneLayout'
 import axios from 'axios'
 
 type Props = {
@@ -23,12 +22,14 @@ function verifyErrorMessage(error: unknown): string {
     return getErrorMessage(error)
 }
 
+/** Plano 055, quadro A-VerifyEmail: marco com faixa rosa nos quatro estados da verificação. */
 export default function VerifyEmailScreen({ navigation }: Props) {
     const route = useRoute()
     const { mutate, isPending, isSuccess, isError, error } = useVerifyEmailMutation()
-    const { colors } = useMGTheme();
-    
-    const params = route.params as { token?: string }
+    const { colors, space, radius } = useMGTheme();
+
+    const params = route.params as { token?: string; email?: string } | undefined
+    const email = params?.email?.trim()
     const hasMutated = useRef(false)
     useEffect(() => {
         // extract token from deep link params
@@ -48,54 +49,66 @@ export default function VerifyEmailScreen({ navigation }: Props) {
         }
     }, [isSuccess])
 
+    const band = isPending
+        ? { title: 'Quase lá', subtitle: 'Estamos confirmando sua conta.' }
+        : isError
+            ? { title: 'Link de verificação', subtitle: 'Não conseguimos confirmar sua conta.' }
+            : isSuccess
+                ? { title: 'E-mail verificado!', subtitle: 'Sua conta está pronta. Você já pode entrar.' }
+                : { title: 'Confira seu e-mail', subtitle: 'Conta criada. Falta só um passo.' }
+    const box = { gap: space[3], padding: space[4], borderRadius: radius.lg }
 
     return (
-        <MGScreen scrollable contentStyle={styles.container}>
-            <View style={styles.content}>
-                <MGBrand compact />
-                <View style={styles.status} accessibilityLiveRegion="polite">
-                    {isPending ? <>
-                        <View testID="verify-email-status" style={[styles.iconBlock, { backgroundColor: colors.surface.default, borderColor: colors.border.default }]}>
-                            <ActivityIndicator accessibilityLabel="Verificando e-mail" color={colors.text.primary} size="large" />
-                        </View>
-                        <MGText color="secondary" style={styles.message}>Verificando seu e-mail...</MGText>
-                    </> : isError ? <MGErrorState
+        <AuthMilestoneLayout title={band.title} subtitle={band.subtitle} testID="verify-email">
+            <View style={styles.status} accessibilityLiveRegion="polite">
+                {isPending ? (
+                    <View testID="verify-email-status" style={[styles.row, box, { backgroundColor: colors.surface.band }]}>
+                        <ActivityIndicator accessibilityLabel="Verificando e-mail" color={colors.action.primary} />
+                        <MGText style={styles.flex}>Verificando seu e-mail...</MGText>
+                    </View>
+                ) : isError ? (
+                    <MGErrorState
                         message={error ? verifyErrorMessage(error) : 'O link pode ter expirado.'}
                         onRetry={() => navigation.navigate('Login')}
                         retryLabel="Voltar ao login"
-                    /> : <>
-                        <View testID="verify-email-status" style={[styles.iconBlock, { backgroundColor: colors.surface.default, borderColor: colors.border.default }]}>
-                            {isSuccess
-                                ? <MailCheck size={spacing.xxxl} color={colors.feedback.success} />
-                                : <Mail size={spacing.xxxl} color={colors.text.primary} />}
-                        </View>
-                        <MGText variant="heading1" accessibilityRole="header" style={styles.message}>{isSuccess ? 'E-mail verificado!' : 'Confira seu e-mail'}</MGText>
-                        <MGText color="secondary" style={styles.message}>{isSuccess ? 'Sua conta está pronta. Você já pode entrar.' : 'Enviamos um link de verificação para o seu e-mail. Toque nele para confirmar a conta.'}</MGText>
-                    </>}
-                </View>
+                    />
+                ) : isSuccess ? (
+                    <View testID="verify-email-status" accessibilityRole="alert" style={[styles.row, box, { backgroundColor: colors.feedback.successSurface }]}>
+                        <MailCheck size={space[6]} color={colors.feedback.success} />
+                        <MGText color="success" style={styles.flex}>Tudo certo. Vamos abrir a entrada em instantes.</MGText>
+                    </View>
+                ) : (
+                    <View testID="verify-email-status" style={[styles.row, box, { backgroundColor: colors.surface.supportSubtle }]}>
+                        <Mail size={space[6]} color={colors.support.strong} />
+                        {email ? (
+                            <MGText style={styles.flex}>
+                                Enviamos um link de verificação para <MGText variant="title">{email}</MGText>. Toque nele para confirmar a conta.
+                            </MGText>
+                        ) : (
+                            <MGText style={styles.flex}>Enviamos um link de verificação para o seu e-mail. Toque nele para confirmar a conta.</MGText>
+                        )}
+                    </View>
+                )}
             </View>
-        </MGScreen>
+            {!isPending && !isError ? (
+                <>
+                    {isSuccess ? null : (
+                        <MGText variant="bodySmall" color="secondary">Não chegou? Confira a caixa de spam ou de promoções.</MGText>
+                    )}
+                    <MGButton
+                        label={isSuccess ? 'Entrar' : 'Voltar ao login'}
+                        size="lg"
+                        variant={isSuccess ? 'primary' : 'secondary'}
+                        onPress={() => navigation.navigate('Login')}
+                    />
+                </>
+            ) : null}
+        </AuthMilestoneLayout>
     )
 }
 
 const styles = StyleSheet.create({
-    container: {
-        alignItems: 'center',
-        paddingHorizontal: spacing.xl,
-        paddingTop: spacing.xl,
-    },
-    content: { width: '100%', maxWidth: 448, alignItems: 'center' },
-    status: { width: '100%', gap: spacing.lg, marginTop: spacing.xxxl },
-    iconBlock: {
-        width: 96,
-        height: 96,
-        alignSelf: 'center',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radius.xl,
-        borderWidth: 1,
-    },
-    message: {
-        textAlign: 'center',
-    },
+    status: { width: '100%' },
+    row: { flexDirection: 'row', alignItems: 'flex-start' },
+    flex: { flex: 1, minWidth: 0 },
 })

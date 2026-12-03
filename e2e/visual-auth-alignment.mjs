@@ -3,9 +3,9 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { APP_NAME, appUrl, evidenceFile, gateRoute, launchBrowser, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const run = startRun({ command: 'node --import ./e2e/preload.mjs e2e/visual-auth-alignment.mjs', evidence: evidenceFile('022-screen-reference-alignment', 'visual-auth-alignment.log') })
+const run = startRun({ command: 'node --import ./e2e/preload.mjs e2e/visual-auth-alignment.mjs', evidence: evidenceFile('055-telas-acesso-v11', 'visual-auth-alignment.log') })
 const { check } = run
-const shots = name => evidenceFile('022-screen-reference-alignment', `ui-review/auth-${name}.png`)
+const shots = name => evidenceFile('055-telas-acesso-v11', `specs/visual-auth/${name}.png`)
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
 // React Navigation retains earlier screens in the DOM with aria-hidden.
@@ -28,6 +28,14 @@ async function artworkLoaded(page, name) {
   return image.evaluate(el => el.naturalWidth > 0 && el.naturalHeight > 0)
 }
 
+// Plano 055: mascote branco da faixa rosa (mesmo recurso do MilestoneHeader).
+async function mascotLoaded(page) {
+  const image = page.getByTestId('auth-mascot').filter({ visible: true }).locator('img')
+  await image.first().waitFor({ state: 'attached' })
+  await image.first().evaluate(el => el.complete ? undefined : new Promise(resolve => { el.onload = resolve; el.onerror = resolve }))
+  return image.first().evaluate(el => el.naturalWidth > 0 && el.naturalHeight > 0)
+}
+
 async function withinWindow(page, locator) {
   await locator.scrollIntoViewIfNeeded()
   const bounds = await locator.boundingBox()
@@ -39,7 +47,7 @@ try {
   const page = await openPage(browser)
   await openLogin(page)
   check('VIS-02 Login permanece a entrada sem sessão', await field(page, 'E-mail').isVisible() && await field(page, 'Senha').isVisible())
-  check('VIS-08 símbolo vetorial carregado no Login', await page.getByTestId('artwork-brand-symbol').locator('svg').isVisible())
+  check('VIS-08 símbolo vetorial carregado no Login', await page.getByTestId('auth-brand').and(active(page)).locator('svg').first().isVisible())
   await capture(page, '01-login-mobile')
   await button(page, 'Entrar').click()
   await activeText(page, 'Informe um e-mail válido').waitFor()
@@ -57,8 +65,8 @@ try {
   await button(page, 'Não tem uma conta? Cadastre-se').click()
   await button(page, 'Sou tutor').waitFor()
   check('VIS-02 Welcome mantém os dois caminhos e retorno', await button(page, 'Sou profissional').isVisible() && await button(page, 'Já tem uma conta? Entrar').isVisible())
-  check('VIS-08 Welcome usa AS01 carregado e proporcional', await artworkLoaded(page, 'welcome'))
-  check('VIS-08 decoração não duplica leitura acessível', await page.getByTestId('artwork-welcome').getAttribute('aria-hidden') === 'true')
+  check('VIS-08 Welcome usa o mascote carregado na faixa rosa', await mascotLoaded(page))
+  check('VIS-08 decoração não duplica leitura acessível', await page.getByTestId('auth-mascot').filter({ visible: true }).first().getAttribute('aria-hidden') === 'true')
   await capture(page, '04-welcome-mobile')
   await button(page, 'Sou tutor').click()
   await field(page, 'Nome completo').waitFor()
@@ -82,18 +90,18 @@ try {
   check('VIS-02 cadastro local válido retorna ao Login', await field(page, 'E-mail').isVisible())
 
   await button(page, 'Esqueci minha senha').click()
-  await button(page, 'Enviar').waitFor()
+  await button(page, 'Enviar link').waitFor()
   await capture(page, '06-forgot-mobile')
-  await button(page, 'Enviar').click()
+  await button(page, 'Enviar link').click()
   await activeText(page, 'Informe um e-mail válido').waitFor()
   check('VIS-02 recuperação valida e-mail antes de enviar', await field(page, 'E-mail').isVisible())
   await field(page, 'E-mail').fill(email)
   await gateRoute(page, '**/auth/forgot-password', { fail: true })
-  await button(page, 'Enviar').click()
+  await button(page, 'Enviar link').click()
   await activeText(page, /Não foi possível conectar/).waitFor()
   check('VIS-07 recuperação mantém endereço após erro', await field(page, 'E-mail').inputValue() === email)
   await page.unroute('**/auth/forgot-password')
-  await button(page, 'Enviar').click()
+  await button(page, 'Enviar link').click()
   await button(page, 'Redefinir senha').waitFor({ timeout: 20000 })
   check('VIS-02 recuperação local abre redefinição real', await field(page, 'Nova senha').isVisible())
   await capture(page, '07-reset-mobile')
@@ -102,9 +110,9 @@ try {
   check('VIS-02 redefinição valida a senha', await field(page, 'Nova senha').isVisible())
   await field(page, 'Nova senha').fill('LocalTest#2027')
   await button(page, 'Redefinir senha').click()
-  await activeText(page, 'Senha redefinida com sucesso').waitFor()
+  await activeText(page, 'Senha redefinida').waitFor()
   await capture(page, '08-reset-success')
-  await button(page, 'Entrar').click()
+  await button(page, 'Ir para o login').click()
 
   await button(page, 'Não tem uma conta? Cadastre-se').click()
   await button(page, 'Sou profissional').click()
