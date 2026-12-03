@@ -1,3 +1,4 @@
+import { apiUrl as harnessApiUrl } from './harness.mjs'
 import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -14,7 +15,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const professionalId = randomUUID(), providerId = randomUUID(), offerId = randomUUID()
 const professionalName = 'Profissional visual em domicílio'
 const email = `visual-discovery-${professionalId}@mygroomer.test`
-const api = 'http://127.0.0.1:3000/api/v1'
+const api = `${harnessApiUrl}/api/v1`
 const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
 const dateLabel = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00Z`))
 let browser, guarded = false
@@ -25,7 +26,7 @@ async function request(route, method, body, token) {
   return result
 }
 try {
-  guarded = new URL(process.env.DATABASE_URL).pathname === '/mygroomer_e2e'
+  guarded = /^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(new URL(process.env.DATABASE_URL).pathname)
   if (!guarded) throw new Error('Banco não é e2e')
   await pool.query(`INSERT INTO users(id,name,email,password,role,email_verified_at,phone_number,address) SELECT $1,$2,$3,password,role,NOW(),phone_number,address FROM users WHERE email='groomer@email.com'`, [professionalId, professionalName, email])
   await pool.query(`INSERT INTO providers(id,user_id,is_verified,base_address,base_latitude,base_longitude,radius_km,travel_gap_minutes,manual_fit) SELECT $1,$2,false,base_address,base_latitude,base_longitude,radius_km,30,false FROM providers WHERE id='10000000-0000-4000-8000-000000000003'`, [providerId, professionalId])
@@ -43,6 +44,8 @@ try {
   await gateRoute(page, '**/api/v1/providers/coverage**', gate)
   await openCoverageFilters(page)
   await page.getByRole('radio', { name: 'Banho', exact: true }).click()
+  // Plano 028: os filtros valem ao tocar em Aplicar.
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).waitFor({ timeout: 20000 })
   await capture(page, 'discovery-search-error')
   gate.fail = false; gate.delayMs = 1000
@@ -72,8 +75,13 @@ try {
   await selectedSlot.hover()
   await page.mouse.down()
   await page.waitForTimeout(80)
-  const pressedSlot = await selectedSlot.evaluate(el => ({ background: getComputedStyle(el).backgroundColor, opacity: getComputedStyle(el).opacity }))
-  check('PA-02 slot selecionado pressionado usa rosa de ação escuro sem opacidade', pressedSlot.background === 'rgb(185, 64, 108)' && pressedSlot.opacity === '1', JSON.stringify(pressedSlot))
+  const pressedSlot = await selectedSlot.evaluate(el => {
+    // v1.1 (D-04): a caixa pintada do horário fica dentro da área de toque.
+    const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+    const box = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+    return { background: getComputedStyle(box).backgroundColor, border: getComputedStyle(box).borderTopColor, opacity: getComputedStyle(el).opacity }
+  })
+  check('PA-02 slot selecionado pressionado mantém D-04 (borda text.primary) sem opacidade', pressedSlot.border === 'rgb(73, 47, 53)' && pressedSlot.background !== 'rgba(0, 0, 0, 0)' && pressedSlot.opacity === '1', JSON.stringify(pressedSlot))
   check('PA-02 slot pressionado mantém contraste de texto AA', (await inspectRenderedText(page)).candidates.length === 0)
   await capture(page, 'discovery-slot-pressed')
   await page.mouse.move(1, 1)
@@ -85,9 +93,8 @@ try {
   await page.getByLabel(`Local: ${chosenLabel}`, { exact: true }).and(page.locator(':not([aria-hidden="true"] *)')).waitFor()
   check('VIS-04 resumo mantém preço do pet e endereço reais', await page.getByLabel('Pet: Josefino', { exact: true }).and(page.locator(':not([aria-hidden="true"] *)')).count() === 1 && await page.getByLabel(`Local: ${chosenLabel}`, { exact: true }).and(page.locator(':not([aria-hidden="true"] *)')).count() === 1)
   await fit(page, check, 'discovery-summary', { scroll: true })
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  // O passo 2 tem Voltar no topo e no rodapé (StepFooter); vale o visível da tela de cima.
+  for (let step = 0; step < 3; step += 1) await page.getByRole('button', { name: 'Voltar', exact: true }).filter({ visible: true }).last().click().then(() => page.waitForTimeout(800))
   await navigateRegistered(page, 'TutorSearch', { serviceId: '10000000-0000-4000-8000-000000000005' })
   await fillServiceAddress(page, 'Avenida Paulista, São Paulo')
   await page.getByRole('button', { name: /Groomer de Teste/ }).waitFor({ timeout: 20000 })
@@ -97,7 +104,10 @@ try {
   await loginProfessional(provider)
   await provider.getByRole('tab', { name: 'Serviços', exact: true }).click()
   await provider.getByRole('button', { name: 'Editar Banho', exact: true }).waitFor()
-  await provider.getByRole('button', { name: 'Voltar', exact: true }).click()
+  // v1.1 (057, canvas G-ServiceMenu): com local e rotina prontos, a aba Serviços não tem passo anterior.
+  // O cadastro continua registrado na pilha de Serviços e é aberto por ela.
+  check('VIS-05 aba Serviços pronta não oferece passo anterior', await provider.getByRole('button', { name: 'Voltar ao passo anterior', exact: true }).count() === 0)
+  await navigateRegistered(provider, 'ProfessionalRegistration')
   await provider.getByRole('textbox', { name: 'CPF / CNPJ', exact: true }).waitFor()
   check('VIS-05 cadastro profissional autenticado conserva conta e campos', await provider.getByRole('textbox', { name: 'Nome completo', exact: true }).isVisible())
   await fit(provider, check, 'discovery-professional-registration', { scroll: true })

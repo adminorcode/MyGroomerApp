@@ -2,7 +2,6 @@ import { AppAlert } from '../../utils/alert'
 import { useState } from 'react'
 import {
   View,
-  Text,
   StyleSheet,
   Platform,
   KeyboardAvoidingView,
@@ -15,10 +14,10 @@ import { BookingsStackParamList } from '../../navigation/types'
 import ScreenContainer from '../../components/shared/ScreenContainer'
 import ScreenHeader from '../../components/shared/ScreenHeader'
 import StarRating from '../../components/shared/StarRating'
-import { MGButton, MGIcon, MGText, MGTextField } from '../../design-system/components'
+import { MGButton, MGText, MGTextField } from '../../design-system/components'
 import MGArtwork from '../../design-system/components/MGArtwork'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { fonts, spacing, typography } from '../../constants/theme'
+import { fonts, space } from '../../constants/theme'
 
 type ReviewScreenNavigationProps = StackNavigationProp<BookingsStackParamList, 'ReviewBooking'>
 type ReviewScreenRouteProps = RouteProp<BookingsStackParamList, 'ReviewBooking'>
@@ -27,6 +26,8 @@ type Props = {
   navigation: ReviewScreenNavigationProps
   route: ReviewScreenRouteProps
 }
+
+const RATING_WORDS = ['Ruim', 'Regular', 'Bom', 'Muito bom', 'Excelente']
 
 const ReviewScreen = ({ navigation, route }: Props) => {
   const { colors, radius } = useMGTheme()
@@ -87,15 +88,17 @@ const ReviewScreen = ({ navigation, route }: Props) => {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps='handled'
         >
-          {/* Rating — focal point. R2: ilustração e pet em bloco rosa. */}
+          {/* v1.1 (quadro T-ReviewBooking): mascote em círculo `surface.band`, pergunta em Nunito e estrelas. */}
           <View style={styles.ratingSection}>
-            <View style={[styles.illustration, { backgroundColor: colors.surface.pinkSubtle, borderRadius: radius.xl }]}>
-              <MGArtwork name="puppy" width={116} height={116} />
-              <View style={styles.bathIcon}><MGIcon name="bath" size={32} color={colors.action.primary} /></View>
+            <View style={[styles.illustration, { backgroundColor: colors.surface.band, borderRadius: radius.pill }]}>
+              <MGArtwork name="puppy" width={104} height={104} />
             </View>
-            <Text style={[styles.ratingLabel, { color: colors.text.primary }]}>{contextText}</Text>
+            <MGText variant="subheading" accessibilityRole="header" style={styles.ratingLabel}>{contextText}</MGText>
             <View style={styles.starsWrapper}>
               <StarRating rating={rating} onRatingChange={value => { setRating(value); setFormError(null) }} size={40} />
+              <MGText variant="label" accessibilityLiveRegion="polite" style={{ fontFamily: fonts.extrabold, fontWeight: 'normal', minHeight: 20 }}>
+                {rating > 0 ? `${rating} de 5 · ${RATING_WORDS[rating - 1]}` : 'Toque nas estrelas para dar a nota'}
+              </MGText>
             </View>
           </View>
 
@@ -110,6 +113,7 @@ const ReviewScreen = ({ navigation, route }: Props) => {
             numberOfLines={5}
             textAlignVertical='top'
             style={styles.input}
+            helperText="Aparece no perfil do profissional."
           />
         </ScrollView>
 
@@ -118,13 +122,15 @@ const ReviewScreen = ({ navigation, route }: Props) => {
           <MGText variant="bodySmall" color="error" accessibilityRole="alert" style={styles.formError}>{formError}</MGText>
         ) : null}
 
-        <MGButton
-          label='Enviar avaliação'
-          onPress={handleSubmit}
-          loading={isPending}
-          disabled={isPending}
-          style={styles.submitButton}
-        />
+        <View style={[styles.footer, { borderTopColor: colors.border.subtle, backgroundColor: colors.surface.default }]}>
+          <MGButton
+            label='Enviar avaliação'
+            size="lg"
+            onPress={handleSubmit}
+            loading={isPending}
+            disabled={isPending}
+          />
+        </View>
       </KeyboardAvoidingView>
     </ScreenContainer>
   )
@@ -135,34 +141,36 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
+    paddingTop: space[3],
+    paddingBottom: space[5],
   },
   ratingSection: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
-    gap: spacing.lg,
+    marginBottom: space[5],
+    gap: space[4],
   },
-  illustration: { width: 152, height: 136, alignItems: 'center', justifyContent: 'center' },
-  bathIcon: { position: 'absolute', bottom: 0, right: spacing.sm },
+  illustration: { width: 136, height: 136, alignItems: 'center', justifyContent: 'center' },
   ratingLabel: {
-    fontSize: typography.sizes.lg,
-    fontFamily: fonts.semibold,
     textAlign: 'center',
   },
   starsWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
+    gap: space[2],
+  },
+  footer: {
+    borderTopWidth: 1,
+    marginHorizontal: -space[4],
+    paddingHorizontal: space[4],
+    paddingTop: space[3],
+    paddingBottom: space[4],
   },
   input: {
     minHeight: 120,
   },
   formError: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  submitButton: {
-    marginBottom: spacing.lg,
+    marginTop: space[2],
+    marginBottom: space[3],
   },
 })
 

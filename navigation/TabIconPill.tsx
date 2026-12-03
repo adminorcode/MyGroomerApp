@@ -1,6 +1,6 @@
 import { ReactNode } from 'react'
 import { Animated } from 'react-native'
-import { palette, radius, spacing } from '../design-system/tokens'
+import { palette, radius } from '../design-system/tokens'
 import { useSelectionProgress } from '../design-system/theme/useSelectionProgress'
 
 function transparent(hex: string) {
@@ -12,26 +12,25 @@ function transparent(hex: string) {
 }
 
 /**
- * CMP-07: aba ativa com pílula `surface.pinkSubtle` atrás do ícone.
+ * v1.1 (plano 056): aba ativa com pílula 48 × 28 em `surface.band` atrás do ícone.
  * O fundo cruza em 150 ms. O ícone não escala.
  */
 export default function TabIconPill({ focused, children }: { focused: boolean; children: ReactNode }) {
   const progress = useSelectionProgress(focused)
   const backgroundColor = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [transparent(palette.surface.pinkSubtle), palette.surface.pinkSubtle],
+    outputRange: [transparent(palette.surface.band), palette.surface.band],
   })
 
   return (
     <Animated.View
       style={{
-        width: 56,
-        height: 32,
-        borderRadius: radius.control,
+        width: 48,
+        height: 28,
+        borderRadius: radius.pill,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor,
-        marginBottom: spacing.xxs,
       }}
     >
       {children}

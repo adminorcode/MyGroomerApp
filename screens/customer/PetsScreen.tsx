@@ -5,9 +5,9 @@ import { usePets } from '../../hooks/usePets'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import ScreenContainer from '../../components/shared/ScreenContainer'
 import ScreenHeader from '../../components/shared/ScreenHeader'
-import { MGButton, MGEmptyState, MGErrorState, MGText } from '../../design-system/components'
+import { MGButton, MGEmptyState, MGErrorState, MGIcon, MGText } from '../../design-system/components'
 import PetCard from '../../components/customer/PetCard'
-import { spacing } from '../../constants/theme'
+import { space } from '../../constants/theme'
 
 type Props = {
     navigation: StackNavigationProp<ProfileStackParamList, 'Pets'>
@@ -21,7 +21,7 @@ export default function PetsScreen({ navigation }: Props) {
         <ScreenContainer>
             <ScreenHeader
                 title="Meus pets"
-                description="Cadastre os pets para reutilizar nos agendamentos"
+                description="Os dados do pet voltam preenchidos no próximo agendamento."
                 showBackButton
                 onBack={() => navigation.goBack()}
             />
@@ -59,7 +59,13 @@ export default function PetsScreen({ navigation }: Props) {
                     ListFooterComponent={
                         data && data.length > 0 ? (
                             <View style={styles.footer}>
-                                <MGButton label="Cadastrar pet" onPress={() => navigation.navigate('PetForm', {})} />
+                                {/* v1.1 (quadro T-Pets): ação secundária em contorno com "+", abaixo da lista. */}
+                                <MGButton
+                                    label="Cadastrar pet"
+                                    variant="secondary"
+                                    iconLeft={<MGIcon name="plus" size={18} color={colors.action.link} />}
+                                    onPress={() => navigation.navigate('PetForm', {})}
+                                />
                             </View>
                         ) : null
                     }
@@ -74,13 +80,13 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: spacing.md,
+        gap: space[3],
     },
     list: {
         flexGrow: 1,
-        paddingBottom: spacing.xl,
+        paddingBottom: space[6],
     },
     footer: {
-        marginTop: spacing.md,
+        marginTop: space[1],
     },
 })

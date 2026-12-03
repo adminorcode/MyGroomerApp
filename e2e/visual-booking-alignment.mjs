@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const plan = '022-screen-reference-alignment'
+const plan = process.env.E2E_EVIDENCE_PLAN || '022-screen-reference-alignment'
 const run = startRun({ command: 'node --import ./e2e/preload.mjs e2e/visual-booking-alignment.mjs', evidence: evidenceFile(plan, 'visual-booking-alignment.log') })
 const { check } = run
 const reviewBookingId = randomUUID()
@@ -28,7 +28,7 @@ async function fit(page, name) {
 
 try {
   const database = new URL(process.env.DATABASE_URL)
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do e2e')
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) throw new Error('Recusando banco fora do e2e')
   guarded = true
   await pool.query(`INSERT INTO bookings(id, customer_id, provider_service_id, scheduled_at, booking_status, customer_location, completed_at, pet_id, service_price, duration_minutes)
     VALUES($1, '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000010', NOW()-INTERVAL '4 days', 'completed', 'Atendimento de teste de revisão visual', NOW()-INTERVAL '4 days', '10000000-0000-4000-8000-000000000060', 80, 40)`, [reviewBookingId])
@@ -45,7 +45,7 @@ try {
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
   await page.getByLabel('Carregando agendamentos', { exact: true }).waitFor()
   check('VIS-07 agendamentos recuperam erro com espera visível', await page.getByLabel('Carregando agendamentos', { exact: true }).isVisible())
-  await page.getByText('por Groomer de Teste', { exact: true }).first().waitFor({ timeout: 15000 })
+  await page.getByText(/^com Groomer de Teste/).first().waitFor({ timeout: 15000 })
   gate.delayMs = 0
   await fit(page, 'lista')
   await page.getByText('Pagamento pendente', { exact: true }).click()
@@ -74,7 +74,7 @@ try {
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await page.getByText('Concluído', { exact: true }).first().click()
-  const existing = page.getByRole('button').filter({ has: page.getByText('por Groomer de Teste', { exact: true }) }).filter({ hasNot: page.getByText('Atendimento de teste de revisão visual', { exact: true }) }).first()
+  const existing = page.getByRole('button').filter({ has: page.getByText(/^com Groomer de Teste/) }).filter({ hasNot: page.getByText('Atendimento de teste de revisão visual', { exact: true }) }).first()
   await existing.click()
   await page.getByRole('button', { name: 'Ver avaliação', exact: true }).click()
   await activeText(page, 'Sua avaliação').waitFor()

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { StyleSheet, Text, TextInputProps, TouchableOpacity, View } from "react-native";
-import { borderRadius, fonts, spacing, textStyles } from "../../constants/theme";
+import { radius, fonts, space, textStyles } from "../../constants/theme";
 import {Eye, EyeClosed} from 'lucide-react-native'
 import PhoneInput, { PhoneInputProps } from "react-native-phone-number-input";
-import { useTheme } from "../../context/ThemeContext";
+import { MGTheme, useMGTheme } from '../../design-system/theme/useMGTheme'
 import MGTextField, { MG_FIELD_HEIGHT } from "../../design-system/components/MGTextField";
 
 export type InputProps = TextInputProps & {
@@ -17,38 +17,38 @@ export type BoamePhoneInputProps = PhoneInputProps & {
     onChangeFormattedText: (text: string) => void
 }
 
-function fieldBorder(colors: { border: string; error: string; focus: string }, error: string | undefined, focused: boolean) {
-    if (error) return colors.error
-    if (focused) return colors.focus
-    return colors.border
+function fieldBorder(colors: MGTheme['colors'], error: string | undefined, focused: boolean) {
+    if (error) return colors.feedback.error
+    if (focused) return colors.focus.ring
+    return colors.border.control
 }
 
 export function BoamePhoneInput({label, error, onChangeFormattedText, textInputProps, ...props}: BoamePhoneInputProps) {
-    const { colors } = useTheme();
+    const { colors } = useMGTheme();
     const [focused, setFocused] = useState(false);
     return (
         <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+            <Text style={[styles.label, { color: colors.text.primary }]}>{label}</Text>
             <PhoneInput
                 {...props}
                 defaultCode="BR"
                 layout="first"
                 placeholder="Digite seu telefone"
                 onChangeFormattedText={onChangeFormattedText}
-                containerStyle={{...styles.phoneContainer, borderColor: fieldBorder(colors, error, focused), backgroundColor: colors.surface}}
-                textContainerStyle={{...styles.phoneTextContainer, backgroundColor: colors.surface}}
-                textInputStyle={{...styles.phoneTextInput, color: colors.text, backgroundColor: colors.surface}}
-                codeTextStyle={{...styles.phoneCodeText, color: colors.text}}
+                containerStyle={{...styles.phoneContainer, borderColor: fieldBorder(colors, error, focused), backgroundColor: colors.surface.default}}
+                textContainerStyle={{...styles.phoneTextContainer, backgroundColor: colors.surface.default}}
+                textInputStyle={{...styles.phoneTextInput, color: colors.text.primary, backgroundColor: colors.surface.default}}
+                codeTextStyle={{...styles.phoneCodeText, color: colors.text.primary}}
                 textInputProps={{
                     accessibilityLabel: label,
-                    placeholderTextColor: colors.textSecondary,
+                    placeholderTextColor: colors.text.secondary,
                     ...textInputProps,
                     onFocus: (event) => { setFocused(true); textInputProps?.onFocus?.(event) },
                     onBlur: (event) => { setFocused(false); textInputProps?.onBlur?.(event) },
                 }}
                 flagButtonStyle={styles.flagHidden}
             />
-            {error && <Text style={[styles.error, { color: colors.error }]}>{error}</Text>}
+            {error && <Text style={[styles.error, { color: colors.feedback.error }]}>{error}</Text>}
         </View>
     )
 }
@@ -60,7 +60,7 @@ export default function BoameInput({ label, error, style, ...props }: InputProps
 
 export function ToggleInput({label, error, style, value, ...props}: InputProps) {
     const [showPassword, setShowPassword] = useState(false);
-    const { colors } = useTheme();
+    const { colors } = useMGTheme();
     return (
         <MGTextField
             {...props}
@@ -77,8 +77,8 @@ export function ToggleInput({label, error, style, value, ...props}: InputProps) 
                     accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                 >
                     {showPassword
-                        ? <EyeClosed color={colors.primary} size={20} />
-                        : <Eye color={colors.primary} size={20} />
+                        ? <EyeClosed color={colors.action.primary} size={20} />
+                        : <Eye color={colors.action.primary} size={20} />
                     }
                 </TouchableOpacity>
             )}
@@ -91,35 +91,35 @@ export function ToggleInput({label, error, style, value, ...props}: InputProps) 
 
 const styles = StyleSheet.create({
     fieldGroup: {
-        marginBottom: spacing.base,
+        marginBottom: space[4],
     },
     label: {
         fontSize: textStyles.label.fontSize,
         lineHeight: textStyles.label.lineHeight,
         fontFamily: fonts.semibold,
-        marginBottom: spacing.sm,
+        marginBottom: space[2],
     },
     togglePassword: {
         height: MG_FIELD_HEIGHT,
         justifyContent: 'center',
-        paddingLeft: spacing.sm,
+        paddingLeft: space[2],
     },
     error: {
         fontSize: textStyles.caption.fontSize,
         lineHeight: textStyles.caption.lineHeight,
-        marginTop: spacing.xs,
+        marginTop: space[1],
     },
 
     phoneContainer: {
         width: '100%',
         borderWidth: 2,
-        borderRadius: borderRadius.md,
+        borderRadius: radius.md,
         height: MG_FIELD_HEIGHT,
         minHeight: MG_FIELD_HEIGHT,
         maxHeight: MG_FIELD_HEIGHT,
     },
     phoneTextContainer: {
-        borderRadius: borderRadius.md,
+        borderRadius: radius.md,
         paddingVertical: 0,
         height: MG_FIELD_HEIGHT,
     },

@@ -2,7 +2,7 @@ import { apiUrl, evidenceFile, launchBrowser, loginTutor, openPage, saveScreensh
 
 // Plano 028 (Explorar, modelo iFood): endereço em letra pequena com "Trocar", sem campo de endereço nem mapa;
 // busca por nome, tipo ou serviço; abas Groomers e Serviços sobre o mesmo resultado.
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-09-busca-ajustes.mjs',
   evidence: evidenceFile(plan, 'mix-09-busca-ajustes.log'),
@@ -116,7 +116,7 @@ try {
   // Acabamento da referência: alvos reais, faixa de filtros e cards legíveis.
   const filters = ['Filtros', 'Ordenar', 'Preço', 'Avaliação', 'Raio']
   const filterRects = await Promise.all(filters.map(name => page.getByRole('button', { name, exact: true }).boundingBox()))
-  check('REF-01 filtros em uma faixa e alvos de 48 pt', filterRects.every(rect => rect && rect.height >= 48 && Math.abs(rect.y - filterRects[0].y) < 2), JSON.stringify(filterRects))
+  check('REF-01 filtros em uma faixa e alvos de 44 pt (control.touch v1.1)', filterRects.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - filterRects[0].y) < 2), JSON.stringify(filterRects))
   await page.getByRole('button', { name: 'Raio', exact: true }).scrollIntoViewIfNeeded()
   check('REF-01 último filtro permanece acessível por rolagem', await page.getByRole('button', { name: 'Raio', exact: true }).isVisible())
   await page.getByRole('button', { name: 'Filtros', exact: true }).scrollIntoViewIfNeeded()
@@ -131,7 +131,7 @@ try {
   await page.getByRole('button', { name: /Ver perfil de Groomer de Teste/ }).waitFor()
   check('REF-02 Todos limpa categoria e serviço', await page.getByRole('button', { name: 'Filtros', exact: true }).count() === 1)
   const profileButton = page.getByRole('button', { name: /Ver perfil de Groomer de Teste/ })
-  check('REF-03 perfil e favorito têm alvo de 48 pt', (await profileButton.boundingBox()).height >= 48 && (await page.getByRole('button', { name: 'Favoritar', exact: true }).boundingBox()).height >= 48)
+  check('REF-03 perfil e favorito têm alvo de 44 pt (control.touch v1.1)', (await profileButton.boundingBox()).height >= 44 && (await page.getByRole('button', { name: 'Favoritar', exact: true }).boundingBox()).height >= 44)
   await page.setViewportSize({ width: 320, height: 844 })
   await shot(page, 'ref-320')
   check('REF-04 tela estreita sem overflow da página', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -164,7 +164,7 @@ try {
   })
   check('AC-C busca por serviço (Banho) retorna o groomer', /Groomer de Teste/.test(labelByService))
   check('AC-D o cartão lista os serviços do groomer', /Banho/.test(labelByService))
-  check('AC-D o cartão mostra o preço a partir de', /A partir de/.test(labelByService))
+  check('AC-D o cartão mostra o preço a partir de', /a partir de/i.test(labelByService))
   await card.scrollIntoViewIfNeeded()
   await shot(page, 'busca-resultados-servicos')
 

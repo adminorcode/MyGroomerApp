@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { evidenceFile, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-25-chat.mjs',
   evidence: evidenceFile(plan, 'mix-25-chat.log'),
@@ -14,12 +14,15 @@ const { Pool } = require(path.resolve('../API/node_modules/pg'))
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
 // Tokens resolvidos em rgb (R1, R5, R8, CMP-17, AC-11).
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (bolha do tutor e Enviar)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (bolha do profissional)
+// v1.1 (plano 056, quadro T-Chat): cabeçalho branco com nome e contexto, campo em pílula e Enviar redondo.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary (bolha do tutor, Enviar)
+const SUPPORT_SUBTLE = 'rgb(207, 234, 232)' // surface.supportSubtle (avatar do profissional)
+const SUPPORT_STRONG = 'rgb(0, 98, 95)' // support.strong (inicial do profissional)
+const LINK = 'rgb(176, 18, 86)' // action.link (bolha própria do profissional)
 const WHITE = 'rgb(255, 255, 255)' // surface.default e onAction.primary
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
-const TEXT = 'rgb(37, 61, 66)' // text.primary
-const PINK_SUBTLE = 'rgb(252, 229, 237)'
+const CANVAS = 'rgb(247, 243, 241)' // surface.canvas
+const TEXT = 'rgb(73, 47, 53)' // text.primary
+const SUBTLE = 'rgb(230, 222, 218)' // border.subtle (avatar do tutor)
 
 const stamp = Date.now()
 const tutorMessage = `Mix chat tutor ${stamp}`
@@ -94,7 +97,11 @@ try {
   const field = await firstVisible(tutor.getByRole('textbox', { name: 'Mensagem', exact: true }))
   const send = await sendMessage(tutor, tutorMessage)
   check('CMP-17 botão Enviar em rosa de ação (action.primary)', await backgroundOf(send) === CTA_PINK, await backgroundOf(send))
-  check('R1 campo de mensagem com raio 12 (AC-07)', await fieldRadiusOf(field) === '12px', await fieldRadiusOf(field))
+  check('v1.1 campo de mensagem em pílula (raio 22 em 44 de altura)', await fieldRadiusOf(field) === '22px', await fieldRadiusOf(field))
+  check('v1.1 campo de mensagem com uma linha de 44 (pílula)', Math.abs(((await field.boundingBox())?.height ?? 0) - 44) <= 2, JSON.stringify(await field.boundingBox()))
+  const sendShape = await send.evaluate(el => { const cs = getComputedStyle(el); return { radius: cs.borderTopLeftRadius, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height } })
+  check('v1.1 botão Enviar redondo de 44', sendShape.radius === '22px' && Math.round(sendShape.width) === 44 && Math.round(sendShape.height) === 44, JSON.stringify(sendShape))
+  check('v1.1 placeholder "Escreva uma mensagem"', await field.getAttribute('placeholder') === 'Escreva uma mensagem')
   await shot(tutor, 'chat-tutor-digitando')
 
   await send.click({ timeout: 20000 })
@@ -105,10 +112,13 @@ try {
   check('AC-11 bolha própria sem borda', await borderWidthOf(own.bubble) === '0px')
   await shot(tutor, 'chat-tutor-enviado')
 
-  const headerTitle = await firstVisible(tutor.getByRole('heading', { name: 'Conversa', exact: true }))
-  check('R4 chat sem faixa teal, fundo canvas', await backgroundOf(headerTitle) === CANVAS, await backgroundOf(headerTitle))
-  const counterpart = await firstVisible(tutor.getByLabel('Groomer de Teste', { exact: true }))
-  check('R8 avatar do profissional no cabeçalho do chat em teal', await backgroundOf(counterpart) === TEAL, await backgroundOf(counterpart))
+  const headerTitle = await firstVisible(tutor.getByRole('heading', { name: 'Groomer de Teste', exact: true }))
+  check('v1.1 cabeçalho do chat é a barra branca com o nome do interlocutor', await backgroundOf(headerTitle) === WHITE, await backgroundOf(headerTitle))
+  check('v1.1 sem o título "Conversa" repetido', await tutor.getByRole('heading', { name: 'Conversa', exact: true }).filter({ visible: true }).count() === 0)
+  check('v1.1 cabeçalho mostra o contexto (papel ou atendimento)', await (await firstVisible(tutor.getByText('Profissional', { exact: true }))).isVisible())
+  check('v1.1 lista do chat sobre o canvas', await backgroundOf(own.bubble.locator('xpath=../..')) === CANVAS, await backgroundOf(own.bubble.locator('xpath=../..')))
+  const counterpart = await firstVisible(tutor.getByLabel('Groomer de Teste', { exact: true }).and(tutor.locator(':not([role="heading"])')))
+  check('v1.1 avatar do profissional no cabeçalho em surface.supportSubtle com inicial support.strong', await backgroundOf(counterpart) === SUPPORT_SUBTLE && await colorOf(counterpart.getByText('G', { exact: true })) === SUPPORT_STRONG, `${await backgroundOf(counterpart)}`)
 
   // --- Profissional recebe e responde: recebida branca, própria teal (R8) ---
   const professional = await openPage(browser)
@@ -125,10 +135,10 @@ try {
   await proSend.click({ timeout: 20000 })
   const proOwn = await bubbleFor(professional, professionalMessage)
   await proOwn.text.waitFor({ timeout: 15000 })
-  check('CMP-17 bolha própria do profissional em teal (R8)', await backgroundOf(proOwn.bubble) === TEAL, await backgroundOf(proOwn.bubble))
-  check('CMP-17 texto da bolha teal em branco', await colorOf(proOwn.text) === WHITE)
+  check('v1.1 bolha própria do profissional em action.link', await backgroundOf(proOwn.bubble) === LINK, await backgroundOf(proOwn.bubble))
+  check('v1.1 texto da bolha do profissional em branco (4,5:1 ou mais)', await colorOf(proOwn.text) === WHITE)
   const tutorAvatarInChat = await firstVisible(professional.getByLabel('Tutor de Teste', { exact: true }))
-  check('R8 avatar do tutor no cabeçalho do chat em rosa sutil', await backgroundOf(tutorAvatarInChat) === PINK_SUBTLE, await backgroundOf(tutorAvatarInChat))
+  check('v1.1 avatar do tutor no cabeçalho do chat em border.subtle (MGAvatar 053)', await backgroundOf(tutorAvatarInChat) === SUBTLE, await backgroundOf(tutorAvatarInChat))
   await shot(professional, 'chat-profissional')
 
   // --- Tutor vê a resposta recebida ---

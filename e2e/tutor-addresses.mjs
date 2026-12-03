@@ -52,7 +52,7 @@ async function pickSuggestion(page, address) {
 
 async function run() {
   const database = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   await clearAddresses()
@@ -89,7 +89,7 @@ async function run() {
     check('AC-06 botão de localização no cadastro', true)
     await page.getByRole('combobox', { name: 'Endereço', exact: true }).focus()
     check('AC-05 campo de endereço alcançável', await page.getByRole('button', { name: 'Salvar endereço' }).count() > 0)
-    await page.getByRole('button', { name: 'Casa', exact: true }).click()
+    await page.getByRole('radio', { name: 'Casa', exact: true }).click()
     const field = page.getByRole('combobox', { name: 'Endereço', exact: true })
     const pending = page.waitForResponse(response => response.url().includes('/service-location/autocomplete'))
     await field.fill('Avenida Paulista, São Paulo')
@@ -115,7 +115,7 @@ async function run() {
     check('AC-02 endereço salvo com ponto', await page.getByText('Padrão', { exact: true }).count() > 0)
 
     await page.getByRole('button', { name: 'Cadastrar endereço' }).click()
-    await page.getByRole('button', { name: 'Trabalho', exact: true }).click()
+    await page.getByRole('radio', { name: 'Trabalho', exact: true }).click()
     await pickSuggestion(page, 'Rua Augusta, São Paulo')
     await page.getByRole('checkbox', { name: 'Marcar como padrão' }).click()
     await page.getByRole('checkbox', { name: 'Marcar como padrão', checked: true }).waitFor()
@@ -125,6 +125,7 @@ async function run() {
     check('AC-03 dois endereços', await page.getByRole('button', { name: /Casa\./ }).count() > 0)
 
     await page.getByRole('button', { name: /Trabalho\./ }).click()
+    await page.getByRole('button', { name: 'Excluir endereço' }).click()
     await page.getByRole('button', { name: 'Excluir e usar Casa como padrão' }).waitFor()
     check('AC-03 exclusão do padrão pede substituto', true)
     await page.getByRole('button', { name: 'Excluir e usar Casa como padrão' }).click()
@@ -140,7 +141,8 @@ async function run() {
     await page.getByRole('button', { name: 'Buscar um serviço' }).click()
     await page.getByRole('button', { name: 'Usar minha localização' }).waitFor()
     await shot(page, '06-busca')
-    check('AC-06 localização na busca', await page.getByLabel('Mapa sem ponto').count() > 0)
+    // Plano 028 tirou o mapa da busca; a localização segue pela ação "Usar minha localização".
+    check('AC-06 localização na busca', await page.getByRole('button', { name: 'Usar minha localização' }).filter({ visible: true }).count() > 0)
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await shot(page, '08-busca-desktop')

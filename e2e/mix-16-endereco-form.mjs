@@ -3,14 +3,17 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const LIST = '**/api/v1/customer-addresses**'
 const AUTOCOMPLETE = '**/providers/service-location/autocomplete**'
 const MAP_TILES = '**/providers/service-location/map-tiles**'
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1, AC-02)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline (R1, contorno)
+// v1.1 (plano 056, quadros T-AddressForm): ação #C42D6F, seleção D-04 e exclusão em feedback.error.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+const BAND = 'rgb(251, 241, 236)' // surface.band
 const WHITE = 'rgb(255, 255, 255)'
-const PIN_PINK = '#c64878' // action.primary usado no pino do mapa (CMP-16)
+const PIN_PINK = '#c42d6f' // action.primary usado no pino do mapa (CMP-16)
 
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-16-endereco-form.mjs',
@@ -27,7 +30,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
 function assertLocalE2eDatabase() {
   const database = new URL(process.env.DATABASE_URL || 'http://invalido')
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) {
     throw new Error('Recusando banco fora de mygroomer_e2e')
   }
 }
@@ -73,8 +76,10 @@ async function pickAddress(page, query) {
 
 async function buttonStyle(button, text) {
   const box = await button.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, minHeight: cs.minHeight, radius: cs.borderRadius, border: cs.borderTopColor, borderWidth: cs.borderTopWidth }
+    const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+    const target = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+    const cs = getComputedStyle(target)
+    return { background: cs.backgroundColor, height: target.getBoundingClientRect().height, radius: cs.borderRadius, border: cs.borderTopColor, borderWidth: cs.borderTopWidth }
   })
   const color = await button.getByText(text, { exact: true }).first().evaluate(el => getComputedStyle(el).color)
   return { ...box, color }
@@ -90,9 +95,9 @@ async function runMainFlow(browser) {
   // Vazio: sem ponto, o cartão reserva a área do mapa e explica o próximo passo.
   const emptyMap = await visibleLast(page.getByLabel('Mapa sem ponto'))
   check('AC-08 estado vazio do mapa explica como marcar o ponto', (await emptyMap.count()) > 0 && await page.getByText('Escolha um endereço sugerido para ver o ponto no mapa.', { exact: true }).count() > 0)
-  const unselected = await visibleLast(page.getByRole('button', { name: 'Casa', exact: true }))
-  const unselectedStyle = await unselected.evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor }))
-  check('R1 rótulo não selecionado usa contorno rosa-texto sobre branco', unselectedStyle.border === TEXT_PINK && unselectedStyle.bg === WHITE, JSON.stringify(unselectedStyle))
+  const unselected = await visibleLast(page.getByRole('radio', { name: 'Casa', exact: true }))
+  const unselectedStyle = await buttonStyle(unselected, 'Casa')
+  check('AC-05 rótulo em OptionCard não selecionado: branco com borda 1', unselectedStyle.background === WHITE && unselectedStyle.borderWidth === '1px', JSON.stringify(unselectedStyle))
   await shot(page, 'form-vazio')
 
   // Validação: salvar sem rótulo aponta o erro em texto.
@@ -104,9 +109,9 @@ async function runMainFlow(browser) {
 
   // Seleção do rótulo: ação sempre rosa com texto branco.
   await unselected.click()
-  const selected = await visibleLast(page.getByRole('button', { name: 'Casa, selecionado', exact: true }))
+  const selected = await visibleLast(page.getByRole('radio', { name: 'Casa', exact: true, checked: true }))
   const selectedStyle = await buttonStyle(selected, 'Casa')
-  check('AC-02 rótulo selecionado usa action.primary com texto branco', selectedStyle.background === CTA_PINK && selectedStyle.color === WHITE, JSON.stringify(selectedStyle))
+  check('AC-03 D-04 rótulo selecionado: borda 2 px text.primary, nunca rosa claro', selectedStyle.border === TEXT_PRIMARY && selectedStyle.borderWidth === '2px' && selectedStyle.background !== 'rgb(252, 229, 237)', JSON.stringify(selectedStyle))
 
   // Carregando: sugestões aguardam a busca e mostram indicador com texto.
   await gateRoute(page, AUTOCOMPLETE, { delayMs: 2500 })
@@ -132,33 +137,38 @@ async function runMainFlow(browser) {
   await page.locator('iframe[title*="Mapa do endereço"]').scrollIntoViewIfNeeded()
   await shot(page, 'form-mapa')
 
-  // Cartão do mapa: 16 pt, borda 1 e fundo branco; campo com raio 12 e altura 40.
-  const card = await field.evaluate(el => {
+  // AC-05: folha branca (BandSheet) sobre a faixa; ordem dos campos do canvas.
+  const sheet = await field.evaluate(el => {
     let node = el
     while (node && node !== document.body) {
       const cs = getComputedStyle(node)
-      if (cs.borderTopWidth === '1px' && cs.borderRadius === '16px') {
-        return { background: cs.backgroundColor, border: cs.borderTopWidth, radius: cs.borderRadius }
-      }
+      if (cs.backgroundColor === 'rgb(255, 255, 255)' && parseFloat(cs.borderTopLeftRadius) >= 12 && node.getBoundingClientRect().width >= 300) return { background: cs.backgroundColor, radius: cs.borderTopLeftRadius }
       node = node.parentElement
     }
     return null
   })
-  check('AC-07 cartão do mapa usa raio 16, borda 1 e fundo branco', card?.background === WHITE && card?.border === '1px', JSON.stringify(card))
-  const fieldBox = await field.evaluate(el => ({ radius: getComputedStyle(el).borderRadius, minHeight: getComputedStyle(el).minHeight }))
-  check('AC-07 campo de endereço usa raio 12 e altura 40', fieldBox.radius === '12px' && fieldBox.minHeight === '40px', JSON.stringify(fieldBox))
-  const labelIcon = await visibleLast(page.getByText('Endereço', { exact: true }))
-  const labelStroke = await labelIcon.evaluate(el => {
-    const svg = el.parentElement?.querySelector('svg')
-    return svg ? [svg, ...svg.querySelectorAll('*')].map(node => getComputedStyle(node).stroke).find(stroke => stroke && stroke !== 'none') ?? 'none' : 'sem ícone'
+  check('AC-05 formulário em folha branca (BandSheet) com raio de topo', sheet !== null, JSON.stringify(sheet))
+  const order = await page.evaluate(() => {
+    const y = text => { const node = [...document.querySelectorAll('div')].reverse().find(el => el.childElementCount === 0 && el.textContent.trim() === text && el.offsetParent !== null); return node ? node.getBoundingClientRect().top : null }
+    const location = [...document.querySelectorAll('[role="button"],button')].reverse().find(el => (el.getAttribute('aria-label') || el.textContent).trim() === 'Usar minha localização' && el.offsetParent !== null)
+    return { rotulo: y('Rótulo *') ?? y('Rótulo'), endereco: y('Endereço *') ?? y('Endereço'), localizacao: location ? location.getBoundingClientRect().top : null, mapa: y('Ponto no mapa'), complemento: y('Complemento') }
   })
-  check('R2 ícone de rótulo do endereço usa rosa de ação (DS §12)', labelStroke === CTA_PINK, labelStroke)
+  const ys = [order.rotulo, order.endereco, order.localizacao, order.mapa, order.complemento]
+  check('AC-05 ordem do canvas: Rótulo, Endereço, localização, Ponto no mapa, Complemento', ys.every(value => typeof value === 'number') && ys.every((value, index) => index === 0 || value > ys[index - 1]), JSON.stringify(order))
+  check('AC-05 "Toque no mapa para ajustar o ponto." visível', await page.getByText('Toque no mapa para ajustar o ponto.', { exact: true }).filter({ visible: true }).count() === 1)
+  check('AC-05 busca tem botão "Limpar endereço"', await page.getByRole('button', { name: 'Limpar endereço', exact: true }).filter({ visible: true }).count() === 1)
+  const fieldBox = await field.evaluate(el => {
+    let node = el
+    while (node && getComputedStyle(node).borderTopWidth === '0px') node = node.parentElement
+    return { radius: node ? getComputedStyle(node).borderRadius : '', height: node ? node.getBoundingClientRect().height : 0 }
+  })
+  check('v1.1 campo de endereço com raio 10 e altura 44 ou mais', fieldBox.radius === '10px' && fieldBox.height >= 44, JSON.stringify(fieldBox))
 
   // CTA salvar: rosa com texto branco; enquanto salva, fica ocupado e bloqueado.
   const save = await visibleLast(page.getByRole('button', { name: 'Salvar endereço', exact: true }))
   const saveStyle = await buttonStyle(save, 'Salvar endereço')
   check('AC-02 Salvar endereço usa action.primary com texto branco', saveStyle.background === CTA_PINK && saveStyle.color === WHITE, JSON.stringify(saveStyle))
-  check('AC-07 botão Salvar endereço mantém altura 40 e raio 16', saveStyle.minHeight === '40px' && saveStyle.radius === '16px', JSON.stringify(saveStyle))
+  check('v1.1 botão Salvar endereço largo (48) com raio 12', saveStyle.height >= 48 && saveStyle.radius === '12px', JSON.stringify(saveStyle))
   await gateRoute(page, LIST, { delayMs: 1500 })
   await save.click()
   let busy = null
@@ -175,17 +185,17 @@ async function runMainFlow(browser) {
   const listCreate = await visibleLast(page.getByRole('button', { name: 'Cadastrar endereço', exact: true }))
   await listCreate.click()
   await visibleLast(page.getByRole('combobox', { name: 'Endereço', exact: true }))
-  const workChip = await visibleLast(page.getByRole('button', { name: 'Trabalho', exact: true }))
+  const workChip = await visibleLast(page.getByRole('radio', { name: 'Trabalho', exact: true }))
   await workChip.click()
   await pickAddress(page, 'Rua Augusta, São Paulo')
   const checkbox = await visibleLast(page.getByRole('checkbox', { name: 'Marcar como padrão', exact: true }))
   await checkbox.click()
   await visibleLast(page.getByRole('checkbox', { name: 'Marcar como padrão', exact: true, checked: true }))
   const track = await checkbox.evaluate(el => {
-    const node = [...el.querySelectorAll('div')].find(div => getComputedStyle(div).width === '48px')
-    return node ? getComputedStyle(node).backgroundColor : 'sem trilho'
+    const node = [...el.querySelectorAll('div')].find(div => getComputedStyle(div).width === '20px')
+    return node ? getComputedStyle(node).backgroundColor : 'sem caixa'
   })
-  check('R1 "Marcar como padrão" ligado usa action.primary', track === CTA_PINK, track)
+  check('v1.1 "Marcar como padrão" marcado usa CheckboxRow em text.primary', track === TEXT_PRIMARY, track)
   await shot(page, 'form-padrao-ligado')
   const workSave = await visibleLast(page.getByRole('button', { name: 'Salvar endereço', exact: true }))
   await workSave.click()
@@ -196,8 +206,10 @@ async function runMainFlow(browser) {
   await casa.click()
   await visibleLast(page.getByText('Editar endereço', { exact: true }))
   const remove = await visibleLast(page.getByRole('button', { name: 'Excluir endereço', exact: true }))
-  const removeStyle = await buttonStyle(remove, 'Excluir endereço')
-  check('R1 Excluir endereço usa contorno rosa-texto sem preenchimento', removeStyle.border === TEXT_PINK && removeStyle.background === 'rgba(0, 0, 0, 0)', JSON.stringify(removeStyle))
+  const removeColor = await remove.getByText('Excluir endereço', { exact: true }).evaluate(el => getComputedStyle(el).color)
+  check('AC-05 Excluir endereço em feedback.error, sem preenchimento', removeColor === ERROR && await remove.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgba(0, 0, 0, 0)', removeColor)
+  const saveTop = await (await visibleLast(page.getByRole('button', { name: 'Salvar endereço', exact: true }))).evaluate(el => el.getBoundingClientRect().top)
+  check('AC-05 Excluir endereço fica abaixo de Salvar', await remove.evaluate(el => el.getBoundingClientRect().top) > saveTop)
   await shot(page, 'form-edicao')
   await page.close()
 }
@@ -207,7 +219,7 @@ async function runMapErrorFlow(browser) {
   await gateRoute(page, MAP_TILES, { fail: true })
   await loginTutor(page)
   await openNewAddressForm(page)
-  const chip = await visibleLast(page.getByRole('button', { name: 'Casa', exact: true }))
+  const chip = await visibleLast(page.getByRole('radio', { name: 'Casa', exact: true }))
   await chip.click()
   await pickAddress(page, 'Avenida Paulista, São Paulo')
   const unavailable = await visibleLast(page.getByLabel('Mapa indisponível'), { timeout: 20000 })
@@ -224,7 +236,7 @@ async function runSaveErrorFlow(browser) {
   await gateRoute(page, MAP_TILES, { delayMs: 6000 })
   await loginTutor(page)
   await openNewAddressForm(page)
-  const chip = await visibleLast(page.getByRole('button', { name: 'Casa', exact: true }))
+  const chip = await visibleLast(page.getByRole('radio', { name: 'Casa', exact: true }))
   await chip.click()
   await pickAddress(page, 'Avenida Paulista, São Paulo')
   const mapLoading = await visibleLast(page.getByRole('progressbar', { name: 'Localizando no mapa', exact: true }), { timeout: 5000 })

@@ -1,6 +1,6 @@
 import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-22-consultar-avaliacao.mjs',
   evidence: evidenceFile(plan, 'mix-22-consultar-avaliacao.log'),
@@ -8,13 +8,12 @@ const run = startRun({
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary: estrelas selecionadas (R1)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle: destaque da nota
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary sobre tealSubtle (R5)
+// v1.1 (plano 056, quadro T-ReviewDetail).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary: estrelas selecionadas
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
 const WHITE = 'rgb(255, 255, 255)'
 const REVIEW_COMMENT = 'Avaliacao ficticia para demonstracao local.' // avaliação do seed (booking 23)
 const PROVIDER_NAME = 'Groomer de Teste' // provider_name do seed; a rota ReviewDetail recebe providerName (R3)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal: avatar do profissional (R3)
 
 // Telas empilhadas permanecem no DOM: só interessa o que está visível.
 const visible = locator => locator.filter({ visible: true })
@@ -30,7 +29,7 @@ const starPaints = stars => stars.locator('path').evaluateAll(nodes => nodes.map
 async function openReviewDetail(page) {
   await page.getByText('Agendamentos', { exact: true }).click()
   await page.getByText('Concluído', { exact: true }).first().click()
-  await page.getByRole('button').filter({ has: page.getByText('por Groomer de Teste', { exact: true }) }).first().click()
+  await page.getByRole('button').filter({ has: page.getByText(/^com Groomer de Teste/) }).first().click()
   const seeing = visible(page.getByRole('button', { name: 'Ver avaliação', exact: true }))
   await seeing.waitFor({ timeout: 15000 })
   await seeing.click()
@@ -63,18 +62,23 @@ try {
   const paints = await starPaints(stars)
   check('AC-03 R1 estrelas da avaliação em action.primary', paints.length === 5 && paints.every(fill => fill === CTA_PINK), JSON.stringify(paints))
   const score = visible(page.getByText('5 de 5', { exact: true }))
-  const scoreBox = await score.evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }))
-  check('AC-04 destaque da nota usa text.primary sobre tealSubtle (R5)', scoreBox.bg === TEAL_SUBTLE && scoreBox.color === TEXT_PRIMARY && ratio(scoreBox.color, scoreBox.bg) >= 4.5, JSON.stringify(scoreBox))
+  const scoreBox = await score.evaluate(el => {
+    let node = el
+    while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement
+    return { bg: node ? getComputedStyle(node).backgroundColor : '', color: getComputedStyle(el).color, family: getComputedStyle(el).fontFamily }
+  })
+  check('v1.1 nota "5 de 5" em text.primary 800 sobre branco (4,5:1 ou mais)', scoreBox.bg === WHITE && scoreBox.color === TEXT_PRIMARY && /ExtraBold/.test(scoreBox.family) && ratio(scoreBox.color, scoreBox.bg) >= 4.5, JSON.stringify(scoreBox))
   const card = await comment.evaluate(el => {
-    const parent = el.parentElement
-    const cs = getComputedStyle(parent)
+    let node = el
+    while (node && getComputedStyle(node).borderTopWidth !== '1px') node = node.parentElement
+    const cs = getComputedStyle(node ?? el)
     return { bg: cs.backgroundColor, border: cs.borderTopWidth, radius: cs.borderRadius }
   })
-  check('AC-07 cartão da avaliação com raio 16 e borda 1', card.radius === '16px' && card.border === '1px' && card.bg === WHITE, JSON.stringify(card))
+  check('v1.1 cartão da avaliação com raio 12 e borda 1', card.radius === '12px' && card.border === '1px' && card.bg === WHITE, JSON.stringify(card))
   check('AC-08 comentário e data aparecem com texto', await visible(page.getByText(/^Avaliado em /)).count() === 1)
   const avatar = visible(page.getByLabel(PROVIDER_NAME, { exact: true }))
   const avatarBackground = await avatar.count() === 1 ? await avatar.first().evaluate(el => getComputedStyle(el).backgroundColor) : 'ausente'
-  check('AC-03 R3 avatar do profissional em teal quando a rota recebe providerName', avatarBackground === TEAL, avatarBackground)
+  check('v1.1 avatar do profissional presente quando a rota recebe providerName', avatarBackground !== 'ausente' && avatarBackground !== 'rgba(0, 0, 0, 0)', avatarBackground)
   await shot(page, 'consultar-avaliacao')
 
   // --- Carregando (tela 22): cache novo, sem dados prévios ---

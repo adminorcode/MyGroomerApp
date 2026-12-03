@@ -1,12 +1,15 @@
+import { Fragment, ReactNode } from 'react'
 import { AppAlert } from '../../utils/alert'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { ChevronRight, IdCard, LogOut, LucideIcon, MapPin, PawPrint } from 'lucide-react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { ProfileStackParamList } from '../../navigation/types'
 import { useAuthStore } from '../../store/authStore'
-import { MGAvatar, MGCard, MGScreen, MGText } from '../../design-system/components'
+import { MGIcon, MGScreen, MGText } from '../../design-system/components'
+import type { MGIconName } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { radius, spacing } from '../../design-system/tokens'
+import { radius, space } from '../../design-system/tokens'
+import { fonts } from '../../constants/theme'
+import VerificationStatusCard from '../../components/provider/VerificationStatusCard'
 
 type ProfileScreenNavigationProps = StackNavigationProp<ProfileStackParamList, 'Profile'>
 
@@ -17,34 +20,51 @@ type Props = {
 type MenuItemProps = {
   label: string
   description?: string
-  icon?: LucideIcon
-  iconBackground?: string
-  iconColor?: string
+  icon?: MGIconName
   onPress: () => void
 }
 
-function MenuItem({ label, description, icon: Icon, iconBackground, iconColor, onPress }: MenuItemProps) {
+/** v1.1 (plano 056, quadro T-Profile): linha do menu com ícone em quadrado `surface.canvas`, texto e seta. */
+function MenuItem({ label, description, icon, onPress }: MenuItemProps) {
   const { colors } = useMGTheme()
 
   return (
-    <MGCard onPress={onPress} accessibilityLabel={label} style={styles.menuCard}>
-      <View style={styles.menuRow}>
-        {Icon ? (
-          <View style={[styles.menuIcon, { backgroundColor: iconBackground ?? colors.surface.default, borderColor: colors.border.default }]}>
-            <Icon size={20} color={iconColor ?? colors.text.primary} />
-          </View>
-        ) : null}
-        <View style={styles.menuText}>
-          <MGText variant="title">{label}</MGText>
-          {description ? (
-            <MGText variant="bodySmall" color="secondary">
-              {description}
-            </MGText>
-          ) : null}
-        </View>
-        <ChevronRight size={20} color={colors.text.secondary} />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.menuRow, { backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
+    >
+      <View style={[styles.menuIcon, { backgroundColor: colors.surface.canvas }]}>
+        <MGIcon name={icon ?? 'grid'} size={18} color={colors.text.primary} />
       </View>
-    </MGCard>
+      <View style={styles.menuText}>
+        <MGText variant="title">{label}</MGText>
+        {description ? (
+          <MGText variant="bodySmall" color="secondary">
+            {description}
+          </MGText>
+        ) : null}
+      </View>
+      <MGIcon name="chevron-right" size={20} color={colors.text.primary} />
+    </Pressable>
+  )
+}
+
+/** Grupo de linhas em um cartão branco, com divisor entre elas. */
+function MenuGroup({ children }: { children: ReactNode }) {
+  const { colors } = useMGTheme()
+  const items = (Array.isArray(children) ? children : [children]).filter(Boolean)
+  if (items.length === 0) return null
+  return (
+    <View style={[styles.group, { backgroundColor: colors.surface.default, borderColor: colors.border.subtle }]}>
+      {items.map((item, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <View style={[styles.divider, { backgroundColor: colors.border.subtle }]} /> : null}
+          {item}
+        </Fragment>
+      ))}
+    </View>
   )
 }
 
@@ -52,9 +72,9 @@ export default function ProfileScreen({ navigation }: Props) {
   const { colors } = useMGTheme()
   const { logout, user } = useAuthStore()
 
-  // R8 + R2/R3: o papel autenticado define a cor do avatar, da etiqueta e dos ícones do menu.
   const isProvider = user?.role === 'provider'
-  const roleTone = isProvider ? 'teal' : 'pink'
+  const isCustomer = user?.role === 'customer'
+  const initial = user?.name?.trim().charAt(0).toUpperCase() || '?'
 
   const handleLogout = () => {
     AppAlert.alert(
@@ -68,9 +88,9 @@ export default function ProfileScreen({ navigation }: Props) {
   }
 
   return (
-    <MGScreen scrollable contentStyle={{ paddingBottom: spacing.lg }}>
+    <MGScreen scrollable contentStyle={{ paddingBottom: space[5] }}>
       <View style={styles.header}>
-        <MGText variant="heading2" accessibilityRole="header">
+        <MGText variant="heading" accessibilityRole="header">
           Perfil
         </MGText>
         <MGText variant="bodySmall" color="secondary">
@@ -78,58 +98,74 @@ export default function ProfileScreen({ navigation }: Props) {
         </MGText>
       </View>
 
+      {/* Avatar 72 em `surface.band`, inicial em `action.link`; nome, e-mail e papel ao lado. */}
       <View style={styles.profileSection}>
-        <MGAvatar name={user?.name ?? '?'} size={88} tone={roleTone} />
-
-        <MGText variant="heading3" style={styles.centerText}>
-          {user?.name ?? 'Usuário desconhecido'}
-        </MGText>
-        <MGText variant="bodySmall" color="secondary" style={styles.centerText}>
-          {user?.email}
-        </MGText>
-
-        {user?.role && (
-          <View style={[styles.rolePill, { backgroundColor: colors.surface.default, borderColor: colors.border.default }]}>
-            <MGText variant="label" style={styles.centerText}>
-              {user.role === 'provider' ? 'Profissional' : user.role === 'customer' ? 'Tutor' : 'Administrador'}
-            </MGText>
-          </View>
-        )}
+        <View
+          accessibilityLabel={user?.name ?? 'Usuário'}
+          style={[styles.avatar, { backgroundColor: colors.surface.band, borderColor: colors.border.subtle }]}
+        >
+          <MGText variant="heading" color="link" style={{ fontFamily: fonts.display }}>{initial}</MGText>
+        </View>
+        <View style={styles.identity}>
+          <MGText variant="subheading" numberOfLines={2}>
+            {user?.name ?? 'Usuário desconhecido'}
+          </MGText>
+          <MGText variant="bodySmall" color="secondary" numberOfLines={1}>
+            {user?.email}
+          </MGText>
+          {user?.role && (
+            <View style={[styles.rolePill, { backgroundColor: colors.state.disabledSurface }]}>
+              <MGText variant="caption" style={{ fontFamily: fonts.semibold, fontWeight: 'normal' }}>
+                {user.role === 'provider' ? 'Profissional' : user.role === 'customer' ? 'Tutor' : 'Administrador'}
+              </MGText>
+            </View>
+          )}
+        </View>
       </View>
 
-      {user?.role === 'provider' && (
-        <MenuItem
-          label="Perfil público"
-          description="Veja e edite o que o tutor encontra na busca"
-          icon={IdCard}
-          onPress={() => navigation.navigate('PublicProfile')}
-        />
-      )}
+      {/* Plano 058: situação do cadastro do profissional. O cartão busca os dados e some fora do papel. */}
+      {isProvider ? (
+        <View style={styles.verification}>
+          <VerificationStatusCard />
+        </View>
+      ) : null}
 
-      {user?.role === 'customer' && (
-        <MenuItem
-          label="Meus pets"
-          description="Cadastre e reutilize os pets nos agendamentos"
-          icon={PawPrint}
-          onPress={() => navigation.navigate('Pets')}
-        />
-      )}
-
-      {user?.role === 'customer' && (
-        <MenuItem
-          label="Endereços"
-          description="Casa, trabalho e outros locais de atendimento"
-          icon={MapPin}
-          onPress={() => navigation.navigate('Addresses')}
-        />
-      )}
+      <MenuGroup>
+        {isProvider ? (
+          <MenuItem
+            label="Perfil público"
+            description="Veja e edite o que o tutor encontra na busca"
+            icon="id-card"
+            onPress={() => navigation.navigate('PublicProfile')}
+          />
+        ) : null}
+        {isCustomer ? (
+          <MenuItem
+            label="Meus pets"
+            description="Cadastre e reutilize os pets nos agendamentos"
+            icon="paw-print"
+            onPress={() => navigation.navigate('Pets')}
+          />
+        ) : null}
+        {isCustomer ? (
+          <MenuItem
+            label="Endereços"
+            description="Casa, trabalho e outros locais de atendimento"
+            icon="map-pin"
+            onPress={() => navigation.navigate('Addresses')}
+          />
+        ) : null}
+      </MenuGroup>
 
       {__DEV__ ? (
-        <MenuItem
-          label="Design System"
-          description="Showcase de componentes (somente desenvolvimento)"
-          onPress={() => navigation.navigate('DesignSystemShowcase')}
-        />
+        <MenuGroup>
+          <MenuItem
+            label="Design System"
+            description="Showcase de componentes (somente desenvolvimento)"
+            icon="grid"
+            onPress={() => navigation.navigate('DesignSystemShowcase')}
+          />
+        </MenuGroup>
       ) : null}
 
       <View style={styles.spacer} />
@@ -140,12 +176,11 @@ export default function ProfileScreen({ navigation }: Props) {
         onPress={handleLogout}
         style={({ pressed }) => [
           styles.logoutButton,
-          { borderColor: colors.feedback.error, backgroundColor: colors.surface.default },
-          pressed && styles.pressed,
+          { backgroundColor: pressed ? colors.surface.band : 'transparent' },
         ]}
       >
-        <LogOut size={20} color={colors.feedback.error} />
-        <MGText variant="button" color="error">
+        <MGIcon name="log-out" size={20} color={colors.action.link} />
+        <MGText variant="title" color="link" style={{ fontFamily: fonts.extrabold, fontWeight: 'normal' }}>
           Sair
         </MGText>
       </Pressable>
@@ -155,60 +190,81 @@ export default function ProfileScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   header: {
-    marginTop: spacing.lg,
-    gap: spacing.xs,
+    marginTop: space[5],
+    gap: space[1],
   },
   profileSection: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.xl,
-    marginBottom: spacing.base,
-    gap: spacing.xs,
+    marginTop: space[6],
+    marginBottom: space[5],
+    gap: space[4],
   },
-  centerText: {
-    textAlign: 'center',
+  avatar: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  identity: {
+    flex: 1,
+    minWidth: 0,
+    gap: space[0.5],
+    alignItems: 'flex-start',
   },
   rolePill: {
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.control,
-    borderWidth: 1,
+    marginTop: space[1],
+    paddingHorizontal: space[2],
+    paddingVertical: space[0.5],
+    borderRadius: radius.sm,
   },
-  menuCard: {
-    marginTop: spacing.md,
+  verification: {
+    marginBottom: space[3],
+  },
+  group: {
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    marginBottom: space[3],
+  },
+  divider: {
+    height: 1,
+    marginHorizontal: space[4],
   },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: space[3],
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+    minHeight: 64,
   },
   menuIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.lg,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuText: {
     flex: 1,
-    gap: spacing.xs,
+    gap: space[0.5],
   },
   spacer: {
     flex: 1,
-    minHeight: spacing.xl,
+    minHeight: space[4],
   },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    minHeight: 52,
-    marginBottom: spacing.lg,
-  },
-  pressed: {
-    opacity: 0.85,
+    alignSelf: 'center',
+    gap: space[2],
+    borderRadius: radius.md,
+    minHeight: 48,
+    paddingHorizontal: space[4],
+    marginBottom: space[5],
   },
 })

@@ -21,6 +21,11 @@ function dateOk(value) {
     && /(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.?/i.test(value)
 }
 
+// Rendimentos (canvas G-Earnings, v1.1) mostra "6 de nov 2026", sem dia da semana.
+function monthDateOk(value) {
+  return /\b\d{1,2}\s+de\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/i.test(value) && !/\b(Jan|Feb|Apr|May|Aug|Sep|Oct|Dec)\b/.test(value)
+}
+
 async function openLogin(page) {
   await page.goto(base, { waitUntil: 'domcontentloaded' })
   await page.getByText('Entrar', { exact: true }).waitFor({ timeout: 20000 })
@@ -61,7 +66,8 @@ async function run() {
   const placeholder = await phone.getAttribute('placeholder')
   body = await textOf(page)
   check('AC-01 cadastro em português', body.includes('Nome completo') && body.includes('Telefone') && body.includes('Aceito os termos e a política de privacidade') && body.includes('Criar conta'))
-  check('AC-03 telefone nasce em português', placeholder === 'Digite seu telefone', placeholder ?? '')
+  // v1.1 (canvas A-TutorRegister): o placeholder é um exemplo de celular brasileiro com DDD.
+  check('AC-03 telefone nasce em formato brasileiro', /^\(\d{2}\) 9\d{4}-\d{4}$/.test(placeholder ?? ''), placeholder ?? '')
   check('AC-03 telefone não abre em Gana', !/Ghana|\+233|\bGH\b/.test(body) && !/Ghana|\+233/.test(placeholder ?? ''))
 
   await signIn(page, tutor)
@@ -70,7 +76,7 @@ async function run() {
   check('AC-01 abas em português', body.includes('Início') && body.includes('Agendamentos') && body.includes('Mensagens'))
   check('AC-05 cards fixos em inglês e GHS ausentes', !/Premium Car Wash|Deep Home Cleaning|Office Cleaning|From GHS/.test(body))
   // Seção 'Categorias' usa caixa-alta por CSS (eyebrow, plano 027): comparação sem diferenciar maiúsculas.
-  check('AC-05 home restante em português', body.includes('Buscar um serviço...') && /categorias/i.test(body) && body.includes('Banho e Tosa'))
+  check('AC-05 home restante em português', body.includes('Buscar banho, tosa, hidratação…') && /categorias/i.test(body) && body.includes('Banho e Tosa'))
   check('AC-02 home sem GHS', !/\bGHS\b/.test(body))
 
   await page.route('**/api/v1/bookings**', route => route.abort())
@@ -78,20 +84,21 @@ async function run() {
   await page.getByText('Não foi possível carregar os agendamentos.').waitFor({ timeout: 15000 })
   check('AC-06 erro de agendamentos em português', true)
   await page.unroute('**/api/v1/bookings**')
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByRole('heading', { name: 'Categorias', exact: true }).waitFor({ timeout: 20000 })
-
+  // O Início também lê os agendamentos (próximo atendimento): o atraso entra antes do recarregamento
+  // para que a lista ainda esteja carregando quando a aba abrir.
   let delayed = false
   await page.route('**/api/v1/bookings**', async route => {
     delayed = true
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    await route.continue()
+    await new Promise(resolve => setTimeout(resolve, 4000))
+    await route.continue().catch(() => {})
   })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('heading', { name: 'Categorias', exact: true }).waitFor({ timeout: 20000 })
   await page.getByText('Agendamentos', { exact: true }).click()
   await page.getByText('Meus agendamentos').waitFor({ timeout: 10000 })
-  const cardsDuringLoad = await page.getByText('por Groomer de Teste').count()
+  const cardsDuringLoad = await page.getByText(/^com Groomer de Teste/).count()
   check('AC-06 carregamento segura a lista', cardsDuringLoad === 0 && delayed)
-  await page.getByText('por Groomer de Teste').first().waitFor({ timeout: 20000 })
+  await page.getByText(/^com Groomer de Teste/).first().waitFor({ timeout: 20000 })
   await page.unroute('**/api/v1/bookings**')
 
   body = await textOf(page)
@@ -104,8 +111,8 @@ async function run() {
   check('AC-06 vazio em português', true)
 
   await page.getByText('Todos', { exact: true }).click()
-  await page.getByText('por Groomer de Teste').first().waitFor({ timeout: 15000 })
-  await page.getByText('por Groomer de Teste').first().click()
+  await page.getByText(/^com Groomer de Teste/).first().waitFor({ timeout: 15000 })
+  await page.getByText(/^com Groomer de Teste/).first().click()
   await page.getByText('Detalhe do agendamento').waitFor({ timeout: 15000 })
   body = await textOf(page)
   check('AC-04 data do detalhe em pt-BR', dateOk(body))
@@ -126,7 +133,7 @@ async function run() {
   body = await textOf(page)
   check('AC-01 rendimentos em português', body.includes('Histórico de repasses') || body.includes('Nenhum repasse ainda'))
   check('AC-02 rendimentos em real', moneyOk(body))
-  check('AC-04 data de rendimento em pt-BR', dateOk(body) || body.includes('Nenhum repasse ainda'))
+  check('AC-04 data de rendimento em pt-BR', monthDateOk(body) || body.includes('Nenhum repasse ainda'), body.split('\n').filter(line => /·/.test(line)).join(' | ').slice(0, 300))
 
   await page.getByText('Agenda', { exact: true }).click()
   await page.getByText('Agenda do profissional', { exact: true }).waitFor({ timeout: 15000 })

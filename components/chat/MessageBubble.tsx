@@ -27,12 +27,12 @@ function formatBubbleTime(value?: string) {
 }
 
 export default function MessageBubble({ content, timestamp, isOwn, ownRole = 'customer', isSeen, isEdited, isPending, entering = false }: Props) {
-    const { colors, spacing, radius } = useMGTheme()
+    const { colors, space, radius } = useMGTheme()
     const enterOnMount = useRef(entering).current
 
     const ownIsTeal = ownRole === 'provider'
-    const bubbleColor = isOwn ? (ownIsTeal ? colors.brand.teal : colors.action.primary) : colors.surface.default
-    const metaColor = isOwn ? colors.onAction.primary : colors.text.secondary
+    const bubbleColor = isOwn ? (ownIsTeal ? colors.action.link : colors.action.primary) : colors.surface.default
+    const metaColor = isOwn ? colors.text.inverse : colors.text.secondary
 
     const bubble = (
         <View style={[styles.row, isOwn ? styles.rowOwn : styles.rowOther]}>
@@ -41,12 +41,12 @@ export default function MessageBubble({ content, timestamp, isOwn, ownRole = 'cu
                     styles.bubble,
                     {
                         backgroundColor: bubbleColor,
-                        borderColor: colors.border.default,
+                        borderColor: colors.border.subtle,
                         borderWidth: isOwn ? 0 : 1,
                         borderRadius: radius.lg,
-                        paddingHorizontal: spacing.md,
-                        paddingTop: spacing.sm,
-                        paddingBottom: spacing.sm,
+                        paddingHorizontal: space[3],
+                        paddingTop: space[2],
+                        paddingBottom: space[2],
                     },
                     isOwn
                         ? { borderBottomRightRadius: radius.sm }

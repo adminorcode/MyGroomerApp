@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Circle, Info } from 'lucide-react-native'
 import { MGButton, MGChip, MGErrorState, MGIcon, MGText, MGTextField } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
-import { spacing } from '../../../design-system/tokens'
+import { space } from '../../../design-system/tokens'
 import { useGetAllServices } from '../../../hooks/useServices'
 import FilterSlider, { RangeFilterSlider } from './FilterSlider'
 import { parseFilterPrice, SearchFilterValues, SearchPanel, SearchSort } from './searchFilters'
@@ -65,8 +65,8 @@ export default function SearchFilterPanel({ panel, value, categories, categories
   }
 
   return (
-    <View accessibilityLabel={titles[panel]} style={[styles.panel, theme.elevation.low, { backgroundColor: theme.colors.surface.default, borderRadius: theme.radius.lg, borderColor: theme.colors.border.default }]}>
-      <MGText variant="heading3" accessibilityRole="header">{titles[panel]}</MGText>
+    <View accessibilityLabel={titles[panel]} style={[styles.panel, theme.elevation.low, { backgroundColor: theme.colors.surface.default, borderRadius: theme.radius.lg, borderColor: theme.colors.border.subtle }]}>
+      <MGText variant="subheading" accessibilityRole="header">{titles[panel]}</MGText>
       {panel === 'ordenar' ? <>
         <MGText variant="bodySmall" color="secondary">Escolha como exibir os profissionais na lista.</MGText>
         <View accessibilityRole="radiogroup" accessibilityLabel="Ordenar resultados" style={styles.stack}>
@@ -95,11 +95,11 @@ export default function SearchFilterPanel({ panel, value, categories, categories
         </View>
         <View accessibilityRole="radiogroup" accessibilityLabel="Avaliação em estrelas">
           {[4, 5].map(rating => <RadioRow key={rating} label={rating === 4 ? '4 estrelas ou mais' : '5 estrelas'} selected={draft.minRating === rating} onPress={() => setDraft({ ...draft, minRating: rating })}
-            leading={<View style={styles.stars}>{[1, 2, 3, 4, 5].map(star => <MGIcon key={star} name="star" size={16} color={star <= rating ? theme.colors.action.primaryText : theme.colors.border.strong} fill={star <= rating ? theme.colors.action.primaryText : 'none'} />)}</View>} />)}
+            leading={<View style={styles.stars}>{[1, 2, 3, 4, 5].map(star => <MGIcon key={star} name="star" size={16} color={star <= rating ? theme.colors.text.primary : theme.colors.border.control} fill={star <= rating ? theme.colors.text.primary : 'none'} />)}</View>} />)}
         </View>
-        <Pressable accessibilityRole="switch" accessibilityLabel="Somente profissionais com avaliações" accessibilityState={{ checked: draft.onlyReviewed }} aria-checked={draft.onlyReviewed} onPress={() => setDraft({ ...draft, onlyReviewed: !draft.onlyReviewed })} style={({ pressed }) => [styles.switchRow, { borderColor: theme.colors.border.default, backgroundColor: pressed ? theme.colors.surface.pinkSubtle : theme.colors.surface.default }]}>
+        <Pressable accessibilityRole="switch" accessibilityLabel="Somente profissionais com avaliações" accessibilityState={{ checked: draft.onlyReviewed }} aria-checked={draft.onlyReviewed} onPress={() => setDraft({ ...draft, onlyReviewed: !draft.onlyReviewed })} style={({ pressed }) => [styles.switchRow, { borderColor: theme.colors.border.subtle, backgroundColor: pressed ? theme.colors.surface.canvas : theme.colors.surface.default }]}>
           <MGText variant="label" style={styles.flex}>Somente profissionais com avaliações</MGText>
-          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ width: 48, height: 28, padding: theme.spacing.xxs, borderRadius: theme.radius.pill, backgroundColor: draft.onlyReviewed ? theme.colors.action.primary : theme.colors.border.strong, alignItems: draft.onlyReviewed ? 'flex-end' : 'flex-start', justifyContent: 'center' }}><View style={{ width: 24, height: 24, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface.default }} /></View>
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ width: 48, height: 28, padding: theme.space[1], borderRadius: theme.radius.pill, backgroundColor: draft.onlyReviewed ? theme.colors.text.primary : theme.colors.border.control, alignItems: draft.onlyReviewed ? 'flex-end' : 'flex-start', justifyContent: 'center' }}><View style={{ width: 24, height: 24, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface.default }} /></View>
         </Pressable>
         <Hint>Filtre os profissionais pela avaliação recebida de outros tutores.</Hint>
       </> : null}
@@ -109,26 +109,26 @@ export default function SearchFilterPanel({ panel, value, categories, categories
         </View>
         <FilterSlider label="Raio em quilômetros" value={draft.maxKm ?? 20} minimumValue={0} maximumValue={20} step={1} onValueChange={maxKm => setDraft({ ...draft, maxKm })} />
         <View style={styles.between}>{[0, 20].map(km => <MGText key={km} variant="caption" color="secondary">{km} km</MGText>)}</View>
-        <View style={[styles.radiusSummary, { backgroundColor: theme.colors.surface.canvas, borderColor: theme.colors.border.default, borderRadius: theme.radius.md }]}><MGIcon name="map-pin" size={20} /><MGText variant="bodySmall">Raio selecionado: <MGText variant="label">{draft.maxKm == null ? 'Sem limite' : `${draft.maxKm} km`}</MGText></MGText></View>
+        <View style={[styles.radiusSummary, { backgroundColor: theme.colors.surface.canvas, borderColor: theme.colors.border.subtle, borderRadius: theme.radius.md }]}><MGIcon name="map-pin" size={20} /><MGText variant="bodySmall">Raio selecionado: <MGText variant="label">{draft.maxKm == null ? 'Sem limite' : `${draft.maxKm} km`}</MGText></MGText></View>
         <Hint>Distância até o endereço do atendimento{address ? ` (${address})` : ''}. O profissional precisa atender esse endereço dentro do próprio raio.</Hint>
       </> : null}
       {panel === 'filtros' ? <>
-        <MGText variant="label" color="teal">Tipo de profissional</MGText>
+        <MGText variant="label" color="link">Tipo de profissional</MGText>
         <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Tipo de profissional">
           {professionalTypes.map(option => <Choice key={option.id} label={option.name} selected={draft.professionalTypeId === option.id} onPress={() => setDraft({ ...draft, professionalTypeId: draft.professionalTypeId === option.id ? '' : option.id })} />)}
         </View>
-        <MGText variant="label" color="teal">Modalidade</MGText>
+        <MGText variant="label" color="link">Modalidade</MGText>
         <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Modalidade">
           {categories.map(option => <Choice key={option.id} label={option.name} selected={draft.categoryId === option.id} onPress={() => setDraft({ ...draft, categoryId: draft.categoryId === option.id ? '' : option.id, serviceId: '' })} />)}
         </View>
-        <MGText variant="label" color="teal">Serviço</MGText>
+        <MGText variant="label" color="link">Serviço</MGText>
         <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Serviço">
           {((services.data ?? []) as Option[]).map(option => <Choice key={option.id} label={option.name} selected={draft.serviceId === option.id} onPress={() => setDraft({ ...draft, serviceId: draft.serviceId === option.id ? '' : option.id })} />)}
         </View>
         {categoriesLoading || services.isLoading ? <MGText variant="bodySmall" color="secondary">Carregando filtros…</MGText> : null}
         {categoriesError || services.isError ? <MGErrorState message="Não foi possível carregar os filtros." onRetry={() => { onRetryCategories(); void services.refetch() }} /> : null}
       </> : null}
-      <View style={[styles.actions, { borderTopColor: theme.colors.border.default }]}>
+      <View style={[styles.actions, { borderTopColor: theme.colors.border.subtle }]}>
         <MGButton label={panel === 'ordenar' ? 'Cancelar' : 'Limpar'} variant="secondary" fullWidth={false} style={styles.action} onPress={panel === 'ordenar' ? onCancel : clear} />
         <MGButton label="Aplicar" fullWidth={false} style={styles.action} disabled={panel === 'preco' && Boolean(priceError)} onPress={apply} />
       </View>
@@ -157,25 +157,25 @@ function Choice({ label, selected, onPress }: { label: string, selected: boolean
 function RadioRow({ label, description, selected, onPress, leading }: { label: string, description?: string, selected: boolean, onPress: () => void, leading?: ReactNode }) {
   const { colors, radius } = useMGTheme()
   return <Pressable accessibilityRole="radio" accessibilityLabel={selected ? `${label}, selecionado` : label} accessibilityHint={description} accessibilityState={{ selected, checked: selected }} aria-checked={selected} onPress={onPress}
-    style={({ pressed }) => [styles.radio, { borderRadius: radius.md, backgroundColor: selected || pressed ? colors.surface.pinkSubtle : colors.surface.default }]}>
-    <View style={[styles.circle, { borderColor: selected ? colors.action.primaryText : colors.border.strong }]}>{selected ? <Circle size={12} color={colors.action.primaryText} fill={colors.action.primaryText} /> : null}</View>
+    style={({ pressed }) => [styles.radio, { borderRadius: radius.md, backgroundColor: pressed ? colors.surface.canvas : colors.surface.default }]}>
+    <View style={[styles.circle, { borderColor: selected ? colors.text.primary : colors.border.control }]}>{selected ? <Circle size={12} color={colors.text.primary} fill={colors.text.primary} /> : null}</View>
     <View style={styles.flex}>{leading}<MGText variant="label">{label}</MGText>{description ? <MGText variant="bodySmall">{description}</MGText> : null}</View>
   </Pressable>
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, padding: spacing.md, gap: spacing.md, marginBottom: spacing.md },
+  panel: { borderWidth: 1, padding: space[3], gap: space[3], marginBottom: space[3] },
   flex: { flex: 1, minWidth: 0 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  fields: { flexDirection: 'row', gap: spacing.md },
-  between: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
-  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  stack: { gap: spacing.xs },
-  radio: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, minHeight: 48 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  fields: { flexDirection: 'row', gap: space[3] },
+  between: { flexDirection: 'row', justifyContent: 'space-between', gap: space[1] },
+  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2] },
+  stack: { gap: space[1] },
+  radio: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[2], minHeight: 48 },
   circle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  stars: { flexDirection: 'row', gap: spacing.xxs, paddingBottom: spacing.xs },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, borderTopWidth: 1, borderBottomWidth: 1 },
-  radiusSummary: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderWidth: 1 },
-  actions: { flexDirection: 'row', gap: spacing.sm, borderTopWidth: 1, paddingTop: spacing.md },
+  stars: { flexDirection: 'row', gap: space[1], paddingBottom: space[1] },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[3], borderTopWidth: 1, borderBottomWidth: 1 },
+  radiusSummary: { flexDirection: 'row', alignItems: 'center', gap: space[2], padding: space[3], borderWidth: 1 },
+  actions: { flexDirection: 'row', gap: space[2], borderTopWidth: 1, paddingTop: space[3] },
   action: { flex: 1 },
 })

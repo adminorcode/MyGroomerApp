@@ -9,7 +9,7 @@ function SliderTrack({
   label, lowerValue, upperValue, minimumValue, maximumValue, step = 1,
   onLowerValueChange, onUpperValueChange,
 }: Omit<RangeFilterSliderProps, 'onLowerValueChange'> & { onLowerValueChange?: (value: number) => void }) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const id = useId().replace(/[^a-zA-Z0-9]/g, '')
   const [active, setActive] = useState<'lower' | 'upper'>('upper')
   const lowerInput = useRef<HTMLInputElement>(null)
@@ -20,16 +20,16 @@ function SliderTrack({
   const upperPercent = sliderPercent(upper, minimumValue, maximumValue)
   const interval = Number.isFinite(step) && step > 0 ? step : 1
   const inputStyle: CSSProperties = {
-    position: 'absolute', inset: 0, margin: 0, width: '100%', height: spacing.huge,
+    position: 'absolute', inset: 0, margin: 0, width: '100%', height: space[12],
     appearance: 'none', WebkitAppearance: 'none', background: 'transparent',
     pointerEvents: 'none', padding: 0,
   }
-  const thumbSize = spacing.huge
-  const thumbBackground = `radial-gradient(circle, ${colors.surface.default} 0 ${spacing.sm + spacing.xxs}px, ${colors.action.primary} ${spacing.sm + spacing.xxs}px ${spacing.md}px, transparent ${spacing.md}px)`
+  const thumbSize = space[12]
+  const thumbBackground = `radial-gradient(circle, ${colors.surface.default} 0 ${space[2] + space[1]}px, ${colors.action.primary} ${space[2] + space[1]}px ${space[3]}px, transparent ${space[3]}px)`
   // The visible rail starts at each thumb's center, matching native range geometry.
   return (
     <div
-      style={{ position: 'relative', height: spacing.huge, width: '100%' }}
+      style={{ position: 'relative', height: space[12], width: '100%' }}
       onPointerDown={event => {
         // Native thumbs handle dragging themselves; a tap elsewhere on the rail moves the nearest thumb.
         if ((event.target as HTMLElement).tagName === 'INPUT') return
@@ -48,11 +48,11 @@ function SliderTrack({
       }}
     >
       <style>{`
-        .mg-filter-slider-${id}::-webkit-slider-runnable-track { height: ${spacing.huge}px; background: transparent; }
-        .mg-filter-slider-${id}::-moz-range-track { height: ${spacing.huge}px; background: transparent; }
+        .mg-filter-slider-${id}::-webkit-slider-runnable-track { height: ${space[12]}px; background: transparent; }
+        .mg-filter-slider-${id}::-moz-range-track { height: ${space[12]}px; background: transparent; }
         .mg-filter-slider-${id}::-webkit-slider-thumb {
           -webkit-appearance: none; appearance: none; pointer-events: auto;
-          width: ${thumbSize}px; height: ${thumbSize}px; margin-top: ${(spacing.huge - thumbSize) / 2}px;
+          width: ${thumbSize}px; height: ${thumbSize}px; margin-top: ${(space[12] - thumbSize) / 2}px;
           border: 0; border-radius: ${radius.pill}px;
           background: ${thumbBackground}; cursor: grab;
         }
@@ -61,14 +61,14 @@ function SliderTrack({
           border: 0; border-radius: ${radius.pill}px;
           background: ${thumbBackground}; cursor: grab;
         }
-        .mg-filter-slider-${id}:focus-visible { outline: 3px solid ${colors.action.focus}; outline-offset: 3px; }
+        .mg-filter-slider-${id}:focus-visible { outline: 3px solid ${colors.focus.ring}; outline-offset: 3px; }
         .mg-filter-slider-${id}:active::-webkit-slider-thumb { cursor: grabbing; }
         .mg-filter-slider-${id}:active::-moz-range-thumb { cursor: grabbing; }
       `}</style>
       <div aria-hidden style={{
         position: 'absolute', left: thumbSize / 2, right: thumbSize / 2,
-        top: (spacing.huge - spacing.xs) / 2, height: spacing.xs,
-        borderRadius: radius.pill, background: colors.surface.pinkSubtle,
+        top: (space[12] - space[1]) / 2, height: space[1],
+        borderRadius: radius.pill, background: colors.surface.band,
       }}>
         <div style={{
           position: 'absolute', top: 0, bottom: 0,

@@ -1,17 +1,17 @@
-import { useRef, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { ReactNode, useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, ActivityIndicator, Platform, ScrollView, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { ChevronLeft, Info } from 'lucide-react-native'
 import { HomeStackParamList } from '../../navigation/types'
 import { useGetProviderServiceById } from '../../hooks/useProviders'
 import { usePets } from '../../hooks/usePets'
 import { createBooking, getBookingSlots, BookingSlots } from '../../services/booking.service'
 import { Booking, BookingStatus, CreateBookingResponse } from '../../types/booking.types'
-import { BookingStatusBadge, BookingSummary, BookingSummaryRow } from '../../design-system/patterns'
-import { MGButton, MGCard, MGEnter, MGErrorState, MGIconButton, MGScreen, MGText } from '../../design-system/components'
+import { BookingStatusBadge, BookingSummary, BookingSummaryRow, StepFooter, SuccessHero } from '../../design-system/patterns'
+import { MGButton, MGEnter, MGErrorState, MGIcon, MGText } from '../../design-system/components'
+import BookingFlowScaffold from '../../components/customer/BookingFlowScaffold'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { motion } from '../../design-system/tokens'
 import { formatMoney } from '../../utils/formatMoney'
@@ -54,22 +54,20 @@ const detailsRows = (
 const paymentFootnote = 'Sujeito ao porte do pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação.'
 
 function AvailabilityNote() {
-  const { colors, spacing } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
 
   return (
-    <MGCard variant="teal" padding={spacing.sm}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
-        <Info size={16} color={colors.feedback.info} />
-        <MGText variant="caption" style={{ flex: 1 }}>
-          O agendamento dependerá da confirmação de disponibilidade e das regras do profissional.
-        </MGText>
-      </View>
-    </MGCard>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2], padding: space[3], borderRadius: radius.lg, backgroundColor: colors.feedback.infoSurface }}>
+      <MGIcon name="info" size={16} color={colors.feedback.info} />
+      <MGText variant="bodySmall" style={{ flex: 1 }}>
+        O agendamento dependerá da confirmação de disponibilidade e das regras do profissional.
+      </MGText>
+    </View>
   )
 }
 
 export default function BookingRequestScreen({ navigation, route }: Props) {
-  const { colors, spacing } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const queryClient = useQueryClient()
   const { providerServiceId, petId, scheduledAt } = route.params
   const customerLocation = route.params.customerLocation?.trim() ?? ''
@@ -138,122 +136,184 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
     }
   }
 
-  const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginVertical: spacing.sm }}>
-      <MGIconButton accessibilityLabel="Voltar" icon={<ChevronLeft color={colors.text.primary} size={24} />}
-        onPress={() => navigation.goBack()} disabled={sending} style={{ minHeight: 48, minWidth: 48 }} />
-      <MGText variant="heading2" style={{ flex: 1 }}>Resumo do agendamento</MGText>
-    </View>
+  const flow = (content: ReactNode, footer?: ReactNode) => (
+    <BookingFlowScaffold
+      testID="booking-request"
+      title="Resumo do agendamento"
+      onBack={() => navigation.goBack()}
+      backDisabled={sending}
+      step={{ current: 2, total: 2, label: 'Revisão', nextLabel: 'Último passo' }}
+      footer={footer}
+    >
+      {content}
+    </BookingFlowScaffold>
   )
 
   if (sent) {
-    const booking = sent.booking
-    return (
-      <MGScreen safeArea={false} scrollable
-        contentStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}
-        footer={(
-          <View style={{ width: '100%', maxWidth: 688, alignSelf: 'center' }}>
-            <MGButton label="Ver solicitação" onPress={() => navigation.getParent()?.navigate('BookingsTab', {
-              screen: 'BookingDetail', params: { bookingId: booking.id },
-            })} />
-          </View>
-        )}>
-        {header}
-        <MGEnter duration={motion.success}>
-        <View style={{ gap: spacing.lg }}>
-          <View style={{ gap: spacing.sm }}>
-            <MGText variant="heading3">Solicitação enviada</MGText>
-            {sent.created ? null : (
-              <MGText variant="bodySmall" color="secondary" accessibilityLabel="Aviso: esta solicitação já foi enviada">
-                Esta solicitação já foi enviada
-              </MGText>
-            )}
-            <View accessible accessibilityLabel="Status: Aguardando confirmação" style={{ gap: spacing.xs }}>
-              <MGText variant="label" color="secondary">Status</MGText>
-              <BookingStatusBadge status={BookingStatus.PENDING_CONFIRMATION} />
-            </View>
-            <View accessible accessibilityLabel={`Próximo passo: ${nextStepMessage}`} style={{ gap: spacing.xs }}>
-              <MGText variant="label" color="secondary">Próximo passo</MGText>
-              <MGText variant="body">{nextStepMessage}</MGText>
-            </View>
-          </View>
-          <BookingSummary ticket title="Detalhes do serviço" rows={detailsRows(
-            booking.provider_name,
-            booking.pet_name ?? '',
-            booking.service_name,
-            booking.scheduled_at,
-            booking.customer_location,
-          )} totalLabel="Valor estimado" totalValue={formatMoney(booking.price)} footnote={paymentFootnote} />
-        </View>
-        </MGEnter>
-      </MGScreen>
-    )
+    return <RequestSent sent={sent} navigation={navigation} />
   }
 
+  const requestFooter = (disabled: boolean) => (
+    <View>
+      {sending ? <MGText variant="caption" color="secondary" accessibilityLiveRegion="polite" accessibilityLabel="Enviando solicitação"
+        style={{ textAlign: 'center', paddingTop: space[2] }}>
+        Enviando solicitação…
+      </MGText> : null}
+      <StepFooter
+        testID="booking-request-footer"
+        primaryLabel="Solicitar agendamento"
+        onPrimary={() => { void sendRequest() }}
+        primaryDisabled={disabled}
+        loading={sending}
+        onBack={sending ? undefined : () => navigation.goBack()}
+        primaryIcon={<MGIcon name="arrow-right" size={20} color={disabled ? colors.state.disabledText : colors.text.inverse} />}
+      />
+    </View>
+  )
+
   if (loading) {
-    return (
-      <MGScreen safeArea={false}
-        footer={(
-          <View style={{ width: '100%', maxWidth: 688, alignSelf: 'center' }}>
-            <MGButton label="Solicitar agendamento" onPress={() => { void sendRequest() }} disabled />
-          </View>
-        )}>
-        {header}
-        <View style={{ flex: 1, gap: spacing.sm, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
-          <ActivityIndicator color={colors.action.primary} accessibilityLabel="Carregando resumo" />
-          <MGText>Carregando resumo</MGText>
-        </View>
-      </MGScreen>
+    return flow(
+      <View style={{ gap: space[2], alignItems: 'center', justifyContent: 'center', padding: space[6] }}>
+        <ActivityIndicator color={colors.action.primary} accessibilityLabel="Carregando resumo" />
+        <MGText>Carregando resumo</MGText>
+      </View>,
+      requestFooter(true),
     )
   }
 
   if (failed || petMissing || !service.data) {
-    return (
-      <MGScreen safeArea={false}>
-        {header}
-        <MGErrorState
-          message={petMissing ? 'Não foi possível carregar este pet.' : 'Não foi possível carregar o resumo da solicitação.'}
-          onRetry={retry}
-        />
-      </MGScreen>
+    return flow(
+      <MGErrorState
+        message={petMissing ? 'Não foi possível carregar este pet.' : 'Não foi possível carregar o resumo da solicitação.'}
+        onRetry={retry}
+      />,
     )
   }
 
   const blocked = !slotAvailable
   const alertMessage = requestError || (blocked ? slotGoneMessage : '')
-  // Sem horário disponível não há preço para mostrar: o bilhete vira resumo simples, sem bloco de valor.
+  // Sem horário disponível não há preço para mostrar: o resumo fica sem o cartão de valor.
   const shownPrice = slotAvailable && slots.data ? slots.data.price : null
-  return (
-    <MGScreen safeArea={false} scrollable
-      contentStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}
-      footer={(
-        <View style={{ width: '100%', maxWidth: 688, alignSelf: 'center', gap: spacing.sm }}>
-          {sending ? <MGText variant="bodySmall" accessibilityLiveRegion="polite" accessibilityLabel="Enviando solicitação">
-            Enviando solicitação…
-          </MGText> : null}
-          <MGButton label="Solicitar agendamento" onPress={() => { void sendRequest() }}
-            loading={sending} disabled={!ready} />
+  return flow(
+    <>
+      <BookingSummary ticket title="Detalhes do serviço" paymentTitle="Valor do atendimento" rows={detailsRows(
+        service.data.provider_name,
+        pet?.name ?? '',
+        service.data.service_name,
+        scheduledAt,
+        customerLocation,
+      )} {...(shownPrice != null
+        ? { totalLabel: 'Valor estimado', totalValue: formatMoney(shownPrice), footnote: paymentFootnote }
+        : {})} />
+      {alertMessage ? (
+        <View accessibilityRole="alert" accessibilityLiveRegion="assertive"
+          style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start', padding: space[3], borderRadius: radius.lg, backgroundColor: colors.feedback.errorSurface }}>
+          <MGIcon name="circle-alert" size={16} color={colors.feedback.error} />
+          <MGText variant="bodySmall" color="error" style={{ flex: 1 }}>{alertMessage}</MGText>
         </View>
-      )}>
-      {header}
-      <View style={{ gap: spacing.base }}>
-        <BookingSummary ticket={shownPrice != null} title="Detalhes do serviço" rows={detailsRows(
-          service.data.provider_name,
-          pet?.name ?? '',
-          service.data.service_name,
-          scheduledAt,
-          customerLocation,
-        )} {...(shownPrice != null
-          ? { totalLabel: 'Valor estimado', totalValue: formatMoney(shownPrice), footnote: paymentFootnote }
-          : {})} />
-        {alertMessage ? (
-          <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ gap: spacing.sm }}>
-            <MGText color="error">{alertMessage}</MGText>
-          </View>
-        ) : (
-          <AvailabilityNote />
-        )}
+      ) : (
+        <AvailabilityNote />
+      )}
+    </>,
+    requestFooter(!ready),
+  )
+}
+
+/**
+ * AC-02: "Pedido enviado!" em `SuccessHero`. O voltar do sistema leva aos agendamentos,
+ * não de volta ao resumo. Os destinos são os do app: lista de agendamentos e início.
+ */
+function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Props['navigation'] }) {
+  const { colors, space, radius, fonts } = useMGTheme()
+  const booking = sent.booking
+  const leaving = useRef(false)
+  const date = bookingDateKey(booking.scheduled_at)
+  const when = `${bookingDateLabel(date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${bookingClock(booking.scheduled_at)}`
+
+  const openBookings = () => {
+    leaving.current = true
+    navigation.popToTop()
+    navigation.getParent()?.navigate('BookingsTab', { screen: 'MyBookings' })
+  }
+  const openHome = () => {
+    leaving.current = true
+    navigation.popToTop()
+  }
+
+  useEffect(() => navigation.addListener('beforeRemove', event => {
+    if (leaving.current) return
+    event.preventDefault()
+    openBookings()
+  }), [navigation])
+
+  useEffect(() => {
+    // Foco no título: anúncio no nativo; no web o cabeçalho recebe o foco do teclado.
+    AccessibilityInfo.announceForAccessibility('Pedido enviado!')
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return
+    const heading = Array.from(document.querySelectorAll('[role="heading"]'))
+      .find(node => node.textContent === 'Pedido enviado!') as HTMLElement | undefined
+    if (!heading) return
+    heading.setAttribute('tabindex', '-1')
+    heading.focus()
+  }, [])
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface.default }} contentContainerStyle={{ flexGrow: 1 }}>
+      <MGEnter duration={motion.success}>
+          <SuccessHero
+            testID="booking-sent"
+            title="Pedido enviado!"
+            message={`Avisamos você assim que ${booking.provider_name} confirmar o horário.`}
+          >
+            <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', gap: space[4] }}>
+              {sent.created ? null : (
+                <MGText variant="bodySmall" color="secondary" accessibilityLabel="Aviso: esta solicitação já foi enviada">
+                  Esta solicitação já foi enviada
+                </MGText>
+              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                <MGText variant="subheading" style={{ flexShrink: 1 }}>{booking.service_name}{booking.pet_name ? ` · ${booking.pet_name}` : ''}</MGText>
+                <View accessible accessibilityLabel="Status: Aguardando confirmação">
+                  <BookingStatusBadge status={BookingStatus.PENDING_CONFIRMATION} />
+                </View>
+              </View>
+              <View>
+                <SentRow icon="calendar-days" label="Data e horário" value={when} />
+                <SentRow icon="map-pin" label="Local" value={booking.customer_location} />
+                <View accessible accessibilityLabel={`Valor estimado: ${formatMoney(booking.price)}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+                  <MGText variant="bodySmall" color="secondary">Valor estimado</MGText>
+                  <MGText variant="subheading" color="support" style={{ fontFamily: fonts.display }}>{formatMoney(booking.price)}</MGText>
+                </View>
+              </View>
+              <View accessible accessibilityLabel={`Próximo passo: ${nextStepMessage}`}
+                style={{ flexDirection: 'row', gap: space[2], padding: space[3], borderRadius: radius.lg, backgroundColor: colors.surface.canvas }}>
+                <MGIcon name="info" size={16} color={colors.text.secondary} />
+                <MGText variant="bodySmall" color="secondary" style={{ flex: 1 }}>{nextStepMessage}</MGText>
+              </View>
+              <View style={{ gap: space[1], marginTop: space[2] }}>
+                <MGButton label="Ver meus agendamentos" size="lg" onPress={openBookings} />
+                <MGButton label="Voltar ao início" variant="tertiary" onPress={openHome} />
+              </View>
+            </View>
+          </SuccessHero>
+      </MGEnter>
+    </ScrollView>
+  )
+}
+
+function SentRow({ icon, label, value }: { icon: 'calendar-days' | 'map-pin', label: string, value: string }) {
+  const { colors, space, radius } = useMGTheme()
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+      <View style={{ width: 32, height: 32, borderRadius: radius.md, backgroundColor: colors.surface.canvas, alignItems: 'center', justifyContent: 'center' }}>
+        <MGIcon name={icon} size={16} color={colors.text.primary} />
       </View>
-    </MGScreen>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <MGText variant="caption" color="secondary">{label}</MGText>
+        <MGText variant="body">{value}</MGText>
+      </View>
+    </View>
   )
 }

@@ -1,9 +1,11 @@
+import { apiUrl as harnessApiUrl } from './harness.mjs'
 import { saveScreenshot } from './harness.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { petBody } from './tutor-pet-fixture.mjs'
 import { evidenceFile, fillServiceAddress, launchBrowser, openPage, loginTutor, gateRoute, startRun } from './harness.mjs'
 let chosenLabel = ''
 
@@ -15,7 +17,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const planDir = process.env.E2E_PLAN_DIR || '008-agenda-slots'
 const run = startRun({ command: 'node e2e/agenda-slots.mjs', evidence: evidenceFile(planDir, 'agenda-slots.log') })
 const { check } = run
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${harnessApiUrl}/api/v1`
 const providerId = randomUUID(), tutorId = randomUUID(), professionalId = randomUUID(), offerId = randomUUID()
 const suffix = randomUUID()
 const tutorEmail = `slots-ui-${suffix}@mygroomer.test`, providerEmail = `slots-pro-${suffix}@mygroomer.test`
@@ -50,7 +52,7 @@ async function openBooking(page) {
 }
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost','127.0.0.1','[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do ambiente local')
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost','127.0.0.1','[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) throw new Error('Recusando banco fora do ambiente local')
   guarded = true
   for (const [id, email, name, source] of [[tutorId,tutorEmail,'Tutor horários','tutor@email.com'],[professionalId,providerEmail,professionalName,'groomer@email.com']]) {
     await pool.query(`INSERT INTO users(id,name,email,password,role,email_verified_at,phone_number,address)
@@ -68,8 +70,8 @@ async function setup() {
   const key = ['sun','mon','tue','wed','thu','fri','sat'][new Date(`${emptyDate}T12:00:00Z`).getUTCDay()]
   days[key] = {enabled:false,start:null,end:null,break_start:null,break_end:null}
   await request('/providers/weekly-availability','PUT',{days,travel_gap_minutes:30,manual_fit:false},providerToken)
-  smallPet = (await request('/pets','POST',{name:'Luna horários',species:'dog',breed:'SRD',size:'small',age_years:3})).data
-  largePet = (await request('/pets','POST',{name:'Thor horários',species:'dog',breed:'SRD',size:'large',age_years:4})).data
+  smallPet = (await request('/pets','POST',petBody({name:'Luna horários',size:'small',age_years:3}))).data
+  largePet = (await request('/pets','POST',petBody({name:'Thor horários',size:'large',age_years:4,weight_kg:30}))).data
   mkdirSync(screenshotDir,{recursive:true})
 }
 async function execute() {
@@ -115,7 +117,7 @@ async function execute() {
   await page.getByRole('button',{name:'09:00',exact:true}).click()
   check('AC-03 contexto mostra profissional serviço e pet', await page.getByLabel(`Profissional: ${professionalName}`,{exact:true}).count() === 1 && await page.getByLabel('Serviço: Banho',{exact:true}).count() === 1 && await page.getByLabel('Pet: Luna horários',{exact:true}).count() === 1)
   check('AC-02 seleção explícita libera envio',await create.isEnabled())
-  await capture(page,'selected-slots',page.getByText('Horários disponíveis',{exact:true}))
+  await capture(page,'selected-slots',page.getByText('Horários disponíveis · Brasília',{exact:true}))
   await capture(page,'mobile-context',page.getByText('Escolha um horário',{exact:true}))
   await page.getByRole('button',{name:'Trocar pet',exact:true}).click()
   await page.getByRole('radio',{name:/^Thor horários/}).click()
@@ -177,19 +179,21 @@ async function execute() {
   await page.getByText(/Duração: 60 min/).waitFor()
   await page.setViewportSize({width:320,height:844})
   await page.getByRole('button',{name:clock(first),exact:true}).click()
-  await capture(page,'narrow-320',page.getByText('Horários disponíveis',{exact:true}))
+  await capture(page,'narrow-320',page.getByText('Horários disponíveis · Brasília',{exact:true}))
   check('AC-02 janela estreita sem overflow horizontal',await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth))
   const dimensions = await page.getByRole('button',{name:clock(first),exact:true}).boundingBox()
-  check('AC-02 horário tem alvo de toque >=48',dimensions.width>=48 && dimensions.height>=48)
+  check('AC-02 horário tem alvo de toque >=44 (control.touch v1.1)',dimensions.width>=44 && dimensions.height>=44)
   const ratio = await page.getByRole('button',{name:clock(first),exact:true}).evaluate(element=>{
     const ink = getComputedStyle(element.querySelector('[dir]') ?? element).color.match(/\d+/g).map(Number)
-    const bg = getComputedStyle(element).backgroundColor.match(/\d+/g).map(Number)
+    let paint = element
+    while (paint && getComputedStyle(paint).backgroundColor === 'rgba(0, 0, 0, 0)') paint = paint.parentElement
+    const bg = getComputedStyle(paint ?? element).backgroundColor.match(/\d+/g).map(Number)
     const lum = rgb=>rgb.slice(0,3).map(n=>{n/=255;return n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4}).reduce((sum,n,i)=>sum+n*[0.2126,0.7152,0.0722][i],0)
     const a=lum(ink),b=lum(bg);return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)
   })
   check('AC-02 contraste do horário selecionado >=4.5',ratio>=4.5,`ratio=${ratio}`)
   await page.setViewportSize({width:1440,height:900})
-  await capture(page,'desktop',page.getByText('Horários disponíveis',{exact:true}))
+  await capture(page,'desktop',page.getByText('Horários disponíveis · Brasília',{exact:true}))
   check('AC-03 desktop mantém contexto e envio',await create.isEnabled())
   submission.delayMs=0
   await create.click()
@@ -201,8 +205,10 @@ async function execute() {
   const createdBody = await createdResponse.json()
   await page.getByLabel('Status: Aguardando confirmação',{exact:true}).waitFor({timeout:15000})
   check('AC-04 sucesso cria solicitação real',createdResponse.status()===201 && !!createdBody.data.booking.id)
-  await capture(page,'created',page.getByText('Solicitação enviada',{exact:true}))
-  await page.getByRole('button',{name:'Ver solicitação',exact:true}).click()
+  await capture(page,'created',page.getByText('Pedido enviado!',{exact:true}))
+  await page.getByRole('button',{name:'Ver meus agendamentos',exact:true}).click()
+  await page.getByText('Meus agendamentos',{exact:true}).last().waitFor({timeout:15000})
+  await page.getByRole('button',{name:/^Banho/}).first().click()
   await page.getByText('Detalhe do agendamento',{exact:true}).waitFor({timeout:15000})
   const reference = `#${createdBody.data.booking.id.slice(0,8).toUpperCase()}`
   check('AC-04 ver solicitação abre o detalhe da solicitação criada',await page.getByText(reference,{exact:true}).count() === 1)

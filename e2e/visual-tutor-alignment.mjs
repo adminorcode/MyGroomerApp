@@ -1,7 +1,7 @@
 import { appUrl, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
 import { assertLayoutInWindow, captureScroll } from './visual-helpers.mjs'
 
-const plan = '022-screen-reference-alignment'
+const plan = process.env.E2E_EVIDENCE_PLAN || '022-screen-reference-alignment'
 const run = startRun({ command: 'node --import ./e2e/preload.mjs e2e/visual-tutor-alignment.mjs', evidence: evidenceFile(plan, 'visual-tutor-alignment.log') })
 const { check } = run
 let browser
@@ -57,7 +57,8 @@ try {
   check('VIS-03 serviço escolhido permanece selecionado', await page.getByRole('radio', { name: 'Banho, selecionado', exact: true }).count() === 1)
   await shot(page, 'busca-inicial')
   if (await page.getByRole('button', { name: 'Trocar endereço', exact: true }).count()) {
-    await activeText(page, 'Profissionais disponíveis').waitFor({ timeout: 20000 })
+    // v1.1 (056): a contagem "N profissionais" substitui o título "Profissionais disponíveis".
+    await page.getByText(/^\d+ profissiona(l|is)$/).filter({ visible: true }).first().waitFor({ timeout: 20000 })
   }
   // A conta sem endereço padrão requer um local; quando houver padrão, a busca usa esse local real.
   check('VIS-07 busca mantém seleção utilizável', await page.getByRole('radio', { name: 'Banho, selecionado', exact: true }).isEnabled())
@@ -76,11 +77,12 @@ try {
   await page.getByRole('button', { name: 'Cadastrar pet', exact: true }).waitFor({ timeout: 15000 })
   await fit(page, 'pets')
   await page.getByRole('button', { name: 'Cadastrar pet', exact: true }).click()
-  const petPlaceholder = activeArtwork(page, 'pet-placeholder')
-  await petPlaceholder.waitFor()
-  check('VIS-08 cadastro de pet usa placeholder vetorial', await petPlaceholder.locator('svg').count() > 0)
+  // v1.1 (canvas T-PetForm, plano 054): o seletor de foto é um círculo tracejado com câmera e "Foto", sem arte.
+  const photoPicker = page.getByRole('button', { name: 'Adicionar foto do pet', exact: true }).filter({ visible: true })
+  await photoPicker.waitFor()
+  check('VIS-08 cadastro de pet oferece seletor de foto vetorial', await photoPicker.locator('svg').count() > 0 && (await photoPicker.innerText()).includes('Foto'))
   await fit(page, 'pet-form')
-  await page.getByRole('button', { name: 'Salvar e continuar', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).click()
   await activeText(page, 'Informe o nome do pet').waitFor()
   check('VIS-03 formulário preserva validação', await activeText(page, 'Informe a espécie').count() === 1)
   await shot(page, 'pet-invalido')
@@ -94,8 +96,10 @@ try {
   await shot(page, 'enderecos')
   await page.getByRole('button', { name: 'Cadastrar endereço', exact: true }).click()
   await page.getByRole('combobox', { name: 'Endereço', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Casa', exact: true }).click()
-  check('VIS-03 rótulo de endereço anuncia seleção', await page.getByRole('button', { name: 'Casa, selecionado', exact: true }).count() === 1)
+  // v1.1 (056, OptionCard): o rótulo é um radio no grupo "Rótulo", com estado marcado.
+  await page.getByRole('radio', { name: 'Casa', exact: true }).click()
+  await page.getByRole('radio', { name: 'Casa', exact: true, checked: true }).waitFor()
+  check('VIS-03 rótulo de endereço anuncia seleção', await page.getByRole('radio', { name: 'Casa', exact: true, checked: true }).count() === 1)
   await fit(page, 'endereco-form')
   check('VIS-07 endereço pode ser completado com teclado', await page.getByRole('textbox', { name: 'Complemento', exact: true }).isEnabled())
 
@@ -103,7 +107,7 @@ try {
   await missingPhoto.route('**/api/v1/pets', async route => {
     const response = await route.fetch()
     const json = await response.json()
-    json.data[0].photo_url = 'http://localhost:8081/visual-missing-pet.png'
+    json.data[0].photo_url = `${appUrl}/visual-missing-pet.png`
     await route.fulfill({ response, json })
   })
   await loginTutor(missingPhoto)

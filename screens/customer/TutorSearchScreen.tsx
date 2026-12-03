@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getPublicProfessionalTypes } from '../../services/professionalRegistration.service'
 import { ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
-import { ChevronLeft } from 'lucide-react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import { HomeStackParamList } from '../../navigation/types'
@@ -17,13 +16,12 @@ import { addressLabelName, CustomerAddress } from '../../services/customerAddres
 import { addFavoriteProvider, removeFavoriteProvider } from '../../services/favorite.service'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { MGIconName } from '../../design-system/components/MGIcon'
-import { spacing } from '../../design-system/tokens'
-import { MGButton, MGChip, MGDisclosure, MGDisclosureChevron, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText, MGTextField } from '../../design-system/components'
+import { space } from '../../design-system/tokens'
+import { MGButton, MGChip, MGDisclosure, MGDisclosureChevron, MGEmptyState, MGErrorState, MGIcon, MGIconButton, MGScreen, MGText, MGTextField } from '../../design-system/components'
 import { GroomerSearchCard } from '../../design-system/patterns'
 import { formatMoney } from '../../utils/formatMoney'
 import { formatRating } from '../../utils/formatRating'
 import { getErrorMessage } from '../../utils/error'
-import CategoryTile from '../../components/shared/CategoryTile'
 import SearchFilterPanel from '../../components/customer/search/SearchFilterPanel'
 import { filterSearchProviders, SearchFilterValues, SearchPanel, SearchSort } from '../../components/customer/search/searchFilters'
 
@@ -44,14 +42,6 @@ function fromSaved(item: CustomerAddress): ChosenAddress {
 
 function countLabel(count: number) {
     return count === 1 ? '1 profissional' : `${count} profissionais`
-}
-
-function categoryIcon(name: string): MGIconName {
-    if (/tosa/i.test(name) && /banho/i.test(name)) return 'scissors'
-    if (/tosa/i.test(name)) return 'scissors'
-    if (/banho/i.test(name)) return 'shower-head'
-    if (/higiene/i.test(name)) return 'paw-print'
-    return 'ellipsis'
 }
 
 function saoPauloDate(instant: Date) {
@@ -95,6 +85,8 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     const retainedPanel = useRef<SearchPanel | null>(null)
     if (panel) retainedPanel.current = panel
     const renderedPanel = panel ?? retainedPanel.current
+    // Cada abertura monta o painel de novo: Cancelar descarta o rascunho mesmo se o painel reabrir durante a animação.
+    const [panelOpenCount, setPanelOpenCount] = useState(0)
     const [onlyToday, setOnlyToday] = useState(false)
     const [sortKey, setSortKey] = useState<SearchSort>('relevance')
     const [minPrice, setMinPrice] = useState<number | null>(null)
@@ -219,6 +211,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     }
 
     const togglePanel = (next: SearchPanel) => {
+        if (panel !== next) setPanelOpenCount(count => count + 1)
         setPanel(current => current === next ? null : next)
     }
 
@@ -246,26 +239,24 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
         void request.catch(() => setFavorites(current => ({ ...current, [item.provider_id]: !next })))
     }
 
+    // v1.1 (plano 056, quadro T-TutorSearch): voltar e título sobre o canvas, sem faixa nem divisor.
     const discoveryBand = (
-        <View style={styles.headerRow}>
-            <Pressable
-                accessibilityRole="button"
+        <View style={[styles.headerRow, { marginLeft: -theme.space[3], paddingTop: theme.space[2], paddingBottom: theme.space[3] }]}>
+            <MGIconButton
                 accessibilityLabel="Voltar"
-                hitSlop={theme.spacing.sm}
+                icon={<MGIcon name="chevron-left" size={22} color={theme.colors.text.primary} />}
                 onPress={() => navigation.goBack()}
-                style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.6 : 1 }]}
-            >
-                <ChevronLeft size={24} color={theme.colors.text.primary} />
-            </Pressable>
+            />
             <View style={styles.headerText}>
-                <MGText variant="heading2" accessibilityRole="header">Quem atende</MGText>
+                <MGText variant="subheading" accessibilityRole="header">Quem atende</MGText>
                 <MGText variant="bodySmall" color="secondary">Profissionais que atendem no seu endereço</MGText>
             </View>
         </View>
     )
 
     return (
-        <MGScreen header="teal" headerSlot={discoveryBand}>
+        <MGScreen>
+            {discoveryBand}
             <View style={styles.flex}>
                 <ScrollView
                     testID="explorar-scroll"
@@ -275,26 +266,26 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                     onScroll={onScroll}
                     scrollEventThrottle={16}
                 >
-                    <View style={[styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.default, borderRadius: theme.radius.lg }]}>
+                    <MGText variant="label" style={{ marginBottom: theme.space[1] }}>Endereço do atendimento</MGText>
+                    <View style={[styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: chosen ? theme.colors.border.control : theme.colors.border.subtle, borderRadius: chosen ? theme.radius.md : theme.radius.lg }]}>
                         {chosen ? (
                             <>
                                 <View style={styles.addressRow}>
-                                    <MGIcon name="map-pin" size={18} color={theme.colors.action.primaryText} />
-                                    <MGText variant="bodySmall" numberOfLines={2} style={styles.addressText}>{chosen.address}</MGText>
+                                    <MGIcon name="map-pin" size={18} color={theme.colors.text.secondary} />
+                                    <MGText variant="body" numberOfLines={1} style={styles.addressText}>{chosen.address}</MGText>
                                     <Pressable
                                         accessibilityRole="button"
                                         accessibilityLabel={changing ? 'Fechar troca de endereço' : 'Trocar endereço'}
                                         accessibilityState={{ expanded: changing }}
                                         onPress={() => setChanging(current => !current)}
-                                        hitSlop={theme.spacing.md}
                                         style={({ pressed }) => [styles.changeLink, { opacity: pressed ? 0.6 : 1 }]}
                                     >
-                                        <MGText variant="label" color="brand">{changing ? 'Fechar' : 'Trocar'}</MGText>
-                                        <MGIcon name="chevron-right" size={16} color={theme.colors.action.primaryText} />
+                                        <MGText variant="label" color="link">{changing ? 'Fechar' : 'Trocar'}</MGText>
+                                        <MGIcon name="chevron-right" size={16} color={theme.colors.action.link} />
                                     </Pressable>
                                 </View>
                                 {changing ? (
-                                    <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.sm }}>
+                                    <View style={{ gap: theme.space[2], marginTop: theme.space[2] }}>
                                         {savedList.length > 0 ? (
                                             <View style={styles.wrap}>
                                                 {savedList.map(item => {
@@ -324,7 +315,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                                 ) : null}
                             </>
                         ) : (
-                            <View style={{ gap: theme.spacing.sm }}>
+                            <View style={{ gap: theme.space[2] }}>
                                 <MGText variant="bodySmall" color="secondary">
                                     {place.status === 'locating' ? 'Localizando você…' : 'Escolha um endereço para ver quem atende.'}
                                 </MGText>
@@ -360,39 +351,37 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                         value={text}
                         onChangeText={setText}
                         maxLength={100}
-                        style={{ minHeight: 48, borderWidth: 1, borderRadius: theme.radius.lg }}
                     />
 
+                    {/* v1.1 (D-04): modalidades em chips com a seleção em text.primary, nunca rosa. */}
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
-                        <CategoryTile size="compact" name="Todos" icon="grid" selected={!categoryId && !serviceId} onPress={() => chooseCategory('')} />
+                        <CategoryChip name="Todos" selected={!categoryId && !serviceId} onPress={() => chooseCategory('')} />
                         {categoryOptions.map(option => (
-                            <CategoryTile
+                            <CategoryChip
                                 key={option.id}
-                                size="compact"
                                 name={option.name}
-                                icon={categoryIcon(option.name)}
                                 selected={categoryId === option.id && !serviceId}
                                 onPress={() => chooseCategory(option.id)}
                             />
                         ))}
                         {serviceShortcuts.map(option => (
-                            <CategoryTile key={`service-${option.id}`} size="compact" name={option.name} icon={categoryIcon(option.name)} selected={serviceId === option.id} onPress={() => { setCategoryId(''); setServiceId(option.id) }} />
+                            <CategoryChip key={`service-${option.id}`} name={option.name} selected={serviceId === option.id} onPress={() => { setCategoryId(''); setServiceId(option.id) }} />
                         ))}
                     </ScrollView>
 
-                    <View style={[styles.todayRow, styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.default, borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.sm }]}>
+                    <View style={[styles.todayRow, styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.subtle, borderRadius: theme.radius.lg, paddingHorizontal: theme.space[2], paddingVertical: theme.space[2] }]}>
                         <MGIcon name="calendar-days" size={20} color={theme.colors.text.primary} />
                         <MGText variant="bodySmall" style={{ flex: 1 }}>Ver apenas disponíveis hoje</MGText>
                         <Switch
                             accessibilityLabel="Ver apenas disponíveis hoje"
                             value={onlyToday}
                             onValueChange={value => { setOnlyToday(value); setOpenServiceId(null) }}
-                            trackColor={{ false: theme.colors.border.default, true: theme.colors.action.primary }}
+                            trackColor={{ false: theme.colors.border.control, true: theme.colors.text.primary }}
                             thumbColor={theme.colors.surface.default}
                         />
                     </View>
 
-                    <View role="tablist" accessibilityLabel="Como explorar" style={[styles.tabs, { borderBottomColor: theme.colors.border.default }]}>
+                    <View role="tablist" accessibilityLabel="Como explorar" style={[styles.tabs, { borderBottomColor: theme.colors.border.subtle }]}>
                         <TabButton label={`Profissionais (${filtered.length})`} accessibilityLabel="Profissionais" selected={tab === 'profissionais'} onPress={() => { setTab('profissionais'); setOpenServiceId(null) }} />
                         <TabButton label="Serviços" selected={tab === 'servicos'} onPress={() => setTab('servicos')} />
                     </View>
@@ -407,7 +396,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
 
                     <MGDisclosure open={panel !== null} nativeID="search-filter-panel">
                         {renderedPanel ? (
-                            <SearchFilterPanel key={renderedPanel} panel={renderedPanel} value={filterValues}
+                            <SearchFilterPanel key={`${renderedPanel}-${panelOpenCount}`} panel={renderedPanel} value={filterValues}
                                 categories={categoryOptions} categoriesLoading={categories.isLoading} categoriesError={categories.isError}
                                 professionalTypes={professionalTypes.data ?? []}
                                 onRetryCategories={() => { void categories.refetch() }} address={chosen?.address}
@@ -429,14 +418,20 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                             <MGEmptyState title="Nenhum profissional encontrado" description="Nenhum profissional atende este endereço." />
                         ) : tab === 'profissionais' || viewing ? (
                             <>
+                                {viewing ? null : (
+                                    <View style={[styles.countRow, { marginBottom: theme.space[3] }]}>
+                                        <MGText variant="subheading" accessibilityRole="header">{countLabel(filtered.length)}</MGText>
+                                        <MGText variant="caption" color="secondary" style={styles.flex}>o raio de cada um define quem aparece</MGText>
+                                    </View>
+                                )}
                                 {viewing ? (
                                     <>
                                         <Pressable accessibilityRole="button" accessibilityLabel="Voltar aos serviços" onPress={() => setOpenServiceId(null)} style={styles.backLink}>
-                                            <MGIcon name="chevron-left" size={18} color={theme.colors.action.primaryText} />
-                                            <MGText variant="label" color="brand">Serviços</MGText>
+                                            <MGIcon name="chevron-left" size={18} color={theme.colors.action.link} />
+                                            <MGText variant="label" color="link">Serviços</MGText>
                                         </Pressable>
-                                        <MGText variant="heading3">{viewing.name}</MGText>
-                                        <MGText variant="bodySmall" color="secondary" style={{ marginBottom: theme.spacing.md }}>
+                                        <MGText variant="subheading">{viewing.name}</MGText>
+                                        <MGText variant="bodySmall" color="secondary" style={{ marginBottom: theme.space[3] }}>
                                             {countLabel(viewing.providers.length)} atendem no seu endereço
                                         </MGText>
                                     </>
@@ -459,17 +454,17 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                                         accessibilityRole="button"
                                         accessibilityLabel={`${group.name}, ${countLabel(group.providers.length)}, a partir de ${formatMoney(group.minPrice)}`}
                                         onPress={() => setOpenServiceId(group.id)}
-                                        style={({ pressed }) => [styles.serviceCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.default, opacity: pressed ? 0.92 : 1 }]}
+                                        style={({ pressed }) => [styles.serviceCard, { borderRadius: theme.radius.lg, backgroundColor: pressed ? theme.colors.surface.canvas : theme.colors.surface.default, borderColor: theme.colors.border.subtle }]}
                                     >
-                                        <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                                            <MGText variant="title">{group.name}</MGText>
+                                        <View style={{ flex: 1, gap: theme.space[1] }}>
+                                            <MGText variant="title" style={{ fontFamily: theme.fonts.extrabold, fontWeight: 'normal' }}>{group.name}</MGText>
                                             <MGText variant="bodySmall" color="secondary">{countLabel(group.providers.length)}</MGText>
-                                            <MGText variant="numeric" color="money">{`A partir de ${formatMoney(group.minPrice)}`}</MGText>
+                                            <MGText variant="subheading" color="support" style={{ fontFamily: theme.fonts.display }}>{`A partir de ${formatMoney(group.minPrice)}`}</MGText>
                                         </View>
                                         <MGIcon name="chevron-right" size={20} color={theme.colors.text.secondary} />
                                     </Pressable>
                                 ))}
-                                <MGText variant="caption" color="secondary" style={{ marginTop: theme.spacing.sm }}>
+                                <MGText variant="caption" color="secondary" style={{ marginTop: theme.space[2] }}>
                                     Serviços sem profissional no seu raio não aparecem aqui.
                                 </MGText>
                             </>
@@ -515,7 +510,7 @@ function ProviderCard({ item, favorite, onFavorite, onPress }: { item: CoverageP
 }
 
 function Pill({ label, icon, caret = false, selected, active = false, onPress }: { label: string, icon?: MGIconName, caret?: boolean, selected: boolean, active?: boolean, onPress: () => void }) {
-    const { colors, radius } = useMGTheme()
+    const { colors, radius, fonts } = useMGTheme()
     const visible = label.replace(/, (\d+) aplicados?$/, ' ($1)')
     return (
         <Pressable
@@ -529,22 +524,33 @@ function Pill({ label, icon, caret = false, selected, active = false, onPress }:
             style={({ pressed }) => [
                 styles.pill,
                 {
-                    borderRadius: radius.control,
-                    borderColor: selected || active ? colors.action.primaryOutline : colors.border.default,
-                    backgroundColor: selected || active ? colors.surface.pinkSubtle : colors.surface.default,
-                    opacity: pressed ? 0.92 : 1,
+                    borderRadius: radius.md,
+                    borderColor: selected || active ? colors.text.primary : colors.border.subtle,
+                    borderWidth: selected || active ? 2 : 1,
+                    backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
                 },
             ]}
         >
             {icon ? <MGIcon name={icon} size={16} color={colors.text.primary} /> : null}
-            <MGText variant="caption" style={{ color: colors.text.primary }}>{visible}</MGText>
-            {caret ? <MGDisclosureChevron expanded={selected} size={14} color={colors.action.primaryText} /> : null}
+            <MGText variant="label" style={{ color: colors.text.primary, fontFamily: selected || active ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{visible}</MGText>
+            {caret ? <MGDisclosureChevron expanded={selected} size={14} color={colors.text.primary} /> : null}
         </Pressable>
     )
 }
 
+function CategoryChip({ name, selected, onPress }: { name: string, selected: boolean, onPress: () => void }) {
+    return (
+        <MGChip
+            label={name}
+            accessibilityLabel={selected ? `${name}, selecionado` : name}
+            selected={selected}
+            onPress={onPress}
+        />
+    )
+}
+
 function TabButton({ label, accessibilityLabel, selected, onPress }: { label: string, accessibilityLabel?: string, selected: boolean, onPress: () => void }) {
-    const { colors } = useMGTheme()
+    const { colors, fonts } = useMGTheme()
     return (
         <Pressable
             role="tab"
@@ -553,40 +559,41 @@ function TabButton({ label, accessibilityLabel, selected, onPress }: { label: st
             aria-selected={selected}
             accessibilityState={{ selected }}
             onPress={onPress}
-            style={[styles.tab, { borderBottomColor: selected ? colors.action.primary : 'transparent' }]}
+            style={[styles.tab, { borderBottomColor: selected ? colors.text.primary : 'transparent' }]}
         >
-            <MGText variant="label" style={{ color: selected ? colors.action.primaryText : colors.text.secondary }}>{label}</MGText>
+            {/* v1.1 (D-04/D-05): aba ativa em text.primary 800 com sublinhado escuro; o rosa fica no CTA. */}
+            <MGText variant="label" style={{ color: selected ? colors.text.primary : colors.text.secondary, fontFamily: selected ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{label}</MGText>
         </Pressable>
     )
 }
 
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    backButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-    headerText: { flex: 1, gap: spacing.xxs },
-    scroll: { paddingBottom: spacing.xl },
-    addressCard: { borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, marginBottom: spacing.md },
-    addressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    headerRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    headerText: { flex: 1, gap: space[1] },
+    scroll: { paddingBottom: space[6] },
+    addressCard: { borderWidth: 1, paddingHorizontal: space[3], paddingVertical: space[0.5], marginBottom: space[3] },
+    countRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space[3] },
+    addressRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
     addressText: { flex: 1 },
-    changeLink: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    categories: { gap: spacing.sm, paddingVertical: spacing.md },
-    todayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-    tabs: { flexDirection: 'row', borderBottomWidth: 1, marginBottom: spacing.md },
+    changeLink: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: space[2] },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+    categories: { gap: space[2], paddingTop: space[1], paddingBottom: space[3] },
+    todayRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48 },
+    tabs: { flexDirection: 'row', borderBottomWidth: 1, marginBottom: space[3] },
     tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3 },
-    filterScroll: { flexGrow: 0, marginBottom: spacing.sm },
-    pills: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.xs },
-    pill: { minHeight: 48, paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    panel: { borderWidth: 1, padding: spacing.md, marginBottom: spacing.md },
-    groupLabel: { marginBottom: spacing.sm },
-    options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.md },
-    option: { minHeight: 48, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    filterScroll: { flexGrow: 0, marginBottom: space[2] },
+    pills: { flexDirection: 'row', gap: space[2], paddingBottom: space[1] },
+    pill: { minHeight: 44, paddingVertical: space[1], paddingHorizontal: space[3], borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    panel: { borderWidth: 1, padding: space[3], marginBottom: space[3] },
+    groupLabel: { marginBottom: space[2] },
+    options: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingBottom: space[3] },
+    option: { minHeight: 48, paddingHorizontal: space[3], flexDirection: 'row', alignItems: 'center', gap: space[1] },
     clearFilters: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
-    results: { marginTop: spacing.sm, minHeight: 120 },
-    serviceCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16, padding: spacing.base, marginBottom: spacing.sm },
-    backLink: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: spacing.xs, marginBottom: spacing.sm },
-    status: { alignItems: 'center', gap: spacing.md },
-    refreshing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },
+    results: { marginTop: space[2], minHeight: 120 },
+    serviceCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, padding: space[4], marginBottom: space[2] },
+    backLink: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: space[1], marginBottom: space[2] },
+    status: { alignItems: 'center', gap: space[3] },
+    refreshing: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[2] },
     message: { textAlign: 'center' },
 })

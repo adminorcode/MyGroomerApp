@@ -1,3 +1,5 @@
+import { apiUrl as harnessApiUrl } from './harness.mjs'
+import { petBody } from './tutor-pet-fixture.mjs'
 import { saveScreenshot } from './harness.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -24,7 +26,7 @@ const run = startRun({
   evidence: evidenceFile('009-booking-request', 'booking-request.log'),
 })
 const { check } = run
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${harnessApiUrl}/api/v1`
 const providerId = randomUUID(), tutorId = randomUUID(), professionalId = randomUUID(), offerId = randomUUID()
 const suffix = randomUUID()
 const tutorEmail = `request-ui-${suffix}@mygroomer.test`, providerEmail = `request-pro-${suffix}@mygroomer.test`
@@ -145,7 +147,7 @@ async function contrastOf(locator) {
 
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   guarded = true
@@ -166,7 +168,7 @@ async function setup() {
   providerToken = (await request('/auth/login', 'POST', { email: providerEmail, password: 'admin' }, null)).token
   const days = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(key => [key, { enabled: true, start: '09:00', end: '18:00', break_start: '12:00', break_end: '13:00' }]))
   await request('/providers/weekly-availability', 'PUT', { days, travel_gap_minutes: 30, manual_fit: false }, providerToken)
-  smallPet = (await request('/pets', 'POST', { name: 'Luna solicitação', species: 'dog', breed: 'SRD', size: 'small', age_years: 3 })).data
+  smallPet = (await request('/pets', 'POST', petBody({ name: 'Luna solicitação' }))).data
   mkdirSync(shotDir, { recursive: true })
 }
 
@@ -221,7 +223,8 @@ async function happyPath(page, slot) {
   check('AC-04 confirmação aguardando confirmação e próximo passo',
     await page.getByLabel(`Próximo passo: ${nextStep}`, { exact: true }).count() === 1)
   check('AC-04 confirmação sem ação de pagamento', await page.getByRole('button', { name: /Pagar|Pix|Cartão/i }).count() === 0)
-  check('AC-04 confirmação com um único resumo', await page.getByText(detailsTitle, { exact: true }).count() === 1)
+  check('AC-04 confirmação com um único resumo', await page.getByLabel(/^Valor estimado: R\$/).count() === 1)
+  check('AC-02 v1.1 título "Pedido enviado!" em SuccessHero', await page.getByTestId('booking-sent').getByText('Pedido enviado!', { exact: true }).count() === 1)
   const statusRatio = await contrastOf(page.getByText('Aguardando confirmação', { exact: true }))
   check('AC-04 status legível com contraste >=4.5', statusRatio >= 4.5, `ratio=${statusRatio.toFixed(2)}`)
   const bookingId = body.data.booking.id
@@ -230,11 +233,14 @@ async function happyPath(page, slot) {
   check('AC-04 solicitação gravada sem pagamento',
     stored.rows[0].total === 1 && stored.rows[0].status === 'pending_confirmation' && payments.rows[0].total === 0,
     JSON.stringify({ stored: stored.rows[0], payments: payments.rows[0] }))
-  await capture(page, 'confirmacao-390', page.getByText('Solicitação enviada', { exact: true }))
+  await capture(page, 'confirmacao-390', page.getByText('Pedido enviado!', { exact: true }))
   await capture(page, 'confirmacao-resumo-390', page.getByLabel(/^Valor estimado: R\$/).last())
-  await page.getByRole('button', { name: 'Ver solicitação', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver meus agendamentos', exact: true }).click()
+  await page.getByText('Meus agendamentos', { exact: true }).last().waitFor({ timeout: 15000 })
+  check('AC-02 ver meus agendamentos abre a lista', await page.getByText('Meus agendamentos', { exact: true }).last().isVisible())
+  await page.getByRole('button', { name: /^Banho/ }).first().click()
   await page.getByText('Detalhe do agendamento', { exact: true }).waitFor({ timeout: 15000 })
-  check('AC-04 ver solicitação abre o detalhe', await page.getByText('Detalhe do agendamento', { exact: true }).count() === 1)
+  check('AC-04 a solicitação abre o detalhe a partir da lista', await page.getByText('Detalhe do agendamento', { exact: true }).count() === 1)
   await page.context().close()
 }
 
@@ -260,10 +266,10 @@ async function duplicate(pageA, pageB, slot) {
   check('AC-03 confirmação avisa que a solicitação já foi enviada',
     await pageB.getByText('Esta solicitação já foi enviada', { exact: true }).count() === 1)
   check('AC-03 confirmação mantém um único status', await pageB.getByLabel('Status: Aguardando confirmação', { exact: true }).count() === 1)
-  check('AC-03 confirmação mantém um único resumo', await pageB.getByText(detailsTitle, { exact: true }).count() === 1)
+  check('AC-03 confirmação mantém um único resumo', await pageB.getByLabel(/^Valor estimado: R\$/).count() === 1)
   const stored = await pool.query('SELECT count(*)::int AS total FROM bookings WHERE provider_service_id=$1 AND pet_id=$2 AND scheduled_at=$3', [offerId, smallPet.id, slot.iso])
   check('AC-03 banco mantém uma única solicitação', stored.rows[0].total === 1, `total=${stored.rows[0].total}`)
-  await capture(pageB, 'repeticao-390', pageB.getByText('Solicitação enviada', { exact: true }))
+  await capture(pageB, 'repeticao-390', pageB.getByText('Pedido enviado!', { exact: true }))
   await pageA.context().close()
   await pageB.context().close()
 }
@@ -283,7 +289,7 @@ async function loadingAndError(page, slot) {
   await waitForSummary(page)
   check('AC-01 resumo carrega depois da espera', await page.getByRole('button', { name: sendLabel, exact: true }).isEnabled())
 
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await page.getByTestId('booking-request-footer-back').click()
   await page.getByText('Escolha um horário', { exact: true }).waitFor()
   gate.fail = true
   await review(page)
@@ -310,7 +316,7 @@ async function unavailableSlot(page, slot) {
   await capture(page, 'indisponivel-390', page.getByText(slotGone, { exact: true }))
   await request(`/providers/agenda-blocks/${first.id}`, 'DELETE', undefined, providerToken)
 
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await page.getByTestId('booking-request-footer-back').click()
   await page.getByText('Escolha um horário', { exact: true }).waitFor()
   await review(page)
   await waitForSummary(page)

@@ -1,4 +1,4 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import { BookingsStackParamList } from '../../navigation/types'
@@ -7,9 +7,8 @@ import ScreenContainer from '../../components/shared/ScreenContainer'
 import ScreenHeader from '../../components/shared/ScreenHeader'
 import StarRating from '../../components/shared/StarRating'
 import { MGAvatar, MGCard, MGErrorState, MGIcon, MGText } from '../../design-system/components'
-import MGArtwork from '../../design-system/components/MGArtwork'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { fonts, spacing, typography } from '../../constants/theme'
+import { fonts, space } from '../../constants/theme'
 
 type ReviewDetailNavigationProp = StackNavigationProp<BookingsStackParamList, 'ReviewDetail'>
 type ReviewDetailRouteProp = RouteProp<BookingsStackParamList, 'ReviewDetail'>
@@ -32,7 +31,7 @@ function formatDate(value?: string | Date) {
 }
 
 const ReviewBookingDetail = ({ navigation, route }: Props) => {
-  const { colors, radius } = useMGTheme()
+  const { colors } = useMGTheme()
   const { reviewId, providerName } = route.params
   const { data, isLoading, isError, refetch } = useGetReviewById(reviewId)
 
@@ -60,31 +59,30 @@ const ReviewBookingDetail = ({ navigation, route }: Props) => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Cartão 16 pt com borda 1 pt (escala de forma). Estrelas em action.primary (R1). */}
-          <MGCard padding={spacing.lg} style={styles.card}>
-            <MGArtwork name="paw-decoration" width={32} height={32} style={{ position: 'absolute', top: spacing.sm, right: spacing.xs }} />
-            <View style={styles.ratingSection}>
-              {/* R3: avatar do profissional em teal. Sem nome da rota, a seção segue sem avatar. */}
-              {providerName ? <MGAvatar name={providerName} tone='teal' size={48} /> : null}
-              <StarRating rating={data.rating} size={36} readOnly />
-              <Text style={[styles.ratingValue, { color: colors.text.primary, backgroundColor: colors.surface.tealSubtle, borderRadius: radius.control }]}>
-                {data.rating} de 5
-              </Text>
+          {/* v1.1 (quadro T-ReviewDetail): profissional, estrelas com "N de 5", comentário e data. */}
+          <MGCard style={styles.card}>
+            {providerName ? (
+              <View style={styles.headerRow}>
+                <MGAvatar name={providerName} tone='teal' size={44} />
+                <MGText variant="title" style={{ flex: 1, fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{providerName}</MGText>
+              </View>
+            ) : null}
+            <View style={styles.ratingSection} accessible accessibilityLabel={`Nota ${data.rating} de 5`}>
+              <StarRating rating={data.rating} size={24} readOnly />
+              <MGText variant="label" style={{ fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{data.rating} de 5</MGText>
             </View>
 
             {data.comment ? (
-              <Text style={[styles.comment, { color: colors.text.primary }]}>{data.comment}</Text>
+              <MGText variant="body">{data.comment}</MGText>
             ) : (
-              <Text style={[styles.comment, { color: colors.text.secondary }]}>
-                Nenhum comentário foi deixado.
-              </Text>
+              <MGText variant="body" color="secondary">Nenhum comentário foi deixado.</MGText>
             )}
 
             <View style={styles.dateRow}>
-              <MGIcon name="calendar-days" size={18} color={colors.brand.teal} />
-              <Text style={[styles.date, { color: colors.text.secondary, flex: 1 }]}>
+              <MGIcon name="calendar-days" size={14} color={colors.text.secondary} />
+              <MGText variant="caption" color="secondary" style={{ flex: 1 }}>
                 Avaliado em {formatDate(data.created_at)}
-              </Text>
+              </MGText>
             </View>
           </MGCard>
         </ScrollView>
@@ -98,45 +96,36 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingTop: space[3],
+    paddingBottom: space[6],
   },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
+    gap: space[3],
+    paddingHorizontal: space[5],
   },
   stateText: {
     textAlign: 'center',
   },
   card: {
-    gap: spacing.lg,
+    gap: space[3],
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
   },
   ratingSection: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  ratingValue: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    fontSize: typography.sizes.sm,
-    fontFamily: fonts.medium,
-  },
-  comment: {
-    fontSize: typography.sizes.md,
-    fontFamily: fonts.regular,
-    lineHeight: 22,
+    gap: space[2],
   },
   dateRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: space[2],
     alignItems: 'center',
-  },
-  date: {
-    fontSize: typography.sizes.sm,
-    fontFamily: fonts.regular,
   },
 })
 

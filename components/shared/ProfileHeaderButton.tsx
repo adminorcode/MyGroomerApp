@@ -1,8 +1,8 @@
-import { Image, Pressable, StyleSheet, Text, StyleProp, ViewStyle } from 'react-native'
+import { Image, Pressable, StyleSheet, Text, StyleProp, View, ViewStyle } from 'react-native'
 import { useAuthStore } from '../../store/authStore'
-import { useTheme } from '../../context/ThemeContext'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { fonts } from '../../constants/theme'
-import { palette } from '../../design-system/tokens'
+import { control, palette } from '../../design-system/tokens'
 
 type Props = {
     avatarUri?: string | null
@@ -13,45 +13,55 @@ type Props = {
     onColor?: boolean
 }
 
+/**
+ * v1.1 (plano 056): avatar branco com borda `border.subtle` e inicial em `action.link`
+ * (Nunito 800), nos dois papéis. Padding transparente garante área tocável ≥ 44
+ * (D-03: `hitSlop` não é confiável no web).
+ */
 export default function ProfileHeaderButton({ avatarUri, size = 44, style, onPress, onColor = false }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     const user = useAuthStore((state) => state.user)
 
     const initial = user?.name?.charAt(0).toUpperCase() ?? '?'
     const dimensions = { width: size, height: size, borderRadius: size / 2 }
-    const provider = user?.role === 'provider'
-    const backgroundColor = onColor
-        ? palette.surface.default
-        : provider ? palette.action.primary : palette.border.default
-    const textColor = onColor
-        ? palette.text.primary
-        : provider ? palette.onAction.primary : palette.text.primary
+    const touchPad = Math.max(0, Math.ceil((control.touch - size) / 2))
+    const textColor = onColor ? palette.text.primary : palette.action.link
 
     return (
         <Pressable
             onPress={onPress}
-            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Abrir perfil"
-            style={[styles.base, dimensions, { borderColor: onColor ? palette.surface.default : colors.border }, style]}
+            style={[{ padding: touchPad, margin: -touchPad }, style]}
         >
-            {avatarUri ? (
-                <Image source={{ uri: avatarUri }} style={dimensions} />
-            ) : (
-                <Text
+            {({ pressed }) => (
+                <View
                     style={[
-                        styles.initial,
-                        {
-                            color: textColor,
-                            backgroundColor,
-                            fontSize: Math.round(size * 0.4),
-                            lineHeight: size,
-                        },
+                        styles.base,
                         dimensions,
+                        {
+                            borderColor: onColor ? palette.surface.default : colors.border.subtle,
+                            backgroundColor: pressed ? colors.surface.canvas : palette.surface.default,
+                        },
                     ]}
                 >
-                    {initial}
-                </Text>
+                    {avatarUri ? (
+                        <Image source={{ uri: avatarUri }} style={dimensions} />
+                    ) : (
+                        <Text
+                            style={[
+                                styles.initial,
+                                {
+                                    color: textColor,
+                                    fontSize: Math.round(size * 0.4),
+                                    lineHeight: size - 2,
+                                },
+                            ]}
+                        >
+                            {initial}
+                        </Text>
+                    )}
+                </View>
             )}
         </Pressable>
     )
@@ -66,6 +76,6 @@ const styles = StyleSheet.create({
     },
     initial: {
         textAlign: 'center',
-        fontFamily: fonts.semibold,
+        fontFamily: fonts.display,
     },
 })

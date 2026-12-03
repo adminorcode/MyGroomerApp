@@ -1,3 +1,5 @@
+import { apiUrl as harnessApiUrl } from './harness.mjs'
+import { petBody } from './tutor-pet-fixture.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +9,7 @@ import { evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor,
 // Tela 18 (BookingRequest) do plano 027: bilhete em dois blocos com recorte (CMP-08, R7, AC-06),
 // rótulo Pagamento em caixa-alta teal, valor estimado em priceLarge teal (CMP-01, AC-05), aviso em tealSubtle
 // com texto primário e envio em rosa (R1). Estados de carregamento, erro e desabilitado com texto.
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-18-resumo-solicitacao.mjs',
   evidence: evidenceFile(plan, 'mix-18-resumo-solicitacao.log'),
@@ -15,13 +17,14 @@ const run = startRun({
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (R3, R5)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1)
-const WHITE = 'rgb(255, 255, 255)' // surface.default (bloco inferior do bilhete)
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas (fundo do rótulo Pagamento, R5)
-const DISABLED = 'rgb(228, 232, 232)' // state.disabledSurface
+// v1.1 (plano 056, quadro T-BookingRequest).
+const SUPPORT = 'rgb(0, 122, 119)' // support.default (valor)
+const INFO_SURFACE = 'rgb(205, 223, 239)' // feedback.infoSurface (aviso)
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const WHITE = 'rgb(255, 255, 255)' // surface.default
+const CANVAS = 'rgb(247, 243, 241)' // surface.canvas
+const DISABLED = 'rgb(239, 232, 228)' // state.disabledSurface
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -29,7 +32,7 @@ require(path.join(apiRoot, 'node_modules/dotenv')).config({ path: path.join(apiR
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${harnessApiUrl}/api/v1`
 const suffix = randomUUID()
 const tutorId = randomUUID(), providerId = randomUUID(), professionalId = randomUUID(), offerId = randomUUID()
 const tutorEmail = `mix18-tutor-${suffix}@mygroomer.test`
@@ -58,7 +61,9 @@ const ratio = (foreground, background) => {
 const activeText = (page, text) => page.getByText(text, { exact: true }).and(page.locator(':not([aria-hidden="true"]):not([aria-hidden="true"] *)'))
 // Cor do texto: o rótulo de MGButton é um filho (dir=auto); o contêiner só tem o fundo.
 const styleOf = locator => locator.evaluate(el => {
-  const cs = getComputedStyle(el)
+  const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+  const box = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+  const cs = getComputedStyle(box)
   const label = getComputedStyle(el.querySelector('[dir]') ?? el)
   return { background: cs.backgroundColor, color: label.color }
 })
@@ -87,7 +92,7 @@ async function request(route, method = 'GET', body, token) {
 
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   for (const [id, email, name, source] of [
@@ -108,7 +113,7 @@ async function setup() {
   await request('/providers/weekly-availability', 'PUT', { days, travel_gap_minutes: 30, manual_fit: false }, providerToken)
   tutorAccount = { email: tutorEmail, password: 'admin' }
   tutorToken = (await request('/auth/login', 'POST', tutorAccount, null)).token
-  pet = (await request('/pets', 'POST', { name: petName, species: 'dog', breed: 'SRD', size: 'small', age_years: 3 }, tutorToken)).data
+  pet = (await request('/pets', 'POST', petBody({ name: petName }), tutorToken)).data
 }
 
 // Primeiro horário livre da grade para o pet e a data, lido da mesma API que a tela usa.
@@ -152,44 +157,37 @@ async function happy(page, slot) {
   await activeText(page, 'Resumo do agendamento').waitFor()
   await waitForSummary(page)
 
-  // AC-06 / R7 / CMP-08: bilhete com dois blocos ligados pelo recorte tracejado.
-  const ticket = await page.evaluate(() => {
-    const dashed = Array.from(document.querySelectorAll('*'))
-      .find(el => getComputedStyle(el).borderTopStyle === 'dashed' && el.getBoundingClientRect().width > 0)
-    if (!dashed) return null
-    const root = dashed.parentElement.parentElement
-    const [top, , bottom] = root.children
-    const rootStyle = getComputedStyle(root)
-    return {
-      topHasDetails: top?.innerText.includes('Detalhes do serviço') ?? false,
-      bottomSurface: bottom ? getComputedStyle(bottom).backgroundColor : '',
-      valueInsideBottom: bottom ? Array.from(bottom.querySelectorAll('*')).some(el => el.textContent === 'Valor estimado') : false,
-      blocks: root.children.length,
-      radius: rootStyle.borderRadius,
-      border: rootStyle.borderTopWidth,
-    }
-  })
-  check('AC-06 bilhete tem dois blocos com recorte entre eles', ticket?.topHasDetails === true && ticket.blocks === 3, JSON.stringify(ticket))
-  // R5 / CMP-08: bloco inferior em surface.default (branco), com o total "Valor estimado" dentro dele.
-  check('AC-06 bloco de baixo do bilhete em surface.default com Valor estimado', ticket?.bottomSurface === WHITE && ticket.valueInsideBottom === true, JSON.stringify(ticket))
-  check('AC-07 bilhete (destaque) com raio 20 e borda 1 pt', ticket?.radius === '20px' && ticket?.border === '1px', JSON.stringify(ticket))
+  // AC-01 v1.1: passo 2 de 2 e rodapé com voltar só ícone.
+  check('AC-01 passo 2 de 2 em StepProgress', await activeText(page, 'Passo 2 de 2 · Revisão').count() === 1)
+  const segment = await page.getByTestId('booking-request-progress-segment-2').evaluate(el => getComputedStyle(el).backgroundColor)
+  check('AC-01 segmento atual (2) em action.primary', segment === CTA_PINK, segment)
+  check('AC-01 passo 2 tem voltar só com ícone no rodapé', await page.getByTestId('booking-request-footer-back').count() === 1 && (await page.getByTestId('booking-request-footer-back').innerText()).trim() === '')
+
+  // v1.1: resumo em dois cartões brancos (detalhes e valor), raio 12 e borda 1.
+  const cards = await page.evaluate(() => ['booking-summary-details', 'booking-summary-payment'].map(id => {
+    const node = [...document.querySelectorAll(`[data-testid="${id}"]`)].find(el => el.getBoundingClientRect().width > 0)
+    if (!node) return null
+    const cs = getComputedStyle(node)
+    return { background: cs.backgroundColor, radius: cs.borderRadius, border: cs.borderTopWidth, text: node.innerText }
+  }))
+  check('v1.1 resumo em dois cartões: detalhes e valor', cards.every(Boolean) && cards[0].text.includes('Detalhes do serviço') && cards[1].text.includes('Valor estimado'), JSON.stringify(cards))
+  check('v1.1 cartões brancos com raio 12 e borda 1', cards.every(card => card && card.background === WHITE && card.radius === '12px' && card.border === '1px'), JSON.stringify(cards))
 
   check('CMP-01 a solicitação mostra Valor estimado e não rotula Pagamento', await activeText(page, 'Valor estimado').isVisible() && await page.getByText('Pagamento', { exact: true }).count() === 0)
 
-  // AC-05 / CMP-01 / AC-04: valor estimado com rótulo visível e priceLarge teal, dentro do bilhete sobre branco.
   check('AC-05 rótulo Valor estimado visível', await activeText(page, 'Valor estimado').count() === 1)
   const value = activeText(page, 'Valor estimado').locator('xpath=following-sibling::*[1]')
   const valueStyle = await value.evaluate(el => {
     const cs = getComputedStyle(el)
     return { size: cs.fontSize, family: cs.fontFamily, color: cs.color, text: el.textContent }
   })
-  check('AC-05 valor estimado em priceLarge 40 pt Inter Bold teal', valueStyle.size === '40px' && /Inter-Bold/.test(valueStyle.family) && valueStyle.color === TEAL, JSON.stringify(valueStyle))
-  check('AC-04 valor teal sobre branco com 4,5:1 ou mais', ratio(valueStyle.color, WHITE) >= 4.5, `${ratio(valueStyle.color, WHITE).toFixed(2)}:1`)
+  check('v1.1 valor estimado em numeric (Nunito 800, 28) e support.default', valueStyle.size === '28px' && /Nunito-ExtraBold/.test(valueStyle.family) && valueStyle.color === SUPPORT, JSON.stringify(valueStyle))
+  check('AC-04 valor sobre branco com 4,5:1 ou mais', ratio(valueStyle.color, WHITE) >= 4.5, `${ratio(valueStyle.color, WHITE).toFixed(2)}:1`)
 
-  // Aviso em tealSubtle com texto text.primary.
+  // Aviso em feedback.infoSurface com texto text.primary.
   const noteText = page.getByText(/^O agendamento dependerá/)
   const noteColor = await noteText.evaluate(el => getComputedStyle(el).color)
-  check('AC-09 aviso em tealSubtle com texto text.primary', await surfaceOf(noteText) === TEAL_SUBTLE && noteColor === TEXT_PRIMARY, `${await surfaceOf(noteText)} ${noteColor}`)
+  check('AC-09 aviso em infoSurface com texto text.primary', await surfaceOf(noteText) === INFO_SURFACE && noteColor === TEXT_PRIMARY && ratio(noteColor, INFO_SURFACE) >= 4.5, `${await surfaceOf(noteText)} ${noteColor}`)
 
   // R1 / AC-02: envio em rosa com texto branco.
   const send = page.getByRole('button', { name: 'Solicitar agendamento', exact: true })

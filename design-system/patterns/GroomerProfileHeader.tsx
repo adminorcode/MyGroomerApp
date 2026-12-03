@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import MGAvatar from '../components/MGAvatar'
 import MGBadge from '../components/MGBadge'
+import MGIcon from '../components/MGIcon'
 import MGText from '../components/MGText'
 import { useMGTheme } from '../theme/useMGTheme'
 
@@ -21,23 +22,23 @@ export default function GroomerProfileHeader({
   specialties = [],
   description,
 }: Props) {
-  const { spacing } = useMGTheme()
+  const { space, colors } = useMGTheme()
 
   return (
-    <View accessibilityLabel={`Profissional ${name}`} style={[styles.wrap, { gap: spacing.md }]}>
-      <View style={[styles.row, { gap: spacing.md }]}>
-        {/* CMP-11 / R3: profissional usa avatar teal sólido com inicial em branco. */}
+    <View accessibilityLabel={`Profissional ${name}`} style={[styles.wrap, { gap: space[3] }]}>
+      <View style={[styles.row, { gap: space[3] }]}>
         <MGAvatar name={name} uri={photoUrl} kind="person" size={72} tone="teal" />
         <View style={styles.meta}>
-          <MGText variant="heading2">{name}</MGText>
-          <View style={[styles.row, { gap: spacing.sm, marginTop: spacing.xs, flexWrap: 'wrap' }]}>
-            {verified ? <MGBadge label="Verificado" tone="success" /> : null}
-            {ratingLabel ? <MGBadge label={ratingLabel} tone="info" /> : null}
+          <MGText variant="heading" accessibilityRole="header">{name}</MGText>
+          {/* v1.1 (plano 056): selos com ícone e texto; nota em neutro com estrela. */}
+          <View style={[styles.row, { gap: space[2], marginTop: space[1], flexWrap: 'wrap' }]}>
+            {verified ? <MGBadge label="Verificado" tone="success" icon={<MGIcon name="shield-check" size={12} color={colors.feedback.success} />} /> : null}
+            {ratingLabel ? <MGBadge label={ratingLabel} tone="neutral" icon={<MGIcon name="star" size={12} color={colors.text.primary} fill={colors.text.primary} />} /> : null}
           </View>
         </View>
       </View>
       {specialties.length > 0 ? (
-        <MGText variant="bodySmall">
+        <MGText variant="bodySmall" color="secondary">
           {specialties.join(' · ')}
         </MGText>
       ) : null}

@@ -19,6 +19,8 @@ type Props = {
   dateTimeLabel?: string
   onPressDateTime?: () => void
   helperText?: string
+  /** Título da grade. v1.1: legenda em caixa alta, por exemplo "Horários disponíveis · Brasília". */
+  title?: string
 }
 
 export default function TimeSlotPicker({
@@ -28,16 +30,18 @@ export default function TimeSlotPicker({
   dateTimeLabel,
   onPressDateTime,
   helperText,
+  title = 'Horários disponíveis',
 }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
 
   if (slots && slots.length > 0) {
     return (
-      <View style={{ gap: spacing.sm }}>
-        <MGText variant="label">Horários disponíveis</MGText>
-        <View style={[styles.wrap, { gap: spacing.sm }]}>
+      <View style={{ gap: space[2] }}>
+        <MGText variant="caption" caps color="secondary" accessibilityRole="header">{title}</MGText>
+        {/* v1.1 (D-04): quatro horários por linha; o escolhido tem borda 2 px `text.primary` e texto 800. */}
+        <View style={[styles.wrap, { gap: space[2] }]}>
           {slots.map((slot) => (
-            <View key={slot.id} style={{ width: '30%', flexGrow: 1, maxWidth: '33%' }}>
+            <View key={slot.id} style={styles.cell}>
             <MGChip
               label={slot.label}
               density="compact"
@@ -64,7 +68,7 @@ export default function TimeSlotPicker({
   }
 
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View style={{ gap: space[2] }}>
       <MGText variant="label">Data e horário</MGText>
       <Pressable
         accessibilityRole="button"
@@ -73,16 +77,16 @@ export default function TimeSlotPicker({
         style={({ pressed }) => [
           styles.datetime,
           {
-            borderColor: colors.border.default,
-            backgroundColor: pressed ? colors.state.pressedSurface : colors.surface.default,
+            borderColor: colors.border.subtle,
+            backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
             borderRadius: radius.md,
-            padding: spacing.md,
+            padding: space[3],
             minHeight: 52,
-            gap: spacing.sm,
+            gap: space[2],
           },
         ]}
       >
-        <CalendarClock size={20} color={colors.action.primary} />
+        <CalendarClock size={20} color={colors.text.primary} />
         <MGText variant="body">{dateTimeLabel ?? 'Escolher data e horário'}</MGText>
       </Pressable>
       {helperText ? (
@@ -98,6 +102,12 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  cell: {
+    width: '22%',
+    flexGrow: 1,
+    maxWidth: '25%',
+    minWidth: 64,
   },
   datetime: {
     flexDirection: 'row',
