@@ -27,7 +27,8 @@ try {
   check('VIS-01 showcase exercita componentes reais', await tutor.getByRole('button', { name: 'Filtro', exact: true }).getAttribute('aria-selected') === 'false')
   await tutor.getByRole('textbox', { name: 'Nome do pet', exact: true }).fill('Nome bastante comprido para conferir a leitura no componente')
   await fit(tutor, check, 'secondary-showcase', { scroll: true })
-  await tutor.getByRole('button', { name: 'Voltar', exact: true }).click()
+  // v1.1 (053): o showcase exibe StepFooter e BandSheet, que também têm "Voltar"; o da tela é o primeiro.
+  await tutor.getByRole('button', { name: 'Voltar', exact: true }).first().click()
   await tutor.getByRole('tab', { name: 'Mensagens', exact: true }).click()
   await tutor.getByRole('button', { name: 'Conversa com Groomer de Teste', exact: true }).waitFor()
   await fit(tutor, check, 'secondary-conversations-tutor')

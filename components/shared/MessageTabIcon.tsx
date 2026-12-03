@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import { MessageCircle } from 'lucide-react-native'
-import { useTheme } from '../../context/ThemeContext'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useUnreadStore } from '../../store/unreadStore'
 
 type Props = {
@@ -9,7 +9,7 @@ type Props = {
 }
 
 export default function MessageTabIcon({ color, size }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     const hasUnreadMessages = useUnreadStore((state) => state.hasUnreadMessages)
     return (
         <View>
@@ -18,7 +18,7 @@ export default function MessageTabIcon({ color, size }: Props) {
                 <View
                     style={[
                         styles.dot,
-                        { backgroundColor: colors.primary, borderColor: colors.background },
+                        { backgroundColor: colors.action.primary, borderColor: colors.surface.canvas },
                     ]}
                 />
             )}

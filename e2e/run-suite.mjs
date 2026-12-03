@@ -5,10 +5,19 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const appRoot = path.resolve(here, '..')
-const skip = new Set(['harness.mjs', 'preload.mjs', 'database.mjs', 'run-suite.mjs', 'visual-helpers.mjs', 'visual-audit.mjs'])
+const skip = new Set(['harness.mjs', 'preload.mjs', 'database.mjs', 'run-suite.mjs', 'visual-helpers.mjs', 'visual-audit.mjs', 'slot.mjs', 'tokens.mjs'])
 const specs = readdirSync(here)
   .filter(name => name.endsWith('.mjs') && !skip.has(name) && !name.startsWith('_'))
   .sort()
+  // E2E_SHARD=i/n roda só a fatia i de n (1-based), para dividir a suíte entre slots:
+  // E2E_SLOT=1 E2E_SHARD=1/3 node e2e/run-suite.mjs, E2E_SLOT=2 E2E_SHARD=2/3 …
+  .filter((_, index) => {
+    const shard = process.env.E2E_SHARD
+    if (!shard) return true
+    const [part, total] = shard.split('/').map(Number)
+    if (!(part >= 1 && total >= part)) throw new Error('E2E_SHARD inválido; use i/n')
+    return index % total === part - 1
+  })
 
 let failed = 0
 for (const spec of specs) {

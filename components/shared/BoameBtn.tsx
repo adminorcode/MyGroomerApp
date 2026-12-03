@@ -25,7 +25,7 @@ export default function BoameBtn({
       : variant === 'danger'
         ? 'destructive'
         : variant === 'secondary'
-          ? 'teal'
+          ? 'secondary'
           : 'primary'
 
   return (

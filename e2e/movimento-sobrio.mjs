@@ -1,4 +1,4 @@
-import { evidenceFile, fillServiceAddress, fixtures, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { apiUrl, evidenceFile, fillServiceAddress, fixtures, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
 const plan = '029-movimento-sobrio'
 const run = startRun({
@@ -7,7 +7,8 @@ const run = startRun({
 })
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
-const api = 'http://127.0.0.1:3000/api/v1'
+// Usa a API da pilha em uso (E2E_API_URL); nunca a :3000 fixa, que é o banco de desenvolvimento.
+const api = `${apiUrl}/api/v1`
 const slotGone = 'Este horário não está mais disponível. Escolha outro horário.'
 
 async function firstVisible(locator) {
@@ -106,10 +107,17 @@ try {
   await page.getByText('Escolha um horário', { exact: true }).waitFor({ timeout: 20000 })
 
   const tutorToken = (await apiCall(null, '/auth/login', 'POST', fixtures.tutor)).token
-  const pet = (await apiCall(tutorToken, '/pets')).data[0]
-  if (!pet) throw new Error('Tutor sem pet')
-  const petRadio = page.getByRole('radio', { name: new RegExp(pet.name) }).first()
-  if (await petRadio.count()) await petRadio.click()
+  const pets = (await apiCall(tutorToken, '/pets')).data ?? []
+  if (!pets.length) throw new Error('Tutor sem pet')
+  // v1.1 (056): o horário só aparece depois de escolher o pet; a lista carrega depois do título
+  // e mostra só os pets elegíveis para o serviço, então vale o primeiro pet real listado.
+  const petCard = page.getByRole('radio', { name: new RegExp(`^(${pets.map(item => item.name).join('|')})\\.`) }).first()
+  await petCard.waitFor({ timeout: 20000 })
+  await petCard.click()
+  // Escolhido o pet, a lista recolhe e o resumo passa a mostrar "Pet: <nome>".
+  const chosenPet = page.getByText(new RegExp(`^Pet: (${pets.map(item => item.name).join('|')})`)).first()
+  await chosenPet.waitFor({ timeout: 10000 })
+  check('AC-03', await chosenPet.isVisible())
 
   const daysGroup = page.getByRole('radiogroup', { name: 'Dia do atendimento' })
   const dayRadios = daysGroup.getByRole('radio')
@@ -126,7 +134,7 @@ try {
       slot = null
     }
   }
-  if (!slot) throw new Error('Nenhum horário livre nos dias visíveis')
+  if (!slot) throw new Error(`Nenhum horário livre nos dias visíveis: ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600)}`)
   await slot.click()
   check('AC-03', (await slot.getAttribute('aria-selected')) === 'true')
   await shot(page, 'dia-horario-390')
@@ -153,7 +161,8 @@ try {
   check('AC-04', await gone.isVisible())
   await shot(page, 'horario-indisponivel-390')
 
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  // v1.1 (056): a revisão tem Voltar no topo e no StepFooter; vale o do topo.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).first().click()
   await page.getByText('Escolha um horário', { exact: true }).waitFor()
   const another = page.getByRole('button', { name: /^\d{2}:\d{2}$/ }).nth(1)
   await another.waitFor({ timeout: 15000 })
@@ -162,9 +171,11 @@ try {
   const sendAgain = page.getByRole('button', { name: 'Solicitar agendamento', exact: true })
   await sendAgain.waitFor()
   await sendAgain.click()
-  const follow = page.getByRole('button', { name: 'Ver solicitação', exact: true })
+  // v1.1 (056): a confirmação é o SuccessHero "Pedido enviado!", com "Ver meus agendamentos" e o aviso de próximo passo.
+  const follow = page.getByRole('button', { name: 'Ver meus agendamentos', exact: true })
   await follow.waitFor({ timeout: 20000 })
-  check('AC-04', await follow.isEnabled() && await page.getByText('Próximo passo', { exact: true }).isVisible())
+  check('AC-04', await follow.isEnabled() && await page.getByText('Pedido enviado!', { exact: true }).isVisible()
+    && await page.getByLabel(/^Próximo passo: /).isVisible())
   await shot(page, 'confirmacao-390')
 
   await (await firstVisible(page.getByRole('tab', { name: 'Mensagens', exact: true }))).click()

@@ -2,57 +2,43 @@ import { ReactNode } from 'react'
 import { Pressable, StyleSheet, View, ViewStyle } from 'react-native'
 import { useMGTheme } from '../theme/useMGTheme'
 
-export type MGCardVariant = 'default' | 'pink' | 'teal'
+/** `default`: branco com borda `border.subtle`. `band`: destaque em `surface.band`, sem borda. */
+export type MGCardVariant = 'default' | 'band'
 
 type Props = {
   children: ReactNode
   variant?: MGCardVariant
   padding?: number
-  /** `card` = radius.lg (8); `hero` = radius.xl (12). Sem prop, default usa lg e pink/teal usa xl. */
-  shape?: 'card' | 'hero'
   onPress?: () => void
   style?: ViewStyle
   accessibilityLabel?: string
+  testID?: string
 }
 
 export default function MGCard({
   children,
   variant = 'default',
   padding,
-  shape,
   onPress,
   style,
   accessibilityLabel,
+  testID,
 }: Props) {
-  const { colors, spacing, radius, elevation } = useMGTheme()
-  const pad = padding ?? spacing.base
-
-  const backgroundColor =
-    variant === 'pink'
-      ? colors.surface.pinkSubtle
-      : variant === 'teal'
-        ? colors.surface.tealSubtle
-        : colors.surface.default
-
-  const borderRadius = shape
-    ? shape === 'hero'
-      ? radius.xl
-      : radius.lg
-    : variant === 'default'
-      ? radius.lg
-      : radius.xl
+  const { colors, space, radius, elevation } = useMGTheme()
+  const pad = padding ?? space[4]
 
   const content = (
     <View
+      testID={onPress ? undefined : testID}
       style={[
         styles.card,
         elevation.low,
         {
-          backgroundColor,
-          borderRadius,
+          backgroundColor: variant === 'band' ? colors.surface.band : colors.surface.default,
+          borderRadius: radius.lg,
           padding: pad,
           borderWidth: variant === 'default' ? 1 : 0,
-          borderColor: colors.border.default,
+          borderColor: colors.border.subtle,
         },
         style,
       ]}
@@ -65,6 +51,7 @@ export default function MGCard({
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}

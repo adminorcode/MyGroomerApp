@@ -1,7 +1,7 @@
 import { View, Pressable, StyleSheet } from 'react-native'
 import { StarIcon } from 'lucide-react-native'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { spacing } from '../../constants/theme'
+import { space } from '../../constants/theme'
 
 type StarRatingProps = {
     rating: number
@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     starsContainer:{
         display:'flex',
         flexDirection:'row',
-        gap:spacing.xs,
+        gap:space[1],
         justifyContent:'center',
         alignContent:'center'
     }

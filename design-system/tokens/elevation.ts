@@ -4,7 +4,7 @@ import { palette } from './colors'
 // My Groomer Design System v1.0 — seção 5.4.
 // Native uses shadow* + elevation; web uses boxShadow (shadow* is deprecated there).
 
-function shadow(opacity: number, radius: number, elevation: number, height: number, rgb = '16, 12, 13', color: string = palette.brand.ink): ViewStyle {
+function shadow(opacity: number, radius: number, elevation: number, height: number, rgb = '16, 12, 13', color: string = palette.text.primary): ViewStyle {
   if (Platform.OS === 'web') {
     return {
       // RN Web accepts boxShadow; cast keeps ViewStyle happy across platforms.

@@ -11,7 +11,6 @@ import ChatScreen from '../screens/customer/ChatScreen'
 import AppHeader from '../components/shared/AppHeader'
 import * as Linking from 'expo-linking'
 import { useSyncUnreadFromConversations, useUnreadMessagesListener } from '../hooks/useUnreadMessages'
-import { useTheme } from '../context/ThemeContext'
 import { useMGTheme } from '../design-system/theme/useMGTheme'
 import { RootParamList } from './types'
 import { APP_SCHEME } from '../constants/brand'
@@ -73,18 +72,18 @@ const Stack = createStackNavigator<RootParamList>()
 
 export default function RootNavigator() {
     const { token, user } = useAuthStore()
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     const theme = useMGTheme()
     const navigationTheme = {
         ...DefaultTheme,
         colors: {
             ...DefaultTheme.colors,
-            primary: colors.primary,
-            background: colors.background,
-            card: colors.surface,
-            text: colors.text,
-            border: colors.border,
-            notification: colors.error,
+            primary: colors.action.primary,
+            background: colors.surface.canvas,
+            card: colors.surface.default,
+            text: colors.text.primary,
+            border: colors.border.subtle,
+            notification: colors.feedback.error,
         },
     }
 

@@ -2,14 +2,14 @@ import { StyleSheet, View, ViewStyle } from 'react-native'
 import { useMGTheme } from '../theme/useMGTheme'
 
 type Props = {
-  spacing?: number
+  space?: number
   color?: string
   style?: ViewStyle
 }
 
-export default function MGDivider({ spacing: gap, color, style }: Props) {
-  const { colors, spacing } = useMGTheme()
-  const vertical = gap ?? spacing.base
+export default function MGDivider({ space: gap, color, style }: Props) {
+  const { colors, space } = useMGTheme()
+  const vertical = gap ?? space[4]
 
   return (
     <View
@@ -18,7 +18,7 @@ export default function MGDivider({ spacing: gap, color, style }: Props) {
       style={[
         {
           height: StyleSheet.hairlineWidth,
-          backgroundColor: color ?? colors.border.default,
+          backgroundColor: color ?? colors.border.subtle,
           marginVertical: vertical,
         },
         style,

@@ -20,13 +20,13 @@ export default function MGEmptyState({
   actionLabel,
   onAction,
 }: Props) {
-  const { spacing } = useMGTheme()
+  const { space } = useMGTheme()
 
   return (
     <MGEnter>
-    <View style={[styles.wrap, { gap: spacing.md, padding: spacing.base }]}>
+    <View style={[styles.wrap, { gap: space[3], padding: space[4] }]}>
       {illustration}
-      <MGText variant="heading3" style={styles.center}>
+      <MGText variant="subheading" style={styles.center}>
         {title}
       </MGText>
       {description ? (
@@ -35,7 +35,7 @@ export default function MGEmptyState({
         </MGText>
       ) : null}
       {actionLabel && onAction ? (
-        <MGButton label={actionLabel} onPress={onAction} fullWidth={false} style={{ alignSelf: 'center', paddingHorizontal: spacing.xl }} />
+        <MGButton label={actionLabel} onPress={onAction} fullWidth={false} style={{ alignSelf: 'center', paddingHorizontal: space[6] }} />
       ) : null}
     </View>
     </MGEnter>

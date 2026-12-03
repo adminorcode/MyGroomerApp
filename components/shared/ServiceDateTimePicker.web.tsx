@@ -1,5 +1,5 @@
 import { createElement, useState } from 'react'
-import { useTheme } from '../../context/ThemeContext'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { MG_FIELD_HEIGHT } from '../../design-system/components/MGTextField'
 
 type Props = {
@@ -16,9 +16,9 @@ function localDateTime(value: Date) {
 }
 
 export default function ServiceDateTimePicker({ value, minimumDate, onChange }: Props) {
-  const { colors } = useTheme()
+  const { colors } = useMGTheme()
   const [focused, setFocused] = useState(false)
-  const borderColor = focused ? colors.focus : colors.border
+  const borderColor = focused ? colors.focus.ring : colors.border.subtle
   return createElement('input', {
     type: 'datetime-local',
     'aria-label': 'Data e hora do atendimento',
@@ -38,8 +38,8 @@ export default function ServiceDateTimePicker({ value, minimumDate, onChange }: 
       padding: '0 12px',
       borderRadius: 8,
       border: `2px solid ${borderColor}`,
-      backgroundColor: colors.surface,
-      color: colors.text,
+      backgroundColor: colors.surface.default,
+      color: colors.text.primary,
       fontSize: 16,
       outline: 'none',
     },

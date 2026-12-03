@@ -1,6 +1,6 @@
 import { View, Text, Pressable, StyleSheet} from 'react-native'
-import { borderRadius, fonts, spacing, typography } from '../../constants/theme'
-import { useTheme } from '../../context/ThemeContext'
+import { radius, fonts, space, typography } from '../../constants/theme'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 
 type Props = {
     tabs: string[]
@@ -9,16 +9,16 @@ type Props = {
 }
 
 export default function SegmentedTabs({ tabs, activeTab, onTabChange }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
   return (
     <View style={styles.container}>
       {tabs.map((tab) => (
         <Pressable key={tab} onPress={() => onTabChange(tab)} style={styles.tab}>
-        <Text style={[styles.tabText, { color: activeTab === tab ? colors.primaryText : colors.textSecondary }]}>
+        <Text style={[styles.tabText, { color: activeTab === tab ? colors.action.link : colors.text.secondary }]}>
             {tab}
         </Text>
         {activeTab === tab && (
-            <View style={[styles.indicator, { backgroundColor: colors.primary }]} />
+            <View style={[styles.indicator, { backgroundColor: colors.action.primary }]} />
         )}
     </Pressable>
       ))}   
@@ -29,10 +29,10 @@ export default function SegmentedTabs({ tabs, activeTab, onTabChange }: Props) {
 const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
-        gap: spacing.lg,
+        gap: space[5],
     },
     tab: {
-        paddingVertical: spacing.sm
+        paddingVertical: space[2]
     },
     tabText: {
         fontSize: typography.sizes.md,
@@ -41,8 +41,8 @@ const styles = StyleSheet.create({
     },
     indicator: {
         height: 3,
-        borderRadius: borderRadius.full,
-        marginTop: spacing.xs,
+        borderRadius: radius.pill,
+        marginTop: space[1],
         width: '100%',
     }
 })

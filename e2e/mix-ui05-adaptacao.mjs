@@ -52,9 +52,9 @@ async function enlargeText(page) {
   })
 }
 
-async function labelInsideButton(page, actionName, label) {
+async function labelInsideButton(page, actionName, label, visibleText = actionName) {
   const button = page.getByRole('button', { name: actionName, exact: true }).last()
-  const text = button.getByText(actionName, { exact: true })
+  const text = button.getByText(visibleText, { exact: true })
   const buttonBox = await button.boundingBox()
   const textBox = await text.boundingBox()
   const inside = !!buttonBox && !!textBox
@@ -77,10 +77,10 @@ try {
   await fits(page, 'UI-05 login em 1440')
 
   await page.getByRole('button', { name: 'Esqueci minha senha', exact: true }).click()
-  await page.getByRole('button', { name: 'Enviar', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Enviar link', exact: true }).waitFor()
   await resize(page, 320, 760)
   await fits(page, 'UI-05 recuperar senha em 320')
-  await focusKeepsAction(page, page.getByRole('textbox', { name: 'E-mail', exact: true }).last(), 'Enviar', 'UI-05 recuperar senha')
+  await focusKeepsAction(page, page.getByRole('textbox', { name: 'E-mail', exact: true }).last(), 'Enviar link', 'UI-05 recuperar senha')
 
   await openLogin(page)
   await page.getByRole('button', { name: 'Não tem uma conta? Cadastre-se', exact: true }).click()
@@ -150,7 +150,8 @@ try {
   await groomer.getByRole('button', { name: 'Editar foto', exact: true }).waitFor({ timeout: 20000 })
   await fits(groomer, 'UI-05 perfil público em 320')
   await enlargeText(groomer)
-  await labelInsideButton(groomer, 'Visualizar como tutor', 'UI-05 perfil público')
+  // v1.1 (057, canvas G-PublicProfile): o rótulo visível é "Ver como tutor"; o nome acessível continua "Visualizar como tutor".
+  await labelInsideButton(groomer, 'Visualizar como tutor', 'UI-05 perfil público', 'Ver como tutor')
   await fits(groomer, 'UI-05 perfil público com texto a 200%')
   await shot(groomer, 'ui05-perfil-texto200')
 } catch (error) {

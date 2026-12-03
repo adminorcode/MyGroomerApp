@@ -10,7 +10,11 @@ const require = createRequire(path.join(apiRoot, 'package.json'))
 const dotenv = require('dotenv')
 const { Pool } = require('pg')
 
-export const E2E_DATABASE = 'mygroomer_e2e'
+// E2E_SLOT=<n> usa o banco mygroomer_e2e_<n>, a API em 3100+n e o app em 8090+n (ver e2e/slot.mjs).
+export const E2E_SLOT = process.env.E2E_SLOT || ''
+if (E2E_SLOT && !/^[1-9]\d?$/.test(E2E_SLOT)) throw new Error('E2E_SLOT inválido')
+export const E2E_DATABASE = E2E_SLOT ? `mygroomer_e2e_${E2E_SLOT}` : 'mygroomer_e2e'
+const defaultApiUrl = E2E_SLOT ? `http://127.0.0.1:${3100 + Number(E2E_SLOT)}` : 'http://127.0.0.1:3000'
 const localHosts = ['localhost', '127.0.0.1', '[::1]']
 
 export function applyE2eDatabaseUrl() {
@@ -25,15 +29,21 @@ export function applyE2eDatabaseUrl() {
     throw new Error('O banco de ponta a ponta recusou um host que não é local')
   }
   const name = url.pathname.replace(/^\//, '')
-  if (name !== 'mygroomer_dev' && name !== E2E_DATABASE) {
+  if (name !== 'mygroomer_dev' && !/^mygroomer_e2e(?:_[1-9]\d?)?$/.test(name)) {
     throw new Error('O banco de ponta a ponta só pode ser derivado do Postgres local de desenvolvimento')
   }
   url.pathname = `/${E2E_DATABASE}`
+  if (E2E_SLOT && process.env.REDIS_URL) {
+    // Mesmo índice do Redis que a API do slot usa (API/start-e2e.mjs).
+    const redis = new URL(process.env.REDIS_URL)
+    redis.pathname = `/${E2E_SLOT}`
+    process.env.REDIS_URL = redis.toString()
+  }
   process.env.DATABASE_URL = url.toString()
   return process.env.DATABASE_URL
 }
 
-async function ensureDatabase(e2eUrl) {
+export async function ensureDatabase(e2eUrl) {
   const admin = new URL(e2eUrl)
   admin.pathname = '/mygroomer_dev'
   const pool = new Pool({ connectionString: admin.toString() })
@@ -75,7 +85,7 @@ function runNode(args) {
   }
 }
 
-async function migrateIfNeeded(e2eUrl) {
+export async function migrateIfNeeded(e2eUrl) {
   if (await migrationsCurrent(e2eUrl)) return
   runNode([path.join(apiRoot, 'node_modules/ts-node/dist/bin.js'), 'src/scripts/migrate.ts'])
 }
@@ -87,7 +97,7 @@ function resetDatabase() {
 export async function assertApiUsesE2eDatabase() {
   let response
   try {
-    response = await fetch(`${process.env.E2E_API_URL || 'http://127.0.0.1:3000'}/api/v1/runtime`)
+    response = await fetch(`${process.env.E2E_API_URL || defaultApiUrl}/api/v1/runtime`)
   } catch {
     throw new Error('API local indisponível em :3000. Suba a API com DATABASE_URL apontando para mygroomer_e2e.')
   }

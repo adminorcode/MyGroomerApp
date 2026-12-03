@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, StyleSheet, View } from 'react-native'
+import { isFocusVisible } from '../theme/focusVisible'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native'
 import MGIcon from './MGIcon'
-import { MG_CONTROL_HEIGHT, MG_FIELD_HEIGHT } from './MGTextField'
-import { motion, motionEasing } from '../tokens'
+import { control, type MGControlSize } from '../tokens'
 import { useMGTheme } from '../theme/useMGTheme'
-import { useReduceMotion } from '../theme/useReduceMotion'
-import { useSelectionProgress } from '../theme/useSelectionProgress'
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
 type Props = {
   label: string
@@ -16,19 +12,20 @@ type Props = {
   disabled?: boolean
   onPress?: () => void
   variant?: 'filter' | 'choice'
-  minHeight?: number
+  /** sm 32 (filtro em card) · md 44 (padrão) · lg 48. Área tocável ≥ 44 × 44. */
+  size?: MGControlSize
   density?: 'regular' | 'compact'
-  /** Ocupa a largura do pai. Usado quando os chips dividem a linha. */
+  /** Ocupa a largura do pai. Usado quando os chips dividem a linha; o check some. */
   fill?: boolean
   accessibilityRole?: 'button' | 'radio'
   /** Contorno de erro quando o grupo ainda não tem escolha válida. */
   invalid?: boolean
+  testID?: string
 }
 
 /**
- * CMP-06 / R1: a ação é sempre rosa. Selecionado = preenchimento `action.primary`
- * com texto `onAction.primary` e check. Não selecionado = contorno `action.primaryOutline`.
- * Fundo e borda cruzam em 150 ms. Pressed troca a cor na hora, por cima da seleção.
+ * D-04 (plano 053): a seleção nunca usa rosa. Selecionado = fundo branco, borda 2 px
+ * `text.primary` e texto 800. Não selecionado = borda 1 px `border.subtle` e texto 600.
  */
 export default function MGChip({
   label,
@@ -36,69 +33,34 @@ export default function MGChip({
   selected = false,
   disabled = false,
   onPress,
-  minHeight = MG_CONTROL_HEIGHT,
+  size = 'md',
   density = 'regular',
   fill = false,
   accessibilityRole = 'button',
   invalid = false,
+  testID,
 }: Props) {
-  const { colors, spacing, radius, fonts, textStyles } = useMGTheme()
-  const reduceMotion = useReduceMotion()
-  const progress = useSelectionProgress(selected)
-  const [pressed, setPressed] = useState(false)
-  const cover = useRef(new Animated.Value(0)).current
-  const first = useRef(true)
+  const { colors, space, fonts, textStyles } = useMGTheme()
+  const [focused, setFocused] = useState(false)
+  const metrics = control[size]
+  const touchPad = Math.max(0, Math.ceil((control.touch - metrics.height) / 2))
+  const stretch = density === 'compact' || fill
 
-  useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
-    if (reduceMotion) {
-      cover.setValue(0)
-      return
-    }
-    cover.setValue(1)
-    const animation = Animated.timing(cover, {
-      toValue: 0,
-      duration: motion.selection,
-      easing: motionEasing.enter,
-      useNativeDriver: true,
-    })
-    animation.start()
-    return () => animation.stop()
-  }, [cover, reduceMotion, selected])
-
-  const showPressed = pressed && !disabled
-  const borderColor = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [colors.action.primaryOutline, colors.action.primary],
-  })
-  const fillColor = disabled
-    ? colors.state.disabledSurface
-    : showPressed
-      ? selected ? colors.action.primaryPressed : colors.surface.pinkSubtle
-      : selected ? colors.action.primary : colors.surface.default
-  const edge = disabled
-    ? colors.border.default
-    : showPressed && selected
-      ? colors.action.primaryPressed
-      : borderColor
-  const textColor = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [colors.text.primary, colors.onAction.primary],
-  })
-  const labelColor = disabled
-    ? colors.state.disabledText
-    : showPressed
-      ? selected ? colors.onAction.primary : colors.text.primary
-      : textColor
-
-  // Linha de escolha no formulário acompanha o campo. O chip solto mantém o alvo de 48.
-  const height = Math.min(fill ? MG_FIELD_HEIGHT : minHeight, MG_CONTROL_HEIGHT)
+  const showError = invalid && !selected && !disabled
+  const borderWidth = selected || showError ? 2 : 1
+  const borderColor = disabled
+    ? colors.border.subtle
+    : showError
+      ? colors.feedback.error
+      : selected
+        ? colors.text.primary
+        : colors.border.subtle
+  const labelColor = disabled ? colors.state.disabledText : colors.text.primary
+  const inset = (density === 'compact' ? space[2] : space[3]) - (borderWidth - 1)
 
   return (
-    <AnimatedPressable
+    <Pressable
+      testID={testID}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{
@@ -110,70 +72,70 @@ export default function MGChip({
       aria-checked={accessibilityRole === 'radio' ? selected : undefined}
       disabled={disabled || !onPress}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      style={[styles.chip, fill && styles.fill, {
-        height,
-        minHeight: height,
-        maxHeight: height,
-        width: density === 'compact' || fill ? '100%' : undefined,
-        paddingHorizontal: density === 'compact' ? spacing.sm : spacing.md,
-        paddingVertical: 0,
-        borderRadius: radius.control,
-        borderWidth: invalid && !selected ? 2 : 1,
-        backgroundColor: fillColor,
-        borderColor: invalid && !selected && !disabled ? colors.feedback.error : edge,
-        overflow: 'hidden',
-      }]}
+      onFocus={(event) => setFocused(isFocusVisible(event))}
+      onBlur={() => setFocused(false)}
+      style={[
+        styles.touch,
+        stretch ? styles.fill : null,
+        { paddingVertical: touchPad, minHeight: control.touch, width: stretch ? '100%' : undefined },
+      ]}
     >
-      {reduceMotion || showPressed ? null : (
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, {
-            backgroundColor: selected ? colors.surface.default : colors.action.primary,
-            opacity: cover,
-            borderRadius: radius.control,
-          }]}
-        />
-      )}
-      <View style={[styles.labelRow, { gap: spacing.xs }]}>
-        {selected && !disabled ? (
-          <View style={styles.check}>
-            <MGIcon name="check" size={14} color={colors.onAction.primary} />
-          </View>
-        ) : null}
-        <Animated.Text
-          numberOfLines={1}
-          style={{
-            color: labelColor,
-            fontFamily: fonts.semibold,
-            fontSize: textStyles.label.fontSize,
-            lineHeight: textStyles.label.lineHeight,
-          }}
+      {({ pressed }) => (
+        <View
+          testID={testID ? `${testID}-box` : undefined}
+          style={[
+            styles.chip,
+            {
+              height: metrics.height,
+              minHeight: metrics.height,
+              maxHeight: metrics.height,
+              paddingHorizontal: inset,
+              borderRadius: metrics.radius,
+              borderWidth,
+              borderColor,
+              backgroundColor: disabled
+                ? colors.state.disabledSurface
+                : pressed
+                  ? colors.surface.canvas
+                  : colors.surface.default,
+              gap: space[1],
+            },
+            focused && !disabled
+              ? ({ outlineWidth: 2, outlineStyle: 'solid', outlineColor: colors.focus.ring, outlineOffset: 2 } as unknown as ViewStyle)
+              : null,
+          ]}
         >
-          {label}
-        </Animated.Text>
-      </View>
-    </AnimatedPressable>
+          {selected && !disabled && !fill ? (
+            <MGIcon name="check" size={14} color={colors.text.primary} strokeWidth={3} />
+          ) : null}
+          <Text
+            numberOfLines={1}
+            style={{
+              color: labelColor,
+              fontFamily: selected && !disabled ? fonts.extrabold : fonts.semibold,
+              fontWeight: 'normal',
+              fontSize: textStyles.label.fontSize,
+              lineHeight: textStyles.label.lineHeight,
+              flexShrink: 1,
+            }}
+          >
+            {label}
+          </Text>
+        </View>
+      )}
+    </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
-  chip: {
-    alignItems: 'center',
+  touch: {
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },
   fill: {
     alignSelf: 'stretch',
   },
-  check: {
-    width: 14,
-    height: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  labelRow: {
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

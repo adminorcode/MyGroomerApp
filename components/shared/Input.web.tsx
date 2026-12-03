@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { StyleSheet, TextInputProps, TouchableOpacity } from 'react-native'
 import type { PhoneInputProps } from 'react-native-phone-number-input'
 import { Eye, EyeClosed } from 'lucide-react-native'
-import { spacing } from '../../constants/theme'
-import { useTheme } from '../../context/ThemeContext'
+import { space } from '../../constants/theme'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import MGTextField, { MG_FIELD_HEIGHT } from '../../design-system/components/MGTextField'
 
 export type InputProps = TextInputProps & { label: string; error?: string }
@@ -31,7 +31,7 @@ export default function BoameInput({ label, error, style, value, ...props }: Inp
 
 export function ToggleInput({ label, error, style, value, ...props }: InputProps) {
   const [visible, setVisible] = useState(false)
-  const { colors } = useTheme()
+  const { colors } = useMGTheme()
   return (
     <MGTextField
       {...props}
@@ -47,7 +47,7 @@ export function ToggleInput({ label, error, style, value, ...props }: InputProps
           onPress={() => setVisible(current => !current)}
           style={styles.eye}
         >
-          {visible ? <EyeClosed color={colors.primary} size={20} /> : <Eye color={colors.primary} size={20} />}
+          {visible ? <EyeClosed color={colors.action.primary} size={20} /> : <Eye color={colors.action.primary} size={20} />}
         </TouchableOpacity>
       )}
     />
@@ -58,6 +58,6 @@ const styles = StyleSheet.create({
   eye: {
     height: MG_FIELD_HEIGHT,
     justifyContent: 'center',
-    paddingLeft: spacing.sm,
+    paddingLeft: space[2],
   },
 })

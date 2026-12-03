@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
-export const appUrl = process.env.E2E_APP_URL || 'http://localhost:8081'
-export const apiUrl = process.env.E2E_API_URL || 'http://127.0.0.1:3000'
+// E2E_SLOT=<n>: pilha isolada do agente (app 8090+n, API 3100+n, banco mygroomer_e2e_<n>).
+const slot = process.env.E2E_SLOT ? Number(process.env.E2E_SLOT) : 0
+export const appUrl = process.env.E2E_APP_URL || (slot ? `http://localhost:${8090 + slot}` : 'http://localhost:8081')
+export const apiUrl = process.env.E2E_API_URL || (slot ? `http://127.0.0.1:${3100 + slot}` : 'http://127.0.0.1:3000')
 
 const brandSource = readFileSync(new URL('../constants/brand.ts', import.meta.url), 'utf8')
 
@@ -220,7 +222,7 @@ function assertE2eDatabase() {
     database = null
   }
   const local = database && ['localhost', '127.0.0.1', '[::1]'].includes(database.hostname)
-  if (!local || database.pathname !== '/mygroomer_e2e') {
+  if (!local || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) {
     throw new Error('Teste de ponta a ponta recusou o banco. Use node --import ./e2e/preload.mjs para rodar em mygroomer_e2e.')
   }
 }

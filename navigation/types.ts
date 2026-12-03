@@ -13,6 +13,8 @@ export type AuthStackParamList = {
 export type ChatParams = {
     conversationId: string
     otherName?: string
+    /** Contexto do atendimento no cabeçalho do chat (ex.: "Banho · sáb., 7/11"). */
+    context?: string
 }
 
 export type CustomerTabParamList = {
