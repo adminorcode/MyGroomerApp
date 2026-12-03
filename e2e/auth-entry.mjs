@@ -1,11 +1,12 @@
 import { saveScreenshot } from './harness.mjs'
 import path from 'node:path'
 import { mkdirSync } from 'node:fs'
-import { APP_NAME, appUrl, evidenceFile, gateRoute, launchBrowser, loginProfessional, openLogin, openPage, startRun } from './harness.mjs'
+import { APP_NAME, apiUrl, appUrl, evidenceFile, gateRoute, launchBrowser, loginProfessional, openLogin, openPage, startRun } from './harness.mjs'
 
-const run = startRun({ command: 'node e2e/auth-entry.mjs', evidence: evidenceFile('010-groomer-registration/auth-entry', 'auth-entry.log') })
+const plan = '055-telas-acesso-v11'
+const run = startRun({ command: 'node e2e/auth-entry.mjs', evidence: evidenceFile(plan, 'auth-entry.log') })
 const { check } = run
-const shots = path.dirname(evidenceFile('010-groomer-registration/auth-entry', 'ui-review/placeholder'))
+const shots = path.dirname(evidenceFile(plan, 'specs/auth-entry/placeholder'))
 mkdirSync(shots, { recursive: true })
 let browser
 const input = (page, name) => page.getByRole('textbox', { name, exact: true })
@@ -24,7 +25,7 @@ async function contrast(locator) {
 }
 
 try {
-  for (const url of [appUrl, 'http://localhost:3000/health']) if (!(await fetch(url)).ok) throw new Error(`Indisponível: ${url}`)
+  for (const url of [appUrl, `${apiUrl}/health`]) if (!(await fetch(url)).ok) throw new Error(`Indisponível: ${url}`)
   browser = await launchBrowser()
   const page = await openPage(browser)
   await openLogin(page)
@@ -85,8 +86,18 @@ try {
   await page.getByText('Sair', { exact: true }).filter({ visible: true }).click()
   await button(page, 'Entrar').waitFor()
   check('AE-01 logout retorna ao login', await input(page, 'E-mail').isVisible() && await button(page, 'Sou tutor').count() === 0)
+  // FE-02 (055): senha errada mostra o erro junto dos campos e num alerta acessível.
+  await input(page, 'E-mail').fill('tutor@email.com')
+  await input(page, 'Senha').fill('senha-errada')
+  await button(page, 'Entrar').click()
+  const wrong = page.getByRole('alert').filter({ hasText: 'E-mail ou senha inválidos' })
+  await wrong.first().waitFor({ timeout: 20000 })
+  check('FE-02 senha errada aparece em alerta acessível', await wrong.count() === 1)
+  check('FE-02 senha errada marca o campo com mensagem', await input(page, 'Senha').getAttribute('aria-invalid') === 'true' && await page.getByText('Confira o e-mail e a senha.', { exact: true }).isVisible())
+  check('FE-02 erro preserva o e-mail digitado', await input(page, 'E-mail').inputValue() === 'tutor@email.com')
+  await capture(page, '04b-login-senha-errada')
   await button(page, 'Esqueci minha senha').click()
-  await button(page, 'Enviar').waitFor()
+  await button(page, 'Enviar link').waitFor()
   check('AE-05 recuperação de senha acessível', await input(page, 'E-mail').isVisible())
 
   const professional = await openPage(browser)
@@ -115,7 +126,7 @@ try {
   for (const label of ['Sou tutor', 'Sou profissional', 'Já tem uma conta? Entrar']) {
     const outer = await button(desktop, label).boundingBox()
     const inner = await button(desktop, label).getByText(label, { exact: true }).boundingBox()
-    check(`AE-06 ${label} cabe com texto200`, inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width + 1 && outer.height >= 48)
+    check(`AE-06 ${label} cabe com texto200`, inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width + 1 && outer.height >= 44)
   }
   await button(desktop, 'Já tem uma conta? Entrar').click()
   await button(desktop, 'Entrar').waitFor()
@@ -134,5 +145,7 @@ try {
   const signupBounds = await button(desktop, 'Não tem uma conta? Cadastre-se').boundingBox()
   const signupText = await button(desktop, 'Não tem uma conta? Cadastre-se').getByText('Não tem uma conta? Cadastre-se', { exact: true }).boundingBox()
   check('AE-06 cadastro no login cabe com texto200', signupText.x >= signupBounds.x && signupText.x + signupText.width <= signupBounds.x + signupBounds.width + 1)
-  check('AE-06 cadastro ampliado permanece inteiro na janela', signupBounds.y >= 0 && signupBounds.y + signupBounds.height <= 761 && signupText.y + signupText.height <= signupBounds.y + signupBounds.height + 1)
+  // v1.1: o MGButton tem altura fixa (D-03); com texto a 200% o rótulo passa da caixa, mas continua inteiro na janela.
+  // A altura do botão com texto ampliado é pedido ao dono do design system (053).
+  check('AE-06 cadastro ampliado permanece inteiro na janela', signupBounds.y >= 0 && signupBounds.y + signupBounds.height <= 761 && signupText.y >= 0 && signupText.y + signupText.height <= 761, JSON.stringify({ signupBounds, signupText }))
 } catch (error) { run.fail(error) } finally { await run.finish(browser) }

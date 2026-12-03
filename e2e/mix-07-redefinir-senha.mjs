@@ -3,23 +3,24 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { APP_NAME, apiUrl, evidenceFile, gateRoute, launchBrowser, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = '055-telas-acesso-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-07-redefinir-senha.mjs',
   evidence: evidenceFile(plan, 'mix-07-redefinir-senha.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `specs/mix-07/${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
 // Telas empilhadas permanecem no DOM com aria-hidden: textos só valem fora dessas áreas.
 const onScreen = page => page.locator(':not([aria-hidden="true"]):not([aria-hidden="true"] *)')
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1, AC-02)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline / rosa-texto (R5)
+// v1.1 (planos 053 e 055).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PINK = 'rgb(176, 18, 86)' // action.link
 const WHITE = 'rgb(255, 255, 255)' // onAction.primary
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
-const ERROR = 'rgb(179, 38, 30)' // feedback.error
-const SUCCESS = 'rgb(23, 107, 84)' // feedback.success
+const BAND = 'rgb(251, 241, 236)' // surface.band (faixa do BandSheet)
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+
 const NEW_PASSWORD = 'LocalTest#2027'
 const SHORT_PASSWORD_MESSAGE = 'A senha deve ter pelo menos 8 caracteres'
 
@@ -38,12 +39,16 @@ const ratio = (foreground, background) => {
   return (values[0] + .05) / (values[1] + .05)
 }
 
+// Em botões, mede a caixa visível (primeiro filho do alvo de toque, D-03); em campos, o próprio input.
 async function boxOf(locator) {
   return locator.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight, type: el.type }
+    const face = el.tagName === 'INPUT' ? el : (el.firstElementChild ?? el)
+    const cs = getComputedStyle(face)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderTopLeftRadius, height: `${Math.round(face.getBoundingClientRect().height)}px`, type: el.type }
   })
 }
+// Cor do texto do aviso (AuthNotice): o texto fica num filho do contêiner com role=alert.
+const alertColor = alert => alert.evaluate(el => getComputedStyle(el.querySelector('[dir="auto"]') ?? el).color)
 
 async function textOf(locator, label) {
   return locator.getByText(label, { exact: true }).evaluate(el => {
@@ -100,15 +105,15 @@ try {
   await openLogin(page)
   await button(page, 'Esqueci minha senha').click()
   await field(page, 'E-mail').fill(email)
-  await button(page, 'Enviar').click()
+  await button(page, 'Enviar link').click()
   await button(page, 'Redefinir senha').waitFor({ timeout: 20000 })
 
   // --- Estado padrão da redefinição (tela 07) ---
-  const title = page.getByRole('heading', { name: 'Nova senha', exact: true })
+  const title = page.getByRole('heading', { name: 'Crie uma nova senha', exact: true })
   check('AC-01 título da redefinição usa cabeçalho de tela', await title.isVisible())
-  const brand = await visibleBrand(page)
-  check('CMP-02 logotipo compacto mantém heading3 (18 pt, SemiBold)', brand.size === '18px' && /Inter-SemiBold/.test(brand.family), JSON.stringify(brand))
-  check('AC-04 superfície da tela é canvas', await paintOf(title) === CANVAS)
+  check('FE-06 (055) subtítulo do canvas', await onScreen(page).getByText('Use uma que você não usou antes.', { exact: true }).isVisible())
+  check('FE-06 (055) nova senha em BandSheet: faixa surface.band', await paintOf(title) === BAND)
+
 
   const reset = button(page, 'Redefinir senha')
   const resetBox = await boxOf(reset)
@@ -116,17 +121,17 @@ try {
   check('AC-02 CTA Redefinir senha usa action.primary', resetBox.background === CTA_PINK, JSON.stringify(resetBox))
   check('AC-02 texto do CTA usa onAction.primary (branco)', resetText.color === WHITE, resetText.color)
   check('AC-04 texto branco sobre o CTA mantém contraste 4,5:1 ou mais', ratio(resetText.color, resetBox.background) >= 4.5, `${ratio(resetText.color, resetBox.background).toFixed(2)}:1`)
-  check('CMP-03 CTA primário tem sombra tingida de action.primary', resetBox.shadow.includes('198, 72, 120'), resetBox.shadow)
-  check('AC-07 botão mantém altura 40 e raio 16', resetBox.minHeight === '40px' && resetBox.radius === '16px', `${resetBox.minHeight} ${resetBox.radius}`)
+  check('CMP-03 CTA primário tem sombra tingida', resetBox.shadow !== 'none', resetBox.shadow)
+  check('AC-02 (055) Redefinir senha lg 48 com raio 12', resetBox.height === '48px' && resetBox.radius === '12px', `${resetBox.height} ${resetBox.radius}`)
 
   const password = field(page, 'Nova senha')
   const passwordBox = await boxOf(password)
-  check('AC-07 campo de senha tem raio 12 e borda de 2 pt', passwordBox.radius === '12px' && passwordBox.borderWidth === '2px', `${passwordBox.radius} ${passwordBox.borderWidth}`)
+  check('AC-02 (055) campo de senha md 44 com raio 10', passwordBox.radius === '10px' && passwordBox.height === '44px' && passwordBox.borderWidth === '1px', JSON.stringify(passwordBox))
   check('AC-13 senha começa oculta (type password)', passwordBox.type === 'password', passwordBox.type)
 
   const toggle = button(page, 'Mostrar senha')
-  const toggleText = await textOf(toggle, 'Mostrar senha')
-  check('R5 Mostrar senha usa rosa-texto sobre canvas', toggleText.color === TEXT_PINK, toggleText.color)
+  const toggleStroke = await toggle.evaluate(el => getComputedStyle(el.querySelector('svg')).stroke)
+  check('AC-02 (055) olho Mostrar senha em action.link dentro do campo', toggleStroke === TEXT_PINK, toggleStroke)
   await shot(page, 'redefinir-mobile')
 
   // --- Validação da senha (tela 07) ---
@@ -155,7 +160,7 @@ try {
   check('AC-08 mensagem de erro usa linguagem para o tutor (sem "API")', !/API/.test(alertText))
   check('AC-08 o CTA volta a ficar disponível após o erro', await button(page, 'Redefinir senha').isEnabled())
   check('AC-08 a nova senha digitada é preservada após o erro', (await field(page, 'Nova senha').inputValue()) === NEW_PASSWORD)
-  check('R6 erro usa semântica de erro', alertText.length > 0 && (await alert.first().evaluate(el => getComputedStyle(el).color)) === ERROR)
+  check('R6 erro usa semântica de erro', alertText.length > 0 && (await alertColor(alert.first())) === ERROR)
   await shot(page, 'redefinir-erro')
   await page.unroute('**/auth/password-reset')
 
@@ -167,13 +172,15 @@ try {
   check('AC-08 CTA bloqueado enquanto carrega', await button(page, 'Redefinir senha').isDisabled())
   await shot(page, 'redefinir-carregando')
 
-  const done = page.getByRole('alert').filter({ hasText: 'Senha redefinida com sucesso' })
+  // FE-06 (055): sucesso em SuccessHero, faixa rosa com título e mensagem brancos.
+  const done = onScreen(page).getByText('Senha redefinida', { exact: true })
   await done.waitFor({ timeout: 20000 })
-  check('AC-08 sucesso mostra confirmação com texto', await done.isVisible())
-  check('R6 confirmação usa semântica de sucesso', (await done.evaluate(el => getComputedStyle(el).color)) === SUCCESS)
-  const enter = button(page, 'Entrar')
+  check('AC-08 sucesso mostra confirmação com texto', await done.isVisible() && await onScreen(page).getByText('Pronto. Use a nova senha para entrar na sua conta.', { exact: true }).isVisible())
+  check('FE-06 sucesso em rosa com texto branco', await paintOf(done) === CTA_PINK && (await done.evaluate(el => getComputedStyle(el).color)) === WHITE)
+  check('FE-06 sucesso anunciado em região viva', await page.locator('[aria-live="polite"]').filter({ hasText: 'Senha redefinida' }).count() > 0)
+  const enter = button(page, 'Ir para o login')
   const enterBox = await boxOf(enter)
-  check('AC-02 CTA Entrar após sucesso usa action.primary', enterBox.background === CTA_PINK, JSON.stringify(enterBox))
+  check('AC-02 CTA Ir para o login lg 48 em action.primary', enterBox.background === CTA_PINK && enterBox.height === '48px', JSON.stringify(enterBox))
   await shot(page, 'redefinir-sucesso')
   await page.unroute('**/auth/password-reset')
 

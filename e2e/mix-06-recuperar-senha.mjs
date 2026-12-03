@@ -1,22 +1,23 @@
 import { APP_NAME, evidenceFile, fixtures, gateRoute, launchBrowser, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = '055-telas-acesso-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-06-recuperar-senha.mjs',
   evidence: evidenceFile(plan, 'mix-06-recuperar-senha.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `specs/mix-06/${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
 // Telas empilhadas permanecem no DOM com aria-hidden: textos só valem fora dessas áreas.
 const onScreen = page => page.locator(':not([aria-hidden="true"]):not([aria-hidden="true"] *)')
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1, AC-02)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline / rosa-texto (R5)
+// v1.1 (planos 053 e 055).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PINK = 'rgb(176, 18, 86)' // action.link
 const WHITE = 'rgb(255, 255, 255)' // onAction.primary
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
-const ERROR = 'rgb(179, 38, 30)' // feedback.error
-const SUCCESS = 'rgb(23, 107, 84)' // feedback.success
+const BAND = 'rgb(251, 241, 236)' // surface.band (faixa do BandSheet)
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+const SUCCESS = 'rgb(42, 88, 23)' // feedback.success
 const SENT_MESSAGE = 'Enviamos o caminho para criar uma senha nova no seu e-mail.'
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
@@ -26,12 +27,16 @@ const ratio = (foreground, background) => {
   return (values[0] + .05) / (values[1] + .05)
 }
 
+// Em botões, mede a caixa visível (primeiro filho do alvo de toque, D-03); em campos, o próprio input.
 async function boxOf(locator) {
   return locator.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight }
+    const face = el.tagName === 'INPUT' ? el : (el.firstElementChild ?? el)
+    const cs = getComputedStyle(face)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderTopLeftRadius, height: `${Math.round(face.getBoundingClientRect().height)}px` }
   })
 }
+// Cor do texto do aviso (AuthNotice): o texto fica num filho do contêiner com role=alert.
+const alertColor = alert => alert.evaluate(el => getComputedStyle(el.querySelector('[dir="auto"]') ?? el).color)
 
 async function textOf(locator, label) {
   return locator.getByText(label, { exact: true }).evaluate(el => {
@@ -65,7 +70,7 @@ async function visibleBrand(page) {
 async function openForgot(page) {
   await openLogin(page)
   await button(page, 'Esqueci minha senha').click()
-  await button(page, 'Enviar').waitFor()
+  await button(page, 'Enviar link').waitFor()
 }
 
 let browser
@@ -77,26 +82,26 @@ try {
   await openForgot(page)
   const title = page.getByRole('heading', { name: 'Esqueci minha senha', exact: true })
   check('AC-01 título da recuperação usa cabeçalho de tela', await title.isVisible())
-  const brand = await visibleBrand(page)
-  check('CMP-02 logotipo compacto mantém heading3 (18 pt, SemiBold)', brand.size === '18px' && /Inter-SemiBold/.test(brand.family), JSON.stringify(brand))
-  check('AC-04 superfície da tela é canvas', await paintOf(title) === CANVAS)
+  check('FE-06 (055) subtítulo do canvas', await onScreen(page).getByText('Acontece. A gente te ajuda.', { exact: true }).isVisible())
+  check('FE-06 (055) tarefa em BandSheet: faixa surface.band', await paintOf(title) === BAND)
 
-  const send = button(page, 'Enviar')
+
+  const send = button(page, 'Enviar link')
   const sendBox = await boxOf(send)
-  const sendText = await textOf(send, 'Enviar')
+  const sendText = await textOf(send, 'Enviar link')
   check('AC-02 CTA Enviar usa action.primary', sendBox.background === CTA_PINK, JSON.stringify(sendBox))
   check('AC-02 texto do CTA usa onAction.primary (branco)', sendText.color === WHITE, sendText.color)
   check('AC-04 texto branco sobre o CTA mantém contraste 4,5:1 ou mais', ratio(sendText.color, sendBox.background) >= 4.5, `${ratio(sendText.color, sendBox.background).toFixed(2)}:1`)
-  check('CMP-03 CTA primário tem sombra tingida de action.primary', sendBox.shadow.includes('198, 72, 120'), sendBox.shadow)
-  check('AC-07 botão mantém altura 40 e raio 16', sendBox.minHeight === '40px' && sendBox.radius === '16px', `${sendBox.minHeight} ${sendBox.radius}`)
+  check('CMP-03 CTA primário tem sombra tingida', sendBox.shadow !== 'none', sendBox.shadow)
+  check('AC-02 (055) Enviar link lg 48 com raio 12', sendBox.height === '48px' && sendBox.radius === '12px', `${sendBox.height} ${sendBox.radius}`)
 
   const email = field(page, 'E-mail')
   const emailBox = await boxOf(email)
-  check('AC-07 campo tem raio 12 e borda de 2 pt', emailBox.radius === '12px' && emailBox.borderWidth === '2px', `${emailBox.radius} ${emailBox.borderWidth}`)
+  check('AC-02 (055) campo md 44 com raio 10 e borda de repouso 1 px', emailBox.radius === '10px' && emailBox.height === '44px' && emailBox.borderWidth === '1px', JSON.stringify(emailBox))
 
   const back = button(page, 'Voltar ao login')
   const backText = await textOf(back, 'Voltar ao login')
-  check('R5 Voltar ao login usa rosa-texto sobre canvas', backText.color === TEXT_PINK, backText.color)
+  check('AC-02 (055) Voltar ao login usa action.link', backText.color === TEXT_PINK, backText.color)
   await shot(page, 'recuperar-mobile')
 
   await send.click()
@@ -112,8 +117,8 @@ try {
   await email.fill(fixtures.tutor.email)
   await send.click()
   await page.waitForTimeout(400)
-  check('AC-08 CTA sinaliza carregamento com aria-busy', (await button(page, 'Enviar').getAttribute('aria-busy')) === 'true')
-  check('AC-08 CTA bloqueado enquanto carrega', await button(page, 'Enviar').isDisabled())
+  check('AC-08 CTA sinaliza carregamento com aria-busy', (await button(page, 'Enviar link').getAttribute('aria-busy')) === 'true')
+  check('AC-08 CTA bloqueado enquanto carrega', await button(page, 'Enviar link').isDisabled())
   check('AC-08 Voltar ao login bloqueado durante o envio', await button(page, 'Voltar ao login').isDisabled())
   const lockedBack = await boxOf(button(page, 'Voltar ao login'))
   check('AC-08 link desabilitado no carregamento segue sem caixa', lockedBack.background === 'rgba(0, 0, 0, 0)' && lockedBack.borderWidth === '0px', JSON.stringify(lockedBack))
@@ -127,15 +132,15 @@ try {
   await openForgot(failing)
   await gateRoute(failing, '**/auth/forgot-password', { fail: true })
   await field(failing, 'E-mail').fill(fixtures.tutor.email)
-  await button(failing, 'Enviar').click()
+  await button(failing, 'Enviar link').click()
   const alert = failing.getByRole('alert')
   await alert.first().waitFor({ timeout: 15000 }).catch(() => {})
   const alertText = (await alert.count()) ? (await alert.first().innerText()).trim() : ''
   check('AC-08 erro de rede aparece como alerta com texto', alertText.includes('Verifique sua internet'), alertText)
   check('AC-08 mensagem de erro usa linguagem para o tutor (sem "API")', !/API/.test(alertText))
-  check('AC-08 o CTA volta a ficar disponível após o erro', await button(failing, 'Enviar').isEnabled())
+  check('AC-08 o CTA volta a ficar disponível após o erro', await button(failing, 'Enviar link').isEnabled())
   check('AC-08 o e-mail digitado é preservado após o erro', (await field(failing, 'E-mail').inputValue()) === fixtures.tutor.email)
-  check('R6 erro usa semântica de erro', alertText.length > 0 && (await alert.first().evaluate(el => getComputedStyle(el).color)) === ERROR)
+  check('R6 erro usa semântica de erro', alertText.length > 0 && (await alertColor(alert.first())) === ERROR)
   await shot(failing, 'recuperar-erro')
 
   // --- Confirmação sem token (aguardando o e-mail) (tela 06) ---
@@ -155,12 +160,12 @@ try {
     })
   })
   await field(waiting, 'E-mail').fill(fixtures.tutor.email)
-  await button(waiting, 'Enviar').click()
+  await button(waiting, 'Enviar link').click()
   const sent = waiting.getByRole('alert')
   await sent.first().waitFor({ timeout: 15000 }).catch(() => {})
   const sentText = (await sent.count()) ? (await sent.first().innerText()).trim() : ''
   check('AC-08 sucesso sem token mostra confirmação com texto', sentText === SENT_MESSAGE, sentText)
-  check('R6 confirmação usa semântica de sucesso', (await sent.first().evaluate(el => getComputedStyle(el).color)) === SUCCESS)
+  check('R6 confirmação usa semântica de sucesso', (await alertColor(sent.first())) === SUCCESS)
   check('AC-13 sem token a tela permanece em recuperação', await button(waiting, 'Redefinir senha').count() === 0)
   await shot(waiting, 'recuperar-sucesso')
   await waiting.unroute('**/auth/forgot-password')

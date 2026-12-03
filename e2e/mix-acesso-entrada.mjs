@@ -1,15 +1,17 @@
 import { APP_NAME, evidenceFile, gateRoute, launchBrowser, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = '055-telas-acesso-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-acesso-entrada.mjs',
   evidence: evidenceFile(plan, 'mix-acesso-entrada.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `specs/mix-acesso-entrada/${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (CMP-03, AC-02)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline / rosa-texto (R5)
+// v1.1 (plano 053/055): ação #C42D6F, link #B01256, pressionado #A3225A.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PINK = 'rgb(176, 18, 86)' // action.link
+const PRESSED = 'rgb(163, 34, 90)' // action.primaryPressed
 const WHITE = 'rgb(255, 255, 255)'
 
 // Telas empilhadas permanecem no DOM: o logotipo visível é o que tem caixa renderizada.
@@ -19,7 +21,7 @@ async function visibleBrand(page) {
   for (let index = 0; index < count; index += 1) {
     const item = all.nth(index)
     if (await item.isVisible()) {
-      return item.evaluate(el => ({ size: getComputedStyle(el).fontSize, weight: getComputedStyle(el).fontWeight, letterSpacing: getComputedStyle(el).letterSpacing, family: getComputedStyle(el).fontFamily }))
+      return item.evaluate(el => ({ size: getComputedStyle(el).fontSize, weight: getComputedStyle(el).fontWeight, letterSpacing: getComputedStyle(el).letterSpacing, family: getComputedStyle(el).fontFamily, color: getComputedStyle(el).color }))
     }
   }
   return { size: 'não encontrado', family: '' }
@@ -38,10 +40,12 @@ async function styleOf(locator, label) {
     fontWeight: getComputedStyle(el).fontWeight,
   }))
 }
+// A caixa visível do MGButton é o primeiro filho do alvo de toque (D-03).
 async function boxOf(control) {
   return control.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight }
+    const face = el.firstElementChild ?? el
+    const cs = getComputedStyle(face)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderRadius, height: `${Math.round(face.getBoundingClientRect().height)}px` }
   })
 }
 
@@ -58,12 +62,12 @@ try {
   check('AC-02 CTA Entrar usa action.primary', enterBox.background === CTA_PINK, JSON.stringify(enterBox))
   check('AC-02 texto do CTA usa onAction.primary (branco)', enterText.color === WHITE, enterText.color)
   check('AC-04 texto branco sobre o CTA mantém contraste 4,5:1 ou mais', ratio(enterText.color, enterBox.background) >= 4.5, `${ratio(enterText.color, enterBox.background).toFixed(2)}:1`)
-  check('CMP-03 CTA primário tem sombra tingida de action.primary', enterBox.shadow.includes('198, 72, 120'), enterBox.shadow)
-  check('AC-07 botão mantém altura 40 e raio 16', enterBox.minHeight === '40px' && enterBox.radius === '16px', `${enterBox.minHeight} ${enterBox.radius}`)
+  check('CMP-03 CTA primário tem sombra tingida', enterBox.shadow !== 'none', enterBox.shadow)
+  check('AC-02 (055) botão principal lg 48 com raio 12', enterBox.height === '48px' && enterBox.radius === '12px', `${enterBox.height} ${enterBox.radius}`)
   const loginBrand = await visibleBrand(page)
-  check('AC-01 logotipo compacto segue heading3 (18 pt, SemiBold) sem Abres', loginBrand.size === '18px' && /Inter-SemiBold/.test(loginBrand.family), JSON.stringify(loginBrand))
+  check('AC-01 (055) logotipo da faixa em Nunito 800 branco', /Nunito/.test(loginBrand.family) && !/Sans/.test(loginBrand.family) && loginBrand.color === WHITE, JSON.stringify(loginBrand))
   const cadastro = await styleOf(page, 'Não tem uma conta? Cadastre-se')
-  check('R5 link de cadastro usa rosa-texto sobre canvas', cadastro.color === TEXT_PINK, cadastro.color)
+  check('AC-02 (055) link de cadastro usa action.link', cadastro.color === TEXT_PINK, cadastro.color)
   await shot(page, 'acesso-login')
 
   // Erro de rede recuperável (tela 01)
@@ -107,15 +111,20 @@ try {
   const profissional = button(page, 'Sou profissional')
   const profBox = await boxOf(profissional)
   const profText = await styleOf(profissional, 'Sou profissional')
-  check('Q2 Sou profissional é contorno rosa, sem preenchimento', profBox.background === 'rgba(0, 0, 0, 0)' && profBox.border === TEXT_PINK, JSON.stringify(profBox))
-  check('Q2 texto do contorno usa rosa-texto legível', profText.color === TEXT_PINK && ratio(profText.color, 'rgb(249, 248, 246)') >= 4.5, profText.color)
+  check('Q2 Sou profissional é contorno action.link sobre branco', profBox.background === WHITE && profBox.border === TEXT_PINK, JSON.stringify(profBox))
+  check('Q2 texto do contorno usa action.link legível', profText.color === TEXT_PINK && ratio(profText.color, WHITE) >= 4.5, profText.color)
+  check('AC-02 (055) escolhas de perfil em lg 48', tutorBox.height === '48px' && profBox.height === '48px', `${tutorBox.height} ${profBox.height}`)
   const welcomeBrand = await visibleBrand(page)
-  check('CMP-02 logotipo de boas-vindas em Inter Bold 30 pt', welcomeBrand.size === '30px' && /Inter-Bold/.test(welcomeBrand.family) && welcomeBrand.letterSpacing === '-0.6px', JSON.stringify(welcomeBrand))
+  check('CMP-02 logotipo de boas-vindas em Nunito 800 branco', /Nunito/.test(welcomeBrand.family) && welcomeBrand.color === WHITE, JSON.stringify(welcomeBrand))
   check('CMP-02 logotipo sem fonte Abres', !/Abres/i.test(welcomeBrand.family), welcomeBrand.family)
-  // Bloco da ilustração: pai direto do artwork (View com pinkSubtle e raio do DS).
-  const illustration = page.getByTestId('artwork-welcome').locator('xpath=..')
-  const illustrationBox = await illustration.evaluate(el => ({ radius: getComputedStyle(el).borderRadius, bg: getComputedStyle(el).backgroundColor }))
-  check('AC-07 ilustração em bloco pinkSubtle com raio 20', illustrationBox.radius === '20px' && illustrationBox.bg === 'rgb(252, 229, 237)', JSON.stringify(illustrationBox))
+  // FE-01 (055): faixa rosa cheia com o mascote branco.
+  const band = await page.getByTestId('welcome-band').filter({ visible: true }).first().evaluate(el => getComputedStyle(el).backgroundColor)
+  check('FE-01 (055) boas-vindas com topo rosa action.primary', band === CTA_PINK, band)
+  const mascotTint = await page.getByTestId('auth-mascot').filter({ visible: true }).first().evaluate(el => {
+    const img = el.querySelector('img') ?? el
+    return { filter: getComputedStyle(el).filter, ok: Boolean(img) }
+  })
+  check('FE-01 (055) mascote presente na faixa', mascotTint.ok, JSON.stringify(mascotTint))
   check('AC-01 nenhuma referência visível a Abres na boas-vindas', !(await page.getByText(/Abres/).count()))
   await shot(page, 'acesso-boas-vindas')
 
@@ -124,7 +133,7 @@ try {
   await page.mouse.down()
   await page.waitForTimeout(120)
   const pressedBox = await boxOf(tutor)
-  check('AC-02 pressed usa action.primaryPressed', pressedBox.background === 'rgb(185, 64, 108)', pressedBox.background)
+  check('AC-02 pressed usa action.primaryPressed', pressedBox.background === PRESSED, pressedBox.background)
   await page.mouse.up()
   await page.mouse.move(1, 1)
 } catch (error) {

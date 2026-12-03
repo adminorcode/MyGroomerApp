@@ -3,8 +3,9 @@ import path from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { evidenceFile, launchBrowser, openPage, openRegistrationWelcome, startRun } from './harness.mjs'
 
-const run = startRun({ command: 'node e2e/document-mask.mjs', evidence: evidenceFile('010-groomer-registration/document-mask', 'document-mask.log') })
-const shots = path.dirname(evidenceFile('010-groomer-registration/document-mask', 'ui-review/placeholder'))
+const plan = '055-telas-acesso-v11'
+const run = startRun({ command: 'node e2e/document-mask.mjs', evidence: evidenceFile(plan, 'document-mask.log') })
+const shots = path.dirname(evidenceFile(plan, 'specs/document-mask/placeholder'))
 mkdirSync(shots, { recursive: true })
 const { check } = run
 let browser
@@ -61,13 +62,20 @@ try {
   await field('CPF / CNPJ').press('Backspace')
   check('DM-03 seleção total permite limpar o campo', await valueIs(''))
   await field('CPF / CNPJ').fill('11222333000181')
-  await button('Salvar e sair').click()
+  // Plano 055: o rascunho do passo 1 sai pelo link "Salvar e terminar depois" (modo draft).
+  await page.getByRole('link', { name: 'Salvar e terminar depois', exact: true }).click()
   await button('Sou profissional').waitFor()
   await openRegistrationWelcome(page)
   await button('Sou profissional').click()
   check('DM-04 rascunho recuperado mantém a máscara', await valueIs('11.222.333/0001-81'))
   await field('Nome completo').fill('Profissional Máscara')
-  await field('Telefone').fill('(11) 98765-4321')
+  await field('Telefone').pressSequentially('11987654321', { delay: 15 })
+  check('PM-01 telefone ganha parênteses, espaço e hífen ao digitar', await field('Telefone').inputValue() === '(11) 98765-4321')
+  await field('Telefone').evaluate(el => { el.focus(); el.setSelectionRange(11, 11); el.dispatchEvent(new Event('select', { bubbles: true })) })
+  await field('Telefone').press('Backspace')
+  check('PM-02 Backspace sobre o hífen apaga o dígito anterior', await field('Telefone').inputValue() === '(11) 9876-4321', await field('Telefone').inputValue())
+  await field('Telefone').fill('+55 (11) 98765-4321')
+  check('PM-03 colar com +55 e máscara não duplica pontuação', await field('Telefone').inputValue() === '(11) 98765-4321', await field('Telefone').inputValue())
   await field('E-mail').fill('document-mask@mygroomer.test')
   await field('Experiência').fill('Atendimento domiciliar há cinco anos.')
   await field('Certificações').fill('Curso profissional de banho e tosa.')
@@ -81,6 +89,7 @@ try {
   await button('Continuar').click()
   await page.getByText('Envio simulado para conferir a máscara.', { exact: true }).waitFor()
   check('DM-04 API recebe somente quatorze números', sent?.registration.document === '11222333000181')
+  check('PM-04 API recebe o telefone em E.164, só dígitos', sent?.phone_number === '+5511987654321', JSON.stringify(sent?.phone_number))
   await page.setViewportSize({ width: 1440, height: 900 })
   await field('CPF / CNPJ').scrollIntoViewIfNeeded()
   await capture('03-cnpj-desktop')

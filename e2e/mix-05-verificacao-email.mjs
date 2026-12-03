@@ -1,20 +1,23 @@
 import { appUrl, evidenceFile, gateRoute, launchBrowser, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = '055-telas-acesso-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-05-verificacao-email.mjs',
   evidence: evidenceFile(plan, 'mix-05-verificacao-email.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `specs/mix-05/${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (ícone de e-mail, R2)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline / rosa-texto (R5)
-const PINK_SUBTLE = 'rgb(252, 229, 237)' // surface.pinkSubtle (bloco do ícone de estado)
-const SUCCESS = 'rgb(23, 107, 84)' // feedback.success (R6, estado de sucesso com texto)
-const ERROR = 'rgb(179, 38, 30)' // feedback.error
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
-const SECONDARY = 'rgb(96, 118, 122)' // text.secondary
+// v1.1 (planos 053 e 055): marco com faixa rosa e texto branco.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary (faixa do marco)
+const TEXT_PINK = 'rgb(176, 18, 86)' // action.link
+const WHITE = 'rgb(255, 255, 255)' // text.inverse e folha
+const SUPPORT_SUBTLE = 'rgb(207, 234, 232)' // surface.supportSubtle (bloco "Confira seu e-mail")
+const SUPPORT_STRONG = 'rgb(0, 98, 95)' // support.strong (ícone de e-mail)
+const BAND = 'rgb(251, 241, 236)' // surface.band (bloco do carregamento)
+const SUCCESS = 'rgb(42, 88, 23)' // feedback.success
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+const INK = 'rgb(73, 47, 53)' // text.primary
 const NETWORK_ERROR = 'Não foi possível conectar. Verifique sua internet e tente novamente.'
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
@@ -41,6 +44,14 @@ async function styleOf(locator, label) {
   }))
 }
 
+async function paintOf(locator) {
+  return (await visible(locator)).evaluate(el => {
+    let node = el
+    while (node && ['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(node).backgroundColor)) node = node.parentElement
+    return node ? getComputedStyle(node).backgroundColor : 'nenhuma'
+  })
+}
+
 async function iconBlockOf(page) {
   const block = await visible(page.getByTestId('verify-email-status'))
   return block.evaluate(el => ({
@@ -64,12 +75,16 @@ try {
   await openVerify(page)
   await (await visible(page.getByText('Confira seu e-mail', { exact: true }))).waitFor({ timeout: 90000 })
   const heading = await styleOf(page, 'Confira seu e-mail')
-  check('AC-02 título de confirmação em texto primário', heading.color === 'rgb(37, 61, 66)', heading.color)
+  check('FE-05 título do marco em branco', heading.color === WHITE, heading.color)
+  check('FE-05 faixa rosa action.primary na verificação', await paintOf(page.getByText('Confira seu e-mail', { exact: true })) === CTA_PINK)
+  check('FE-05 subtítulo "Conta criada. Falta só um passo."', await (await visible(page.getByText('Conta criada. Falta só um passo.', { exact: true }))).isVisible())
+  check('AC-04 branco sobre a faixa mantém 4,5:1', ratio(WHITE, CTA_PINK) >= 4.5)
   const waiting = await iconBlockOf(page)
-  check('R2 ícone de estado em bloco pinkSubtle', waiting.background === PINK_SUBTLE && waiting.radius === '20px', JSON.stringify(waiting))
-  check('R2 ícone de e-mail em action.primary', waiting.stroke === CTA_PINK, waiting.stroke)
+  check('FE-05 aviso em surface.supportSubtle com raio 12', waiting.background === SUPPORT_SUBTLE && waiting.radius === '12px', JSON.stringify(waiting))
+  check('FE-05 ícone de e-mail em support.strong', waiting.stroke === SUPPORT_STRONG, waiting.stroke)
   const body = await styleOf(page, 'Enviamos um link de verificação para o seu e-mail. Toque nele para confirmar a conta.')
-  check('AC-04 texto de apoio secundário sobre canvas mantém 4,5:1', body.color === SECONDARY && ratio(body.color, CANVAS) >= 4.5, body.color)
+  check('AC-04 texto do aviso mantém 4,5:1', body.color === INK && ratio(body.color, SUPPORT_SUBTLE) >= 4.5, body.color)
+  check('FE-05 Voltar ao login disponível enquanto aguarda', await (await visible(button(page, 'Voltar ao login'))).isVisible())
   check('R4 sem faixa teal no cabeçalho da verificação', await page.evaluate(() => !Array.from(document.querySelectorAll('div')).some(el => getComputedStyle(el).backgroundColor === 'rgb(22, 125, 131)' && el.getBoundingClientRect().top < 160 && el.getBoundingClientRect().height > 20)))
   await shot(page, 'verificacao-aguardando')
 
@@ -80,7 +95,8 @@ try {
   await (await visible(slow.getByText('Verificando seu e-mail...', { exact: true }))).waitFor({ timeout: 90000 })
   const pending = await iconBlockOf(slow)
   check('AC-08 carregamento mostra indicador acessível e texto', pending.spinner === 'sim' && await slow.getByText('Verificando seu e-mail...', { exact: true }).isVisible())
-  check('R2 bloco do indicador de carregamento em pinkSubtle', pending.background === PINK_SUBTLE, pending.background)
+  check('FE-05 bloco do carregamento em surface.band', pending.background === BAND, pending.background)
+  check('FE-05 faixa rosa durante a verificação', await paintOf(slow.getByText('Quase lá', { exact: true })) === CTA_PINK)
   await shot(slow, 'verificacao-carregando')
 
   // --- Erro de rede recuperável com ação de retorno ---
@@ -94,7 +110,7 @@ try {
   const backLink = await visible(button(failing, 'Voltar ao login'))
   check('AC-08 erro mantém a ação Voltar ao login', await backLink.isVisible())
   const backText = await styleOf(button(failing, 'Voltar ao login'), 'Voltar ao login')
-  check('R1 ação secundária do erro em rosa-texto', backText.color === TEXT_PINK, backText.color)
+  check('R1 ação secundária do erro em action.link', backText.color === TEXT_PINK, backText.color)
   await shot(failing, 'verificacao-erro')
   await backLink.click()
   check('AC-08 Voltar ao login leva para o login', await (await visible(button(failing, 'Entrar'))).waitFor({ timeout: 20000 }).then(() => true).catch(() => false))
@@ -112,12 +128,12 @@ try {
   await openVerify(success, '?token=token-simulado')
   await (await visible(success.getByText('E-mail verificado!', { exact: true }))).waitFor({ timeout: 20000 })
   const successTitle = await styleOf(success, 'E-mail verificado!')
-  check('R6 título de sucesso com texto primário', successTitle.color === 'rgb(37, 61, 66)', successTitle.color)
+  check('FE-05 título de sucesso em branco sobre a faixa rosa', successTitle.color === WHITE && await paintOf(success.getByText('E-mail verificado!', { exact: true })) === CTA_PINK, successTitle.color)
   const done = await iconBlockOf(success)
   check('R6 ícone de sucesso em feedback.success', done.stroke === SUCCESS, done.stroke)
   check('R6 texto de sucesso acompanha o ícone', await success.getByText('Sua conta está pronta. Você já pode entrar.', { exact: true }).isVisible())
   await shot(success, 'verificacao-sucesso')
-  check('AC-08 sucesso retorna ao login', await (await visible(button(success, 'Entrar'))).waitFor({ timeout: 15000 }).then(() => true).catch(() => false))
+  check('AC-08 sucesso retorna ao login', await success.getByRole('textbox', { name: 'E-mail', exact: true }).waitFor({ timeout: 15000 }).then(() => true).catch(() => false))
 } catch (error) {
   run.fail(error)
 } finally {

@@ -16,7 +16,7 @@ const password = 'LocalTest#2026'
 const nextPassword = 'LocalTest#2027'
 const session = startRun({
   command: 'node e2e/tutor-access.mjs',
-  evidence: evidenceFile('003-tutor-access', 'tutor-access.log'),
+  evidence: evidenceFile('055-telas-acesso-v11', 'tutor-access.log'),
 })
 const { check } = session
 
@@ -30,7 +30,7 @@ async function openWelcome(page) {
 
 async function welcomeVisible(page, label) {
   const body = await textOf(page)
-  check(`${label} boas-vindas`, body.includes(APP_NAME) && body.includes('O cuidado que seu pet merece, pertinho de você.') && body.includes('Sou tutor') && body.includes('Sou profissional'))
+  check(`${label} boas-vindas`, body.includes(APP_NAME) && body.includes('O cuidado que seu pet merece, pertinho de você') && body.includes('Sou tutor') && body.includes('Sou profissional'))
   const titleColor = await page.getByText(APP_NAME, { exact: true }).and(page.locator(':not([aria-hidden="true"] *)')).evaluate((element) => getComputedStyle(element).color)
   const background = await page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor)
   check(`${label} texto visível`, titleColor !== background && titleColor !== 'rgba(0, 0, 0, 0)')
@@ -38,7 +38,7 @@ async function welcomeVisible(page, label) {
 
 async function run() {
   const database = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do ambiente local')
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) throw new Error('Recusando banco fora do ambiente local')
   localDatabase = true
   browser = await launchBrowser()
 
@@ -46,7 +46,7 @@ async function run() {
   await openWelcome(mobile)
   await welcomeVisible(mobile, 'celular claro')
   await mobile.getByRole('button', { name: 'Sou profissional' }).click()
-  await mobile.getByText('Cadastro profissional', { exact: true }).first().waitFor()
+  await mobile.getByText('Passo 1 de 5 · Cadastro', { exact: true }).first().waitFor()
   let body = await textOf(mobile)
   check('AC-01 profissional abre G02', await mobile.getByRole('textbox', { name: 'CPF / CNPJ', exact: true }).count() === 1 && !body.includes('Forma de repasse'))
   await mobile.getByRole('button', { name: 'Voltar', exact: true }).click()
@@ -102,12 +102,12 @@ async function run() {
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor({ timeout: 20000 })
   await page.getByText('Esqueci minha senha', { exact: true }).click()
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email)
-  await page.getByRole('button', { name: 'Enviar' }).click()
+  await page.getByRole('button', { name: 'Enviar link' }).click()
   await page.getByRole('button', { name: 'Redefinir senha' }).waitFor({ timeout: 20000 })
   await page.getByRole('textbox', { name: 'Nova senha' }).fill(nextPassword)
   await page.getByRole('button', { name: 'Redefinir senha' }).click()
-  await page.getByText('Senha redefinida com sucesso').waitFor({ timeout: 20000 })
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await page.getByText('Senha redefinida', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Ir para o login', exact: true }).click()
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(password)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()

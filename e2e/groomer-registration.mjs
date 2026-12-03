@@ -4,16 +4,16 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import crypto from 'node:crypto'
-import { appUrl, evidenceFile, gateRoute, launchBrowser, openPage, openRegistrationWelcome, startRun } from './harness.mjs'
+import { apiUrl, appUrl, evidenceFile, gateRoute, launchBrowser, openPage, openRegistrationWelcome, startRun } from './harness.mjs'
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
 require(path.join(apiRoot, 'node_modules/dotenv')).config({ path: path.join(apiRoot, '.env'), quiet: true })
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const session = startRun({ command: 'node e2e/groomer-registration.mjs', evidence: evidenceFile('010-groomer-registration', 'groomer-registration.log') })
+const session = startRun({ command: 'node e2e/groomer-registration.mjs', evidence: evidenceFile('055-telas-acesso-v11', 'groomer-registration.log') })
 const { check } = session
-const shots = path.dirname(evidenceFile('010-groomer-registration', 'ui-review/placeholder'))
+const shots = path.dirname(evidenceFile('055-telas-acesso-v11', 'specs/groomer-registration/placeholder'))
 mkdirSync(shots, { recursive: true })
 const suffix = crypto.randomUUID()
 const email = `g02-${suffix}@mygroomer.test`
@@ -29,7 +29,7 @@ let currentPage
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
 async function shot(page, name) { await saveScreenshot(page, path.join(shots, `${name}.png`), { fullPage: true }) }
 async function request(route, method = 'GET', body, token) {
-  const response = await fetch(`http://127.0.0.1:3000/api/v1${route}`, {
+  const response = await fetch(`${apiUrl}/api/v1${route}`, {
     method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30000),
   })
@@ -79,8 +79,8 @@ async function verifyContrast(locator) {
 
 async function run() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do ambiente local')
-  for (const url of ['http://localhost:3000/health', appUrl]) if (!(await fetch(url)).ok) throw new Error(`Servidor indisponível: ${url}`)
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) throw new Error('Recusando banco fora do ambiente local')
+  for (const url of [`${apiUrl}/health`, appUrl]) if (!(await fetch(url)).ok) throw new Error(`Servidor indisponível: ${url}`)
   await pool.query('INSERT INTO professional_types(id,name,is_active) VALUES ($1,$2,true),($3,$4,false)', [types[0], typeName, types[1], inactiveName])
   const catalog = await request('/professional-types/public')
   if (catalog.status !== 200) throw new Error(JSON.stringify(catalog))
@@ -140,7 +140,7 @@ async function run() {
   await page.getByRole('button', { name: /Remover curso.jpg/ }).waitFor({ timeout: 10000 })
   check('AC-03 três formatos aceitos', await page.getByRole('button', { name: /Remover (certificado.pdf|evidencia.png|curso.jpg)/ }).count() === 3)
   await shot(page, '04-attachments-mobile')
-  await page.getByRole('button', { name: 'Salvar e sair', exact: true }).click()
+  await page.getByRole('link', { name: 'Salvar e terminar depois', exact: true }).click()
   await page.getByRole('button', { name: 'Sou profissional' }).waitFor()
   check('AC-04 rascunho público sai do assistente', await page.getByRole('button', { name: 'Sou tutor' }).isVisible())
   await page.unroute('**/professional-types/public')
@@ -148,7 +148,7 @@ async function run() {
   await openRegistrationWelcome(page)
   await page.getByRole('button', { name: 'Sou profissional' }).click()
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Salvar e sair', exact: true }).click()
+  await page.getByRole('link', { name: 'Salvar e terminar depois', exact: true }).click()
   await page.getByRole('button', { name: 'Sou profissional' }).waitFor()
   await page.unroute('**/professional-types/public')
   await openRegistrationWelcome(page)
@@ -171,7 +171,7 @@ async function run() {
   await page.getByText(/Sua conta já foi criada para/).waitFor({ timeout: 20000 })
   await page.getByText(/Não foi possível conectar/).waitFor({ timeout: 15000 })
   check('AC-04 falha pós-cadastro informa recuperação e fixa email', !(await field(page, 'E-mail').isEditable()))
-  await page.getByRole('button', { name: 'Salvar e sair', exact: true }).click()
+  await page.getByRole('link', { name: 'Salvar e terminar depois', exact: true }).click()
   await page.getByRole('button', { name: 'Sou profissional' }).waitFor()
   await openRegistrationWelcome(page)
   await page.getByRole('button', { name: 'Sou profissional' }).click()
@@ -272,17 +272,19 @@ async function run() {
       }
     }
   })
-  await desktop.getByRole('button', { name: 'Salvar e sair', exact: true }).scrollIntoViewIfNeeded()
+  // Plano 055: o rascunho do passo 1 é o link "Salvar e terminar depois" do StepFooter.
+  const draftLink = desktop.getByRole('link', { name: 'Salvar e terminar depois', exact: true })
+  await draftLink.scrollIntoViewIfNeeded()
   await shot(desktop, '11-narrow-text200')
-  const textBox = await desktop.getByRole('button', { name: 'Salvar e sair', exact: true }).boundingBox()
-  check('UI fonte200 CTA mantém conteúdo', textBox.x >= 0 && textBox.x + textBox.width <= 321 && textBox.height >= 48)
-  for (const label of ['Salvar e sair', 'Continuar']) {
+  const textBox = await draftLink.boundingBox()
+  check('UI fonte200 link de rascunho mantém conteúdo', textBox.x >= 0 && textBox.x + textBox.width <= 321 && textBox.height >= 44)
+  for (const label of ['Continuar']) {
     const buttonBounds = await desktop.getByRole('button', { name: label, exact: true }).boundingBox()
     const labelBounds = await desktop.getByRole('button', { name: label, exact: true }).getByText(label, { exact: true }).boundingBox()
     check(`UI fonte200 ${label} sem texto sobreposto`, labelBounds.x >= buttonBounds.x && labelBounds.x + labelBounds.width <= buttonBounds.x + buttonBounds.width + 1)
   }
   const touch = await desktop.getByRole('button', { name: 'Voltar', exact: true }).boundingBox()
-  check('UI voltar tem alvo48', touch.width >= 48 && touch.height >= 48)
+  check('UI voltar tem alvo de 44 (D-03)', touch.width >= 44 && touch.height >= 44)
 }
 
 try { await run() } catch (error) {
