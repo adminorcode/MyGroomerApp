@@ -267,7 +267,8 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                     scrollEventThrottle={16}
                 >
                     <MGText variant="label" style={{ marginBottom: theme.space[1] }}>Endereço do atendimento</MGText>
-                    <View style={[styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: chosen ? theme.colors.border.control : theme.colors.border.subtle, borderRadius: chosen ? theme.radius.md : theme.radius.lg }]}>
+                    {/* Endereço escolhido é texto com ação "Trocar", não campo: sem borda nem fundo de input. */}
+                    <View style={chosen ? styles.addressPlain : [styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.subtle, borderRadius: theme.radius.lg }]}>
                         {chosen ? (
                             <>
                                 <View style={styles.addressRow}>
@@ -573,6 +574,7 @@ const styles = StyleSheet.create({
     headerText: { flex: 1, gap: space[1] },
     scroll: { paddingBottom: space[6] },
     addressCard: { borderWidth: 1, paddingHorizontal: space[3], paddingVertical: space[0.5], marginBottom: space[3] },
+    addressPlain: { marginBottom: space[3] },
     countRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space[3] },
     addressRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
     addressText: { flex: 1 },
