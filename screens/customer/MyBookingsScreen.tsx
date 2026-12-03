@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { View, ActivityIndicator, FlatList, StyleSheet } from 'react-native'
+import { View, ActivityIndicator, SectionList, StyleSheet, Pressable } from 'react-native'
 import ScreenContainer from '../../components/shared/ScreenContainer'
 import ScreenHeader from '../../components/shared/ScreenHeader'
 import { BookingsStackParamList } from '../../navigation/types'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useGetBookings } from '../../hooks/useBooking'
 import BookingStatusFilter from '../../components/shared/BookingStatusFilter'
-import { BookingStatus } from '../../types/booking.types'
-import { MGAvatar, MGCard, MGEmptyState, MGErrorState, MGIcon, MGText } from '../../design-system/components'
+import { Booking, BookingStatus } from '../../types/booking.types'
+import { MGEmptyState, MGErrorState, MGIcon, MGText } from '../../design-system/components'
+import MGArtwork from '../../design-system/components/MGArtwork'
 import BookingStatusBadge from '../../design-system/patterns/BookingStatusBadge'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { spacing } from '../../design-system/tokens'
+import { space } from '../../design-system/tokens'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatMoney } from '../../utils/formatMoney'
 
@@ -20,10 +21,30 @@ type Props = {
     navigation: MyBookingsScreenNavigationProp
 }
 
+const CLOSED = new Set<BookingStatus>([BookingStatus.COMPLETED, BookingStatus.CANCELLED])
+
+/** v1.1 (plano 056): "Próximos" e "Anteriores", mantendo a ordem da API dentro de cada grupo. */
+function groupBookings(bookings: Booking[]) {
+    const upcoming: Booking[] = []
+    const previous: Booking[] = []
+    for (const booking of bookings) {
+        // Em aberto (aguardando, confirmado, a caminho, em andamento) fica em "Próximos"; concluído e cancelado, em "Anteriores".
+        const past = CLOSED.has(booking.booking_status)
+        ;(past ? previous : upcoming).push(booking)
+    }
+    return [
+        ...(upcoming.length ? [{ title: 'Próximos', data: upcoming }] : []),
+        ...(previous.length ? [{ title: 'Anteriores', data: previous }] : []),
+    ]
+}
+
 export default function MyBookingsScreen({navigation}: Props) {
     const { colors } = useMGTheme()
     const [statusFilter, setStatusFilter] = useState<BookingStatus | undefined>(undefined)
     const {data:bookings, isLoading, isError, refetch} = useGetBookings(statusFilter)
+    // Mesmo destino da busca do Início: aba Início, tela TutorSearch.
+    const openSearch = () => (navigation.getParent() as unknown as { navigate: (name: string, params: object) => void } | undefined)
+        ?.navigate('HomeTab', { screen: 'TutorSearch' })
 
   return (
     <ScreenContainer>
@@ -44,60 +65,46 @@ export default function MyBookingsScreen({navigation}: Props) {
               <MGErrorState message="Não foi possível carregar os agendamentos." onRetry={() => { void refetch() }} />
             </View>
         ) : (
-            <FlatList
-            data={bookings}
+            <SectionList
+            sections={groupBookings(bookings ?? [])}
             style={styles.list}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
+            stickySectionHeadersEnabled={false}
+            renderSectionHeader={({ section }) => (
+                <MGText variant="caption" caps color="secondary" accessibilityRole="header" style={styles.sectionTitle}>
+                    {section.title}
+                </MGText>
+            )}
             renderItem={({ item }) => (
-                <MGCard onPress={() => navigation.navigate('BookingDetail', {
-                    bookingId: item.id,
-                })}>
-                    <View style={styles.row}>
-                        <View style={styles.content}>
-                            <View style={styles.titleRow}>
-                                <MGText variant="title" numberOfLines={2} style={styles.serviceName}>
-                                    {item.service_name}
-                                </MGText>
-                                <BookingStatusBadge status={item.booking_status} />
-                            </View>
-                            <View style={styles.providerRow}>
-                                <MGAvatar name={item.provider_name} tone="teal" size={28} />
-                                <MGText variant="bodySmall" color="secondary" numberOfLines={1} style={styles.flex}>
-                                    {`por ${item.provider_name}`}
-                                </MGText>
-                            </View>
-                            {item.price != null ? (
-                                <MGText variant="numeric" color="money">
-                                    {formatMoney(item.price)}
-                                </MGText>
-                            ) : null}
-                            <View style={styles.infoRow}>
-                                <MGIcon name="calendar-days" size={16} color={colors.text.secondary} />
-                                <MGText variant="bodySmall" color="secondary" numberOfLines={1} style={styles.flex}>
-                                    {formatDateTime(item.scheduled_at)}
-                                </MGText>
-                            </View>
-                            <View style={styles.infoRow}>
-                                <MGIcon name="map-pin" size={16} color={colors.brand.teal} />
-                                <MGText variant="bodySmall" color="secondary" numberOfLines={2} style={styles.flex}>
-                                    {item.customer_location}
-                                </MGText>
-                            </View>
-                        </View>
-                        <MGIcon name="chevron-right" size={20} color={colors.text.secondary} />
-                    </View>
-                </MGCard>
+                <BookingListCard
+                    booking={item}
+                    onPress={() => navigation.navigate('BookingDetail', { bookingId: item.id })}
+                    onReview={() => navigation.navigate('ReviewBooking', {
+                        bookingId: item.id,
+                        serviceName: item.service_name,
+                        providerName: item.provider_name,
+                    })}
+                />
             )}
             ListEmptyComponent={
-                <MGEmptyState
-                  title={statusFilter ? 'Nenhum agendamento' : 'Sem agendamentos'}
-                  description={
-                    statusFilter
-                      ? 'Nenhum agendamento com este filtro'
-                      : 'Você ainda não agendou um serviço'
-                  }
-                />
+                <View style={styles.empty}>
+                    <MGEmptyState
+                      illustration={statusFilter ? undefined : (
+                        <View style={[styles.emptyArt, { backgroundColor: colors.surface.band }]}>
+                            <MGArtwork name="puppy" width={96} height={96} />
+                        </View>
+                      )}
+                      title={statusFilter ? 'Nenhum agendamento' : 'Nenhum agendamento ainda'}
+                      description={
+                        statusFilter
+                          ? 'Nenhum agendamento com este filtro'
+                          : 'Quando você solicitar um atendimento, ele aparece aqui com o status.'
+                      }
+                      actionLabel={statusFilter ? undefined : 'Buscar profissionais'}
+                      onAction={statusFilter ? undefined : openSearch}
+                    />
+                </View>
             }
             keyExtractor={(item) => item.id}
             />
@@ -106,52 +113,122 @@ export default function MyBookingsScreen({navigation}: Props) {
   )
 }
 
+/** Cartão do agendamento: serviço e status, profissional e pet, data, local e valor; "Avaliar" nos concluídos sem nota. */
+function BookingListCard({ booking, onPress, onReview }: { booking: Booking, onPress: () => void, onReview: () => void }) {
+    const { colors, radius, fonts } = useMGTheme()
+    const canReview = booking.booking_status === BookingStatus.COMPLETED && !booking.review_id
+    const who = [`com ${booking.provider_name}`, booking.pet_name].filter(Boolean).join(' · ')
+
+    return (
+        <View style={[styles.card, { borderRadius: radius.lg, borderColor: colors.border.subtle, backgroundColor: colors.surface.default }]}>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${booking.service_name}, ${who}. ${formatDateTime(booking.scheduled_at)}. ${booking.customer_location}`}
+                onPress={onPress}
+                style={({ pressed }) => [styles.cardBody, { borderRadius: radius.lg, backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
+            >
+                <View style={styles.titleRow}>
+                    <MGText variant="title" numberOfLines={2} style={[styles.serviceName, { fontFamily: fonts.extrabold, fontWeight: 'normal' }]}>
+                        {booking.service_name}
+                    </MGText>
+                    <BookingStatusBadge status={booking.booking_status} />
+                </View>
+                <MGText variant="bodySmall" color="secondary" numberOfLines={1}>{who}</MGText>
+                <View style={styles.infoRow}>
+                    <MGIcon name="calendar-days" size={16} color={colors.text.secondary} />
+                    <MGText variant="bodySmall" numberOfLines={1} style={styles.flex}>
+                        {formatDateTime(booking.scheduled_at)}
+                    </MGText>
+                </View>
+                <View style={styles.infoRow}>
+                    <MGIcon name="map-pin" size={16} color={colors.text.secondary} />
+                    <MGText variant="bodySmall" numberOfLines={1} style={styles.flex}>
+                        {booking.customer_location}
+                    </MGText>
+                    {booking.price != null ? (
+                        <MGText variant="subheading" color="support" style={{ fontFamily: fonts.display }}>
+                            {formatMoney(booking.price)}
+                        </MGText>
+                    ) : null}
+                </View>
+            </Pressable>
+            {canReview ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Avaliar atendimento: ${booking.service_name}`}
+                    onPress={onReview}
+                    style={({ pressed }) => [styles.reviewLink, { borderTopColor: colors.border.subtle, backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
+                >
+                    <MGIcon name="star" size={16} color={colors.action.link} />
+                    <MGText variant="label" color="link">Avaliar atendimento</MGText>
+                </Pressable>
+            ) : null}
+        </View>
+    )
+}
+
 const styles = StyleSheet.create({
     list: {
       flex: 1,
     },
     listContent: {
       flexGrow: 1,
-      gap: spacing.sm,
-      paddingBottom: spacing.xl,
+      gap: space[3],
+      paddingBottom: space[6],
+    },
+    sectionTitle: {
+      marginTop: space[2],
     },
     centered: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: spacing.lg,
-      gap: spacing.sm,
+      paddingHorizontal: space[5],
+      gap: space[2],
     },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    content: {
+    empty: {
       flex: 1,
-      minWidth: 0,
-      gap: spacing.xs,
+      justifyContent: 'center',
+    },
+    emptyArt: {
+      width: 120,
+      height: 120,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'center',
+    },
+    card: {
+      borderWidth: 1,
+      overflow: 'hidden',
+    },
+    cardBody: {
+      padding: space[4],
+      gap: space[1],
     },
     titleRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: spacing.sm,
+      gap: space[2],
     },
     serviceName: {
       flex: 1,
       minWidth: 80,
     },
-    providerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
     infoRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: space[2],
+    },
+    reviewLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[2],
+      minHeight: 44,
+      paddingHorizontal: space[4],
+      borderTopWidth: 1,
     },
     flex: {
       flex: 1,

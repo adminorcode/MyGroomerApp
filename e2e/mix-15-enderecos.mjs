@@ -3,9 +3,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const LIST = '**/api/v1/customer-addresses**'
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1, AC-02)
+// v1.1 (plano 056, quadros T-Addresses): ação #C42D6F, ícones e selo em text.primary.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
 const WHITE = 'rgb(255, 255, 255)'
 
 const run = startRun({
@@ -23,7 +25,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
 function assertLocalE2eDatabase() {
   const database = new URL(process.env.DATABASE_URL || 'http://invalido')
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) {
     throw new Error('Recusando banco fora de mygroomer_e2e')
   }
 }
@@ -57,8 +59,10 @@ async function openAddresses(page) {
 
 async function buttonStyle(button, text) {
   const box = await button.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, minHeight: cs.minHeight, radius: cs.borderRadius }
+    const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+    const target = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+    const cs = getComputedStyle(target)
+    return { background: cs.backgroundColor, height: target.getBoundingClientRect().height, radius: cs.borderRadius }
   })
   const color = await button.getByText(text, { exact: true }).first().evaluate(el => getComputedStyle(el).color)
   return { ...box, color }
@@ -77,7 +81,7 @@ function iconStroke(svg) {
 }
 
 async function createAddress(page, { label, query }) {
-  const chip = await visibleLast(page.getByRole('button', { name: label, exact: true }))
+  const chip = await visibleLast(page.getByRole('radio', { name: label, exact: true }))
   await chip.click()
   const field = await visibleLast(page.getByRole('combobox', { name: 'Endereço', exact: true }))
   const pending = page.waitForResponse(response => response.url().includes('/service-location/autocomplete'))
@@ -123,7 +127,7 @@ try {
   const emptyCta = await visibleLast(page.getByRole('button', { name: 'Cadastrar endereço', exact: true }))
   const emptyStyle = await buttonStyle(emptyCta, 'Cadastrar endereço')
   check('AC-02 Cadastrar endereço usa action.primary com texto branco', emptyStyle.background === CTA_PINK && emptyStyle.color === WHITE, JSON.stringify(emptyStyle))
-  check('AC-07 botão Cadastrar endereço mantém altura 40 e raio 16', emptyStyle.minHeight === '40px' && emptyStyle.radius === '16px', JSON.stringify(emptyStyle))
+  check('v1.1 botão Cadastrar endereço com altura de 44 ou mais e raio 10 ou 12', emptyStyle.height >= 44 && ['10px', '12px'].includes(emptyStyle.radius), JSON.stringify(emptyStyle))
   await shot(page, 'endereco-vazio')
 
   // Primeiro endereço (padrão) pelo formulário da tela 16.
@@ -131,13 +135,23 @@ try {
   await createAddress(page, { label: 'Casa', query: 'Avenida Paulista, São Paulo' })
 
   const casaCard = await visibleLast(page.getByRole('button', { name: /^Casa\..*Padrão$/ }))
-  const casaSurface = await casaCard.locator('xpath=./div').first().evaluate(el => {
-    const cs = getComputedStyle(el)
+  const casaSurface = await casaCard.evaluate(el => {
+    const node = [el, ...el.querySelectorAll('*')].find(child => getComputedStyle(child).borderTopWidth === '1px')
+    const cs = getComputedStyle(node ?? el)
     return { background: cs.backgroundColor, border: cs.borderTopWidth, radius: cs.borderRadius }
   })
-  check('AC-07 cartão de endereço usa raio 16, borda 1 e fundo branco', casaSurface.radius === '16px' && casaSurface.border === '1px' && casaSurface.background === WHITE, JSON.stringify(casaSurface))
+  check('v1.1 cartão de endereço usa raio 12, borda 1 e fundo branco', casaSurface.radius === '12px' && casaSurface.border === '1px' && casaSurface.background === WHITE, JSON.stringify(casaSurface))
   const casaIcon = await iconStroke(casaCard.locator('svg').first())
-  check('R2 ícone do endereço de casa usa rosa de ação', casaIcon === CTA_PINK, casaIcon)
+  check('AC-04 ícone do endereço de casa em text.primary', casaIcon === TEXT_PRIMARY, casaIcon)
+  const badge = await visibleLast(page.getByText('Padrão', { exact: true }))
+  const badgeStyle = await badge.evaluate(el => {
+    let node = el
+    while (node && getComputedStyle(node).borderTopWidth === '0px') node = node.parentElement
+    const cs = getComputedStyle(node ?? el)
+    return { background: cs.backgroundColor, border: cs.borderTopWidth }
+  })
+  check('AC-04 selo "Padrão" em contorno (sem preenchimento)', badgeStyle.border === '1px' && ['rgba(0, 0, 0, 0)', WHITE].includes(badgeStyle.background), JSON.stringify(badgeStyle))
+  check('AC-04 cartão de endereço termina com seta', await casaCard.locator('svg').count() >= 2)
 
   // Segundo endereço (trabalho): ícone de prédio, também em rosa.
   const listCta = await visibleLast(page.getByRole('button', { name: 'Cadastrar endereço', exact: true }))
@@ -147,7 +161,7 @@ try {
   await createAddress(page, { label: 'Trabalho', query: 'Rua Augusta, São Paulo' })
   const workCard = await visibleLast(page.getByRole('button', { name: /^Trabalho\./ }))
   const workIcon = await iconStroke(workCard.locator('svg').first())
-  check('R2 ícone do endereço de trabalho usa rosa de ação', workIcon === CTA_PINK, workIcon)
+  check('AC-04 ícone do endereço de trabalho em text.primary', workIcon === TEXT_PRIMARY, workIcon)
   await shot(page, 'endereco-lista')
 
   await page.setViewportSize({ width: 1440, height: 900 })

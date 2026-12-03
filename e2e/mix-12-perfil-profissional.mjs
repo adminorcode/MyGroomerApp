@@ -1,6 +1,6 @@
 import { evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-12-perfil-profissional.mjs',
   evidence: evidenceFile(plan, 'mix-12-perfil-profissional.log'),
@@ -10,12 +10,11 @@ const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/
 // Título da seção de serviços visível (a tela empilhada por baixo não conta).
 const servicesTitle = page => page.getByText('Serviços disponíveis', { exact: true }).filter({ visible: true }).first()
 
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline (R5)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (R3, CMP-11)
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary
+// v1.1 (plano 056, quadro Tela-Perfil-v11; seleção D-04 do 053).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
 const WHITE = 'rgb(255, 255, 255)'
-const DISABLED_SURFACE = 'rgb(228, 232, 232)' // state.disabledSurface
+const DISABLED_SURFACE = 'rgb(239, 232, 228)' // state.disabledSurface
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
 const luminance = values => values.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
@@ -36,13 +35,18 @@ async function visibleOf(locator) {
 
 async function styleOf(locator) {
   return locator.evaluate(el => {
-    const cs = getComputedStyle(el)
+    // A caixa visível é o primeiro nó com borda ou fundo (MGButton/opções podem ter área de toque transparente).
+    const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+    const box = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+    const cs = getComputedStyle(box)
     return {
       background: cs.backgroundColor,
       color: cs.color,
       border: cs.borderTopColor,
+      borderWidth: cs.borderTopWidth,
       radius: cs.borderTopLeftRadius,
       minHeight: cs.minHeight,
+      height: box.getBoundingClientRect().height,
     }
   })
 }
@@ -84,15 +88,10 @@ try {
   const header = page.getByLabel('Profissional Groomer de Teste', { exact: true })
   await header.waitFor()
 
-  const tealAvatar = await header.locator('div').evaluateAll((els, teal) => els.some(el => getComputedStyle(el).backgroundColor === teal), TEAL)
-  check('CMP-11 R3 avatar do profissional é teal sólido', tealAvatar)
-  check('CMP-11 contraste do texto branco sobre teal é 4,5:1 ou mais', ratio(WHITE, TEAL) >= 4.5, `${ratio(WHITE, TEAL).toFixed(2)}:1`)
-  const initial = await visibleOf(header.getByText(/^[A-Z]$/))
-  check(
-    'CMP-11 inicial do avatar teal usa texto branco',
-    initial === null || (await styleOf(initial)).color === WHITE,
-    initial === null ? 'sem inicial visível (foto ou ausente)' : 'inicial fora do branco',
-  )
+  const avatar = await header.locator('div').evaluateAll(els => els.some(el => parseFloat(getComputedStyle(el).borderTopLeftRadius) >= 20 && parseFloat(getComputedStyle(el).width) >= 40 && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'))
+  check('v1.1 avatar do profissional presente no cabeçalho', avatar)
+  const headingName = await visibleOf(header.getByRole('heading'))
+  check('v1.1 nome do profissional como título em text.primary', headingName !== null && (await headingName.evaluate(el => getComputedStyle(el).color)) === TEXT_PRIMARY)
 
   const rules = await page.getByText('Regras de atendimento', { exact: true }).evaluate(el => {
     let node = el
@@ -103,7 +102,7 @@ try {
     }
     return null
   })
-  check('AC-07 card de regras em branco com borda 1 pt e raio 16', rules?.background === WHITE && rules?.radius === '16px', JSON.stringify(rules))
+  check('v1.1 card de regras em branco com borda 1 pt e raio 12', rules?.background === WHITE && rules?.radius === '12px', JSON.stringify(rules))
 
   const idle = await styleOf(book)
   check(
@@ -122,14 +121,14 @@ try {
   const selected = page.getByRole('radio', { name: /Banho, selecionado, A partir de/ })
   await selected.waitFor()
   const selectedStyle = await styleOf(selected)
-  check('AC-02 serviço selecionado usa contorno action.primary', selectedStyle.border === CTA_PINK, selectedStyle.border)
-  check('R1 serviço selecionado usa action.primary com nome em branco (CMP-06)', selectedStyle.background === CTA_PINK && (await styleOf(selected.getByText('Banho', { exact: true }))).color === WHITE, selectedStyle.background)
+  check('AC-03 D-04 serviço selecionado: borda 2 px text.primary', selectedStyle.border === TEXT_PRIMARY && selectedStyle.borderWidth === '2px', `${selectedStyle.border} ${selectedStyle.borderWidth}`)
+  check('AC-03 D-04 serviço selecionado: fundo branco, nunca rosa claro, nome em text.primary', selectedStyle.background === WHITE && (await selected.getByText('Banho', { exact: true }).evaluate(el => getComputedStyle(el).color)) === TEXT_PRIMARY, selectedStyle.background)
 
   const enabled = await styleOf(book)
-  const enabledLabel = await styleOf(book.getByText('Agendar serviço', { exact: true }))
+  const enabledLabel = { color: await book.getByText('Agendar serviço', { exact: true }).evaluate(el => getComputedStyle(el).color) }
   check('AC-02 Agendar serviço é action.primary com texto branco', await book.isEnabled() && enabled.background === CTA_PINK && enabledLabel.color === WHITE, `${enabled.background} ${enabledLabel.color}`)
   check('AC-04 texto branco sobre o CTA mantém contraste 4,5:1 ou mais', ratio(WHITE, CTA_PINK) >= 4.5, `${ratio(WHITE, CTA_PINK).toFixed(2)}:1`)
-  check('AC-07 botão Agendar serviço com raio 16 e altura 40', enabled.radius === '16px' && enabled.minHeight === '40px', `${enabled.radius} ${enabled.minHeight}`)
+  check('v1.1 botão Agendar serviço largo (48) com raio 12', enabled.radius === '12px' && enabled.height >= 48, `${enabled.radius} ${enabled.height}`)
   await shot(page, 'perfil-servico-selecionado')
   await servicesTitle(page).evaluate(el => el.scrollIntoView({ block: 'start' }))
   await shot(page, 'perfil-servicos-secao')

@@ -6,7 +6,7 @@ const run = startRun({
   evidence: evidenceFile(plan, 'consistencia-atendimento.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 
 async function visible(locator) {
   const count = await locator.count()
@@ -22,9 +22,9 @@ try {
 
   const reset = await openPage(browser)
   await reset.goto(`${appUrl}/reset-password?token=demonstracao`, { waitUntil: 'domcontentloaded' })
-  const resetHeading = reset.getByRole('heading', { name: 'Nova senha', exact: true })
+  const resetHeading = reset.getByRole('heading', { name: 'Crie uma nova senha', exact: true })
   await resetHeading.waitFor({ timeout: 20000 })
-  check('AC-01 o link reset-password abre Nova senha', await resetHeading.isVisible())
+  check('AC-01 o link reset-password abre Crie uma nova senha', await resetHeading.isVisible())
   check('AC-01 a redefinição pede a nova senha', await reset.getByRole('textbox', { name: 'Nova senha', exact: true }).isVisible())
   await shot(reset, 'redefinir-senha')
 
@@ -53,8 +53,10 @@ try {
   await message.waitFor({ timeout: 20000 })
   check('AC-03 o atendimento em andamento oferece Mensagem', await message.isVisible())
   await message.click()
-  await tutor.getByRole('heading', { name: 'Conversa', exact: true }).waitFor({ timeout: 20000 })
-  check('AC-03 Mensagem abre a conversa', await tutor.getByRole('heading', { name: 'Conversa', exact: true }).isVisible())
+  // v1.1 (056): o cabeçalho do chat mostra o nome do interlocutor, não o título "Conversa".
+  const chatHeading = tutor.getByRole('heading', { name: /Groomer de Teste/ }).filter({ visible: true }).first()
+  await tutor.getByRole('textbox', { name: 'Mensagem', exact: true }).waitFor({ timeout: 20000 })
+  check('AC-03 Mensagem abre a conversa', await chatHeading.isVisible())
   check('AC-04 a conversa mostra a mensagem e o campo', await tutor.getByText('Perfeito, estou testando o aplicativo.', { exact: true }).isVisible()
     && await tutor.getByRole('textbox', { name: 'Mensagem', exact: true }).isVisible())
   await shot(tutor, 'conversa')

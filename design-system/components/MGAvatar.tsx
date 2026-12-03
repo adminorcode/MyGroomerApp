@@ -5,7 +5,7 @@ import MGArtwork from './MGArtwork'
 import { useMGTheme } from '../theme/useMGTheme'
 
 export type MGAvatarKind = 'person' | 'pet'
-/** Profissional usa o rosa da ação. Tutor e pet ficam em cinza com a inicial em tinta. */
+/** Profissional usa a lavagem teal (`surface.supportSubtle`) com a inicial em `support.strong` (6,18:1). Tutor e pet ficam em cinza com a inicial em tinta. */
 export type MGAvatarTone = 'pink' | 'teal'
 
 type Props = {
@@ -36,9 +36,9 @@ export default function MGAvatar({ uri, name, kind = 'person', size = 48, tone =
           width: size,
           height,
           borderRadius: corner,
-          backgroundColor: professional ? colors.action.primary : colors.border.default,
+          backgroundColor: professional ? colors.surface.supportSubtle : colors.border.subtle,
           borderWidth: professional ? 0 : 1,
-          borderColor: colors.border.strong,
+          borderColor: colors.border.control,
         },
       ]}
     >
@@ -52,7 +52,7 @@ export default function MGAvatar({ uri, name, kind = 'person', size = 48, tone =
       ) : kind === 'pet' ? (
         <MGArtwork name="pet-placeholder" width={size * 0.85} />
       ) : (
-        <MGText variant="title" color={professional ? 'inverse' : 'primary'}>
+        <MGText variant="title" style={professional ? { color: colors.support.strong } : undefined} color="primary">
           {initial}
         </MGText>
       )}

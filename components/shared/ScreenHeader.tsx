@@ -1,7 +1,8 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native'
 import { ChevronLeft } from 'lucide-react-native'
-import { useTheme } from '../../context/ThemeContext'
-import { fonts, typography, spacing } from '../../constants/theme'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
+import { fonts, space } from '../../constants/theme'
+import { textStyles } from '../../design-system/tokens'
 
 type Props = {
   title: string
@@ -11,18 +12,18 @@ type Props = {
 }
 
 export default function ScreenHeader({ title, description, showBackButton, onBack }: Props) {
-  const { colors } = useTheme()
+  const { colors } = useMGTheme()
   return (
     <View style={styles.container}>
       {showBackButton && (
-        <Pressable onPress={onBack} hitSlop={spacing.sm} style={({ pressed }) => ({ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })} accessibilityRole="button" accessibilityLabel="Voltar">
-          <ChevronLeft size={24} color={colors.text} />
+        <Pressable onPress={onBack} hitSlop={space[2]} style={({ pressed }) => ({ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })} accessibilityRole="button" accessibilityLabel="Voltar">
+          <ChevronLeft size={24} color={colors.text.primary} />
         </Pressable>
       )}
       <View style={styles.titleContainer}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.text.primary }]}>{title}</Text>
         {description && (
-            <Text style={[styles.description, { color: colors.textSecondary }]}>
+            <Text style={[styles.description, { color: colors.text.secondary }]}>
             {description}
             </Text>
         )}
@@ -33,20 +34,23 @@ export default function ScreenHeader({ title, description, showBackButton, onBac
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: spacing.lg,
+    marginVertical: space[5],
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: space[1],
   },
   titleContainer: {
     flex: 1,
   },
+  // v1.1 (plano 056): título em `heading` (Nunito 800 24/32) e descrição em `bodySmall`.
   title: {
-    fontSize: typography.sizes.xl,
-    fontFamily: fonts.bold,
+    fontSize: textStyles.heading.fontSize,
+    lineHeight: textStyles.heading.lineHeight,
+    fontFamily: fonts.display,
   },
   description: {
-    fontSize: typography.sizes.sm,
+    fontSize: textStyles.bodySmall.fontSize,
+    lineHeight: textStyles.bodySmall.lineHeight,
     fontFamily: fonts.regular,
   },
 })

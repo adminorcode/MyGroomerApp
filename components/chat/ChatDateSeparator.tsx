@@ -1,17 +1,18 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { useTheme } from '../../context/ThemeContext'
-import { borderRadius, fonts, spacing, typography } from '../../constants/theme'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
+import { radius, fonts, space, typography } from '../../constants/theme'
 
 type Props = {
     label: string
 }
 
 export default function ChatDateSeparator({ label }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     return (
         <View style={styles.container}>
-            <View style={[styles.pill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+            {/* v1.1 (quadro T-Chat): pílula em state.disabledSurface, sem borda, texto em tinta. */}
+            <View style={[styles.pill, { backgroundColor: colors.state.disabledSurface }]}>
+                <Text style={[styles.label, { color: colors.text.primary }]}>{label}</Text>
             </View>
         </View>
     )
@@ -35,16 +36,16 @@ export function formatDateLabel(value?: string) {
 const styles = StyleSheet.create({
     container: {
         alignItems: 'center',
-        marginVertical: spacing.sm,
+        marginVertical: space[2],
     },
     pill: {
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.xs,
-        borderRadius: borderRadius.full,
-        borderWidth: 1,
+        paddingHorizontal: 10,
+        paddingVertical: 2,
+        borderRadius: radius.pill,
     },
     label: {
         fontSize: typography.sizes.xs,
-        fontFamily: fonts.medium,
+        lineHeight: 16,
+        fontFamily: fonts.semibold,
     },
 })

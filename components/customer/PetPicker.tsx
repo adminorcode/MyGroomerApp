@@ -1,8 +1,8 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import BoameBtn from '../shared/BoameBtn'
 import PetCard from './PetCard'
-import { useTheme } from '../../context/ThemeContext'
-import { fonts, spacing, typography } from '../../constants/theme'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
+import { fonts, space, typography } from '../../constants/theme'
 import { Pet } from '../../types/pet.types'
 import { petUseBlock } from '../../utils/petReadiness'
 
@@ -31,21 +31,21 @@ export default function PetPicker({
     onRetry,
     photoRequired = false,
 }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
 
     return (
         <View style={styles.section}>
-            <Text style={[styles.label, { color: colors.text }]}>Pet</Text>
+            <Text style={[styles.label, { color: colors.text.primary }]}>Pet</Text>
             {isLoading ? (
-                <ActivityIndicator accessibilityLabel="Carregando pets" color={colors.primary} />
+                <ActivityIndicator accessibilityLabel="Carregando pets" color={colors.action.primary} />
             ) : isError ? (
                 <View style={styles.stack}>
-                    <Text style={[styles.message, { color: colors.error }]}>Não foi possível carregar os pets.</Text>
+                    <Text style={[styles.message, { color: colors.feedback.error }]}>Não foi possível carregar os pets.</Text>
                     <BoameBtn title="Tentar novamente" onPress={onRetry} />
                 </View>
             ) : !pets?.length ? (
                 <View style={styles.stack}>
-                    <Text style={[styles.message, { color: colors.textSecondary }]}>Você ainda não cadastrou um pet.</Text>
+                    <Text style={[styles.message, { color: colors.text.secondary }]}>Você ainda não cadastrou um pet.</Text>
                     <BoameBtn title="Cadastrar pet" onPress={onCreate} />
                 </View>
             ) : (
@@ -60,7 +60,7 @@ export default function PetPicker({
                                     onPress={() => block ? onEdit?.(pet.id) : onSelect(pet.id)}
                                 />
                                 {block ? (
-                                    <Text style={[styles.error, { color: colors.error }]}>{block}</Text>
+                                    <Text style={[styles.error, { color: colors.feedback.error }]}>{block}</Text>
                                 ) : null}
                             </View>
                         )
@@ -68,22 +68,22 @@ export default function PetPicker({
                     <BoameBtn title="Cadastrar outro pet" variant="outline" onPress={onCreate} />
                 </View>
             )}
-            {!!error && <Text style={[styles.error, { color: colors.error }]}>{error}</Text>}
+            {!!error && <Text style={[styles.error, { color: colors.feedback.error }]}>{error}</Text>}
         </View>
     )
 }
 
 const styles = StyleSheet.create({
     section: {
-        marginBottom: spacing.lg,
+        marginBottom: space[5],
     },
     label: {
         fontSize: typography.sizes.md,
         fontFamily: fonts.medium,
-        marginBottom: spacing.sm,
+        marginBottom: space[2],
     },
     stack: {
-        gap: spacing.md,
+        gap: space[3],
     },
     message: {
         fontSize: typography.sizes.md,
@@ -92,6 +92,6 @@ const styles = StyleSheet.create({
     error: {
         fontSize: typography.sizes.sm,
         fontFamily: fonts.regular,
-        marginTop: spacing.sm,
+        marginTop: space[2],
     },
 })

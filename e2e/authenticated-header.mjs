@@ -1,6 +1,6 @@
 import { APP_NAME, evidenceFile, launchBrowser, loginProfessional, loginTutor, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '028-explorar-groomers-servicos'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/authenticated-header.mjs',
   evidence: evidenceFile(plan, 'authenticated-header.log'),
@@ -8,8 +8,9 @@ const run = startRun({
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/header/${name}.png`))
 
-const TEAL = 'rgb(22, 125, 131)'
-const PINK = 'rgb(198, 72, 120)'
+// v1.1 (plano 056): a barra autenticada fica sobre surface.canvas nos dois papéis; texto em text.primary.
+const CANVAS = 'rgb(247, 243, 241)'
+const TEXT = 'rgb(73, 47, 53)'
 const WHITE = 'rgb(255, 255, 255)'
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
@@ -59,7 +60,13 @@ try {
   const tutorBrand = () => firstVisible(tutor.getByText(APP_NAME, { exact: true }))
   check('H-01 tutor vê uma marca e um avatar', await visibleCount(tutor.getByText(APP_NAME, { exact: true })) === 1 && await visibleCount(tutor.getByRole('button', { name: 'Abrir perfil', exact: true })) === 1)
   const homeBrand = await tutorBrand()
-  check('H-08 início usa a barra verde com a marca em branco', await enclosingBackground(homeBrand) === TEAL && await homeBrand.evaluate(el => getComputedStyle(el).color) === WHITE)
+  check('H-08 início usa a barra surface.canvas com a marca em text.primary', await enclosingBackground(homeBrand) === CANVAS && await homeBrand.evaluate(el => getComputedStyle(el).color) === TEXT)
+  const avatarBox = await (await firstVisible(tutor.getByRole('button', { name: 'Abrir perfil', exact: true }))).evaluate(el => {
+    const inner = [el, ...el.querySelectorAll('*')].find(node => getComputedStyle(node).borderTopWidth === '1px')
+    const box = el.getBoundingClientRect()
+    return { background: inner ? getComputedStyle(inner).backgroundColor : '', width: box.width, height: box.height }
+  })
+  check('H-08 avatar branco com borda e alvo de 44', avatarBox.background === WHITE && avatarBox.width >= 44 && avatarBox.height >= 44, JSON.stringify(avatarBox))
   await shot(tutor, '01-tutor-inicio-390')
 
   for (const tab of ['Agendamentos', 'Mensagens', 'Início']) {
@@ -72,13 +79,13 @@ try {
   const heading = await firstVisible(tutor.getByRole('heading', { name: 'Quem atende', exact: true }))
   const headingColor = await heading.evaluate(el => getComputedStyle(el).color)
   const band = await enclosingBackground(heading)
-  check('H-04 título branco sobre a faixa teal', headingColor === WHITE && band === TEAL && ratio(headingColor, band) >= 4.5, `${headingColor} ${band} ${ratio(headingColor, TEAL).toFixed(2)}`)
+  check('H-04 título text.primary sem faixa teal, contraste >=4.5', headingColor === TEXT && ratio(headingColor, band) >= 4.5, `${headingColor} ${band} ${ratio(headingColor, band).toFixed(2)}`)
   const back = await firstVisible(tutor.getByRole('button', { name: 'Voltar', exact: true }))
   const backBox = await back.evaluate(el => {
     const box = el.getBoundingClientRect()
     return { width: box.width, height: box.height }
   })
-  check('H-04 Voltar tem alvo de pelo menos 48 pt', backBox.width >= 48 && backBox.height >= 48, JSON.stringify(backBox))
+  check('H-04 Voltar tem alvo de pelo menos 44 pt', backBox.width >= 44 && backBox.height >= 44, JSON.stringify(backBox))
   check('H-01 a busca não repete a marca', await visibleCount(tutor.getByText(APP_NAME, { exact: true })) === 1)
   await (await firstVisible(tutor.getByRole('button', { name: 'Filtros', exact: true }))).click()
   check('H-05 Filtros ainda abre o painel da busca', await tutor.getByRole('radiogroup', { name: 'Serviço' }).isVisible())
@@ -88,8 +95,8 @@ try {
   await (await firstVisible(tutor.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
   await tutor.getByText('Gerencie sua conta', { exact: true }).waitFor()
   check('H-07 avatar do tutor abre o perfil', await tutor.getByText('Gerencie sua conta', { exact: true }).isVisible())
-  check('H-08 perfil do tutor usa a barra rosa', await enclosingBackground(await tutorBrand()) === PINK)
-  await shot(tutor, '06-perfil-tutor-rosa')
+  check('H-08 perfil do tutor usa a barra surface.canvas', await enclosingBackground(await tutorBrand()) === CANVAS)
+  await shot(tutor, '06-perfil-tutor')
   await (await firstVisible(tutor.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
   check('H-07 avatar no próprio perfil não empilha outra conta', await visibleCount(tutor.getByText('Gerencie sua conta', { exact: true })) === 1)
   await (await firstVisible(tutor.getByRole('tab', { name: 'Início', exact: true }))).click()
@@ -109,9 +116,9 @@ try {
 
   await (await firstVisible(tutor.getByRole('tab', { name: 'Mensagens', exact: true }))).click()
   await (await firstVisible(tutor.getByRole('button', { name: 'Conversa com Groomer de Teste', exact: true }))).click()
-  await tutor.getByRole('heading', { name: 'Conversa', exact: true }).waitFor()
-  check('H-01 chat do tutor mantém marca, avatar e o cabeçalho da conversa', await visibleCount(tutor.getByText(APP_NAME, { exact: true })) === 1 && await visibleCount(tutor.getByRole('button', { name: 'Abrir perfil', exact: true })) === 1 && await tutor.getByRole('heading', { name: 'Conversa', exact: true }).isVisible())
-  check('H-08 chat do tutor usa a barra rosa', await enclosingBackground(await tutorBrand()) === PINK)
+  await tutor.getByRole('heading', { name: 'Groomer de Teste', exact: true }).filter({ visible: true }).first().waitFor()
+  check('H-01 chat do tutor mantém marca, avatar e o cabeçalho da conversa', await visibleCount(tutor.getByText(APP_NAME, { exact: true })) === 1 && await visibleCount(tutor.getByRole('button', { name: 'Abrir perfil', exact: true })) === 1 && await tutor.getByRole('heading', { name: 'Groomer de Teste', exact: true }).filter({ visible: true }).first().isVisible())
+  check('H-08 chat do tutor usa a barra surface.canvas', await enclosingBackground(await tutorBrand()) === CANVAS)
   await (await firstVisible(tutor.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
   await tutor.getByText('Gerencie sua conta', { exact: true }).waitFor()
   check('H-07 avatar no chat do tutor abre o perfil', await tutor.getByText('Gerencie sua conta', { exact: true }).isVisible())
@@ -125,7 +132,7 @@ try {
   await loginProfessional(professional)
   const professionalBrand = () => firstVisible(professional.getByText(APP_NAME, { exact: true }))
   check('H-01 profissional vê uma marca e um avatar', await visibleCount(professional.getByText(APP_NAME, { exact: true })) === 1 && await visibleCount(professional.getByRole('button', { name: 'Abrir perfil', exact: true })) === 1)
-  check('H-08 agenda do profissional usa a barra verde', await enclosingBackground(await professionalBrand()) === TEAL)
+  check('H-08 agenda do profissional usa a barra surface.canvas', await enclosingBackground(await professionalBrand()) === CANVAS)
   for (const tab of ['Solicitações', 'Serviços', 'Rendimentos', 'Mensagens', 'Agenda']) {
     await (await firstVisible(professional.getByRole('tab', { name: tab, exact: true }))).click()
     check(`H-06 profissional mantém um avatar em ${tab}`, await visibleCount(professional.getByRole('button', { name: 'Abrir perfil', exact: true })) === 1)
@@ -133,11 +140,11 @@ try {
   await (await firstVisible(professional.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
   await professional.getByText('Gerencie sua conta', { exact: true }).waitFor()
   check('H-07 avatar do profissional abre o perfil', await professional.getByRole('button', { name: 'Perfil público', exact: true }).isVisible())
-  check('H-08 perfil do profissional mantém a barra verde', await enclosingBackground(await professionalBrand()) === TEAL)
+  check('H-08 perfil do profissional mantém a barra surface.canvas', await enclosingBackground(await professionalBrand()) === CANVAS)
   await (await firstVisible(professional.getByRole('tab', { name: 'Mensagens', exact: true }))).click()
   await (await firstVisible(professional.getByRole('button', { name: 'Conversa com Tutor de Teste', exact: true }))).click()
-  await professional.getByRole('heading', { name: 'Conversa', exact: true }).waitFor()
-  check('H-01 chat do profissional mantém marca e o cabeçalho da conversa', await visibleCount(professional.getByText(APP_NAME, { exact: true })) === 1 && await professional.getByRole('heading', { name: 'Conversa', exact: true }).isVisible())
+  await professional.getByRole('heading', { name: 'Tutor de Teste', exact: true }).filter({ visible: true }).first().waitFor()
+  check('H-01 chat do profissional mantém marca e o cabeçalho da conversa', await visibleCount(professional.getByText(APP_NAME, { exact: true })) === 1 && await professional.getByRole('heading', { name: 'Tutor de Teste', exact: true }).filter({ visible: true }).first().isVisible())
   await (await firstVisible(professional.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
   await professional.getByText('Gerencie sua conta', { exact: true }).waitFor()
   check('H-07 avatar no chat do profissional abre o perfil', await professional.getByRole('button', { name: 'Perfil público', exact: true }).isVisible())

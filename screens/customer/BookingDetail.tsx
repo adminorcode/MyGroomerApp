@@ -7,14 +7,12 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import { BookingsStackParamList, RootParamList } from '../../navigation/types'
 import { useChangeBookingStatus, useGetBookingById } from '../../hooks/useBooking'
-import { CalendarClock, Hash, MapPin, Clock, PawPrint } from 'lucide-react-native'
 import { petSizeLabel, petSpeciesLabel } from '../../types/pet.types'
-import { DetailRow } from '../../components/shared/DetailRow'
 import { MGAvatar, MGButton, MGCard, MGErrorState, MGIcon, MGText } from '../../design-system/components'
+import type { MGIconName } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { radius, spacing } from '../../design-system/tokens'
+import { radius, space } from '../../design-system/tokens'
 import BookingStatusBadge from '../../design-system/patterns/BookingStatusBadge'
-import BookingSummary from '../../design-system/patterns/BookingSummary'
 import { BookingStatus } from '../../types/booking.types'
 import { formatDateTime } from '../../utils/formatDate'
 import { useCreateConversation } from '../../hooks/useConversations'
@@ -31,6 +29,21 @@ type BookingDetailRouteProp = RouteProp<BookingsStackParamList, 'BookingDetail'>
 type Props = {
     navigation: BookingDetailNavigationProp,
     route: BookingDetailRouteProp
+}
+
+function InfoRow({ icon, label, value, first = false }: { icon: MGIconName, label: string, value: string, first?: boolean }) {
+    const { colors } = useMGTheme()
+    return (
+        <View accessible accessibilityLabel={`${label}: ${value}`} style={[styles.infoRow, { borderTopWidth: first ? 0 : 1, borderTopColor: colors.border.subtle }]}>
+            <View style={[styles.infoIcon, { backgroundColor: colors.surface.canvas }]}>
+                <MGIcon name={icon} size={16} color={colors.text.primary} />
+            </View>
+            <View style={styles.flex}>
+                <MGText variant="caption" color="secondary">{label}</MGText>
+                <MGText variant="body">{value}</MGText>
+            </View>
+        </View>
+    )
 }
 
 const BookingDetail = ({ navigation, route }: Props) => {
@@ -92,7 +105,7 @@ const BookingDetail = ({ navigation, route }: Props) => {
         try {
             const res = await createConvo({booking_id: data.id, provider_id:data.provider_user_id})
             const conversation = res.data
-            navigation.navigate('Chat', {conversationId:conversation.id, otherName:data.provider_name})
+            navigation.navigate('Chat', { conversationId: conversation.id, otherName: data.provider_name, context: chatContext(data.service_name, data.scheduled_at) })
         } catch (error) {
             AppAlert.alert('Não foi possível abrir a conversa', getErrorMessage(error))
         }
@@ -113,55 +126,36 @@ const BookingDetail = ({ navigation, route }: Props) => {
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Cabeçalho: serviço, status e profissional (R3: avatar do profissional em teal) */}
+                    {/* v1.1 (quadro T-BookingDetail): serviço, status, profissional e valor num só cartão. */}
                     <MGCard style={styles.block}>
-                        <View style={styles.headerRow}>
-                            <View style={[styles.serviceIcon, { backgroundColor: colors.surface.pinkSubtle }]}>
-                                <MGIcon name={/banho/i.test(data.service_name) ? 'bath' : /tosa/i.test(data.service_name) ? 'scissors' : 'paw-print'} size={28} color={colors.brand.pink} />
-                            </View>
-                            <View style={styles.headerText}>
-                                <View style={styles.titleRow}>
-                                    <MGText variant="heading3" style={styles.serviceName}>
-                                        {data.service_name}
-                                    </MGText>
-                                    <BookingStatusBadge status={data.booking_status} />
-                                </View>
-                                <View style={styles.providerRow}>
-                                    <MGAvatar name={data.provider_name} tone="teal" size={28} />
-                                    <MGText variant="bodySmall" color="secondary" style={styles.flex}>
-                                        {`por ${data.provider_name}`}
-                                    </MGText>
-                                </View>
-                            </View>
+                        <View style={styles.titleRow}>
+                            <MGText variant="subheading" style={styles.serviceName} accessibilityRole="header">
+                                {data.service_name}
+                            </MGText>
+                            <BookingStatusBadge status={data.booking_status} />
+                        </View>
+                        <View style={styles.providerRow}>
+                            <MGAvatar name={data.provider_name} tone="teal" size={24} />
+                            <MGText variant="bodySmall" color="secondary" style={styles.flex}>
+                                {`com ${data.provider_name}`}
+                            </MGText>
+                        </View>
+                        <View
+                            accessible
+                            accessibilityLabel={`Valor estimado: ${formatMoney(data.price)}`}
+                            style={[styles.priceRow, { borderTopColor: colors.border.subtle }]}
+                        >
+                            <MGText variant="bodySmall" color="secondary">Valor estimado</MGText>
+                            <MGText variant="numeric" color="support">{formatMoney(data.price)}</MGText>
                         </View>
                     </MGCard>
 
-                    {/* CMP-08 / R7 / AC-06: valor do atendimento em bilhete (só no detalhe do agendamento) */}
-                    <View style={styles.block}>
-                        <BookingSummary
-                            title="Valor estimado"
-                            rows={[]}
-                            totalLabel="Valor estimado"
-                            totalValue={formatMoney(data.price)}
-                            ticket
-                        />
-                    </View>
-
-                    {/* Details */}
-                    <MGCard style={styles.block}>
-                        <DetailRow
-                            icon={<CalendarClock size={18} color={colors.text.secondary} />}
-                            label="Agendado"
-                            value={formatDateTime(data.scheduled_at)}
-                        />
-                        <DetailRow
-                            icon={<MapPin size={18} color={colors.brand.teal} />}
-                            label="Local"
-                            value={data.customer_location}
-                        />
+                    <MGCard style={styles.block} padding={0}>
+                        <InfoRow icon="calendar-days" label="Agendado" value={formatDateTime(data.scheduled_at)} first />
+                        <InfoRow icon="map-pin" label="Local" value={data.customer_location} />
                         {data.pet_name ? (
-                            <DetailRow
-                                icon={<PawPrint size={18} color={colors.brand.pink} />}
+                            <InfoRow
+                                icon="paw-print"
                                 label="Pet"
                                 value={[
                                     data.pet_name,
@@ -171,89 +165,60 @@ const BookingDetail = ({ navigation, route }: Props) => {
                                 ].filter(Boolean).join(' · ')}
                             />
                         ) : null}
-                        <DetailRow
-                            icon={<Hash size={18} color={colors.text.secondary} />}
-                            label="Referência"
-                            value={`#${data.id.slice(0, 8).toUpperCase()}`}
-                        />
-                        <DetailRow
-                            icon={<Clock size={18} color={colors.text.secondary} />}
-                            label="Solicitado em"
-                            value={formatDateTime(data.created_at)}
-                            isLast
-                        />
+                        <InfoRow icon="file-text" label="Referência" value={`#${data.id.slice(0, 8).toUpperCase()}`} />
+                        <InfoRow icon="clock-3" label="Solicitado em" value={formatDateTime(data.created_at)} />
                     </MGCard>
 
-                    {/* Action Buttons */}
+                    {/* Ações: secundárias lado a lado; cancelar em contorno de erro, largo, por último. */}
                     <View style={styles.actionContainer}>
-                        {
-                            canCancel && (
-                                <>
+                        <View style={styles.actionRow}>
+                            {(canCancel || canReview || canMessageDuringVisit) ? (
+                                <View style={styles.flex}>
                                     <MGButton
-                                    label={isPending ? 'Cancelando...' : 'Cancelar'}
-                                    variant="destructive"
-                                    onPress={handleCancel}
-                                    fullWidth={false}
-                                    disabled={isPending}
+                                        label='Mensagem'
+                                        variant='secondary'
+                                        iconLeft={<MGIcon name="message-circle" size={18} color={colors.action.link} />}
+                                        onPress={handleMessage}
                                     />
-
+                                </View>
+                            ) : null}
+                            {canReview ? (
+                                <View style={styles.flex}>
                                     <MGButton
-                                    label='Mensagem'
-                                    variant='secondary'
-                                    onPress={handleMessage}
-                                    fullWidth={false}
+                                        label='Avaliar'
+                                        variant='secondary'
+                                        iconLeft={<MGIcon name="star" size={18} color={colors.action.link} />}
+                                        onPress={() => navigation.navigate('ReviewBooking', {
+                                            bookingId,
+                                            serviceName: data.service_name,
+                                            providerName: data.provider_name,
+                                        })}
                                     />
-
-                                </>
-                            )
-                        }
-                        {
-                            canReview && (
-                                <>
+                                </View>
+                            ) : null}
+                            {hasReview ? (
+                                <View style={styles.flex}>
                                     <MGButton
-                                    label='Avaliar'
-                                    variant='secondary'
-                                    onPress={() => navigation.navigate('ReviewBooking', {
-                                        bookingId,
-                                        serviceName: data.service_name,
-                                        providerName: data.provider_name,
-                                    })}
-                                    fullWidth={false}
+                                        label='Ver avaliação'
+                                        variant='secondary'
+                                        iconLeft={<MGIcon name="star" size={18} color={colors.action.link} />}
+                                        onPress={() => navigation.navigate('ReviewDetail', {
+                                            reviewId: data.review_id!,
+                                            providerName: data.provider_name,
+                                        })}
                                     />
-
-                                    <MGButton
-                                    label='Mensagem'
-                                    variant='secondary'
-                                    onPress={handleMessage}
-                                    fullWidth={false}
-                                    />
-                                </>
-                            )
-                        }
-                        {
-                            canMessageDuringVisit && (
-                                <MGButton
-                                    label='Mensagem'
-                                    variant='secondary'
-                                    onPress={handleMessage}
-                                    fullWidth={false}
-                                />
-                            )
-                        }
-                        {
-                            hasReview && (
-                                <>
-                                    <MGButton
-                                    label='Ver avaliação'
-                                    variant='secondary'
-                                    onPress={() => navigation.navigate('ReviewDetail', {
-                                        reviewId: data.review_id!,
-                                        providerName: data.provider_name,
-                                    })}
-                                    />
-                                </>
-                            )
-                        }
+                                </View>
+                            ) : null}
+                        </View>
+                        {canCancel ? (
+                            <MGButton
+                                label={isPending ? 'Cancelando...' : 'Cancelar'}
+                                accessibilityLabel={isPending ? 'Cancelando...' : 'Cancelar'}
+                                variant="destructive"
+                                onPress={handleCancel}
+                                disabled={isPending}
+                            />
+                        ) : null}
                     </View>
                 </ScrollView>
             )}
@@ -266,23 +231,50 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingTop: spacing.md,
-        paddingBottom: spacing.xl,
+        paddingTop: space[3],
+        paddingBottom: space[6],
     },
     centered: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: spacing.lg,
-        gap: spacing.sm,
+        paddingHorizontal: space[5],
+        gap: space[2],
     },
     block: {
-        marginBottom: spacing.lg,
+        marginBottom: space[3],
+    },
+    priceRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderTopWidth: 1,
+        marginTop: space[3],
+        paddingTop: space[3],
+    },
+    infoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        marginHorizontal: space[4],
+        paddingVertical: space[3],
+    },
+    infoIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: radius.md,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    actionRow: {
+        flexDirection: 'row',
+        gap: space[3],
+        width: '100%',
     },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.md,
+        gap: space[3],
     },
     serviceIcon: {
         width: 52,
@@ -300,7 +292,7 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: spacing.sm,
+        gap: space[2],
     },
     serviceName: {
         flex: 1,
@@ -309,21 +301,24 @@ const styles = StyleSheet.create({
     providerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.sm,
-        marginTop: spacing.xs,
+        gap: space[2],
+        marginTop: space[1],
     },
     flex: {
         flex: 1,
     },
     actionContainer:{
-        display:'flex',
-        flexDirection:'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: spacing.md,
+        gap: space[3],
         width: '100%'
     }
 })
 
 export default BookingDetail
+
+/** Contexto do cabeçalho do chat, como no quadro T-Chat: "Banho · sáb., 7/11". */
+function chatContext(serviceName: string, scheduledAt: string) {
+    const date = new Date(scheduledAt)
+    if (isNaN(date.getTime())) return serviceName
+    const day = date.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'America/Sao_Paulo' })
+    return `${serviceName} · ${day}`
+}

@@ -1,13 +1,17 @@
 import { View, ActivityIndicator, StyleSheet, Pressable } from 'react-native'
 import { useFetchCategories } from '../../hooks/useCategory'
+import { useGetBookings } from '../../hooks/useBooking'
 import { HomeStackParamList } from '../../navigation/types'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { MGEmptyState, MGErrorState, MGScreen, MGText } from '../../design-system/components'
+import { MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../design-system/components'
 import MGArtwork from '../../design-system/components/MGArtwork'
+import BookingStatusBadge from '../../design-system/patterns/BookingStatusBadge'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { ArrowRight, SearchIcon } from 'lucide-react-native'
 import CategoryTile from '../../components/shared/CategoryTile'
 import SectionHeader from '../../components/shared/SectionHeader'
+import { useAuthStore } from '../../store/authStore'
+import { Booking, BookingStatus } from '../../types/booking.types'
+import { bookingClock, bookingDateKey, bookingDateLabel } from './bookingSlotsModel'
 
 type HomeScreenNavigationProp = StackNavigationProp<HomeStackParamList, 'Home'>
 
@@ -15,90 +19,141 @@ type Props = {
   navigation: HomeScreenNavigationProp
 }
 
+const OPEN = new Set<BookingStatus>([
+  BookingStatus.PENDING_PAYMENT,
+  BookingStatus.PENDING_CONFIRMATION,
+  BookingStatus.CONFIRMED,
+  BookingStatus.EN_ROUTE,
+  BookingStatus.IN_PROGRESS,
+])
+
+/** Próximo atendimento em aberto, o mais cedo a partir de agora. */
+function nextBooking(bookings: Booking[] | undefined) {
+  const now = Date.now()
+  return (bookings ?? [])
+    .filter(item => OPEN.has(item.booking_status) && new Date(item.scheduled_at).getTime() >= now)
+    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0]
+}
+
+/**
+ * v1.1 (plano 056, quadro Tela-Home-v11): saudação, título display, campo de busca,
+ * destaque teal com "Explorar", próximo atendimento e categorias.
+ */
 export default function HomeScreen({navigation}: Props) {
   const {data, isLoading, isError, refetch} = useFetchCategories()
-  const { colors, spacing, radius, fonts } = useMGTheme()
-
-  // CMP-05 / R4: faixa teal de cabeçalho (hub). A saudação já fica no AppHeader global acima, não é repetida aqui.
-  const searchSlot = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Buscar um serviço"
-      onPress={() => navigation.navigate('TutorSearch')}
-      style={({ pressed }) => [
-        styles.search,
-        {
-          backgroundColor: colors.surface.default,
-          borderColor: colors.border.default,
-          borderRadius: radius.md,
-          paddingHorizontal: spacing.base,
-          gap: spacing.md,
-          opacity: pressed ? 0.92 : 1,
-        },
-      ]}
-    >
-      <SearchIcon color={colors.text.secondary} size={20} />
-      <MGText variant="body" color="secondary">Buscar um serviço...</MGText>
-    </Pressable>
-  )
+  const bookings = useGetBookings()
+  const { colors, space, radius, fonts } = useMGTheme()
+  const firstName = useAuthStore(state => state.user?.name?.trim().split(/\s+/)[0])
+  const upcoming = nextBooking(bookings.data)
+  const openSearch = () => navigation.navigate('TutorSearch')
+  const openBooking = (bookingId: string) => (navigation.getParent() as unknown as { navigate: (name: string, params: object) => void } | undefined)
+    ?.navigate('BookingsTab', { screen: 'BookingDetail', params: { bookingId } })
 
   return (
-    <MGScreen scrollable header="teal" headerSlot={searchSlot} contentStyle={{ paddingTop: spacing.base }}>
+    <MGScreen scrollable contentStyle={{ paddingTop: space[2], gap: space[4] }}>
+      <View style={{ gap: space[1] }}>
+        {firstName ? <MGText variant="bodySmall" color="secondary">{`Olá, ${firstName}`}</MGText> : null}
+        <MGText variant="display" accessibilityRole="header">Cuidado para o seu pet, sem sair de&nbsp;casa</MGText>
+      </View>
+
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Explorar profissionais"
-        onPress={() => navigation.navigate('TutorSearch')}
+        accessibilityLabel="Buscar um serviço"
+        onPress={openSearch}
         style={({ pressed }) => [
-          styles.hero,
+          styles.search,
           {
-            backgroundColor: colors.surface.default,
-            borderColor: colors.border.default,
-            borderRadius: radius.xl,
-            padding: spacing.lg,
-            marginTop: spacing.sm,
-            marginBottom: spacing.lg,
-            opacity: pressed ? 0.92 : 1,
+            backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
+            borderColor: colors.border.control,
+            borderRadius: radius.md,
+            paddingHorizontal: space[3],
+            gap: space[2],
           },
         ]}
       >
-        <View style={[styles.heroRow, { gap: spacing.md }]}>
-          <View style={[styles.heroCopy, { gap: spacing.sm }]}>
-            <MGText variant="eyebrow" color="secondary">Atendimento em domicílio</MGText>
-            {/* &nbsp; evita a linha com só "pet" (viúva); o texto e o check exato permanecem iguais. */}
-            <MGText variant="heading2" style={[styles.heroTitle, { fontFamily: fonts.displayStrong }]}>Um cuidado especial para seu&nbsp;pet</MGText>
-            <View style={[styles.heroAction, { gap: spacing.xs, marginTop: spacing.xs }]}>
-              <MGText variant="label" color="brand">Explorar profissionais</MGText>
-              <ArrowRight size={18} color={colors.action.primaryText} />
-            </View>
+        <MGIcon name="search" size={20} color={colors.text.secondary} />
+        <MGText variant="body" color="secondary" numberOfLines={1} style={styles.flex}>Buscar banho, tosa, hidratação…</MGText>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Explorar profissionais"
+        onPress={openSearch}
+        style={({ pressed }) => [
+          styles.hero,
+          {
+            backgroundColor: pressed ? colors.support.strong : colors.support.default,
+            borderRadius: radius.lg,
+            padding: space[4],
+            gap: space[1.5],
+          },
+        ]}
+      >
+        <View style={[styles.heroCopy, { gap: space[1.5] }]}>
+          <MGText variant="subheading" color="inverse" style={{ fontFamily: fonts.display }}>Banho e tosa no conforto de&nbsp;casa</MGText>
+          <MGText variant="bodySmall" color="inverse">Profissionais que atendem no seu endereço.</MGText>
+          <View style={[styles.heroAction, { backgroundColor: colors.surface.default, borderRadius: space[2], paddingHorizontal: space[3], gap: space[1.5], marginTop: space[1] }]}>
+            <MGText variant="label" style={{ color: colors.support.strong, fontFamily: fonts.bold, fontWeight: 'normal' }}>Explorar</MGText>
+            <MGIcon name="arrow-right" size={16} color={colors.support.strong} />
           </View>
-          <View style={styles.artBlock}>
-            <MGArtwork name="poodle" width={72} height={88} />
-          </View>
+        </View>
+        <View style={styles.heroArt} pointerEvents="none">
+          <MGArtwork name="poodle" width={112} height={120} />
         </View>
       </Pressable>
 
-      <SectionHeader title="Categorias" variant="eyebrow" />
-      {isLoading ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <ActivityIndicator accessibilityLabel="Carregando categorias" color={colors.action.primary} />
-          <MGText variant="bodySmall" color="secondary">Carregando categorias</MGText>
-        </View>
-      ) : isError ? (
-        <MGErrorState
-          message="Não foi possível carregar as categorias."
-          onRetry={() => refetch()}
-        />
-      ) : (
-        <View style={[styles.categories, { gap: spacing.md }]}>
-          {data?.length ? data.map((item: { id: string, name: string }) => (
-            <CategoryTile
-              key={item.id}
-              name={item.name}
-              onPress={() => navigation.navigate('TutorSearch', { categoryId: item.id })}
-            />
-          )) : <MGEmptyState title="Nenhuma categoria" description="Os serviços disponíveis aparecerão aqui." />}
-        </View>
-      )}
+      {upcoming ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Próximo atendimento: ${upcoming.service_name}${upcoming.pet_name ? ` · ${upcoming.pet_name}` : ''}`}
+          onPress={() => openBooking(upcoming.id)}
+          style={({ pressed }) => [{
+            backgroundColor: pressed ? colors.surface.canvas : colors.surface.band,
+            borderRadius: radius.lg,
+            padding: space[4],
+            gap: space[2],
+          }]}
+        >
+          <View style={[styles.rowBetween, { gap: space[2] }]}>
+            <MGText variant="caption" caps style={{ color: colors.focus.ring }}>Próximo atendimento</MGText>
+            <BookingStatusBadge status={upcoming.booking_status} />
+          </View>
+          <MGText variant="title" style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 24 }}>
+            {upcoming.service_name}{upcoming.pet_name ? ` · ${upcoming.pet_name}` : ''}
+          </MGText>
+          <View style={[styles.row, { gap: space[1.5] }]}>
+            <MGIcon name="calendar-days" size={16} color={colors.text.primary} />
+            <MGText variant="bodySmall" style={styles.flex} numberOfLines={2}>
+              {`${bookingDateLabel(bookingDateKey(upcoming.scheduled_at), { weekday: 'short', day: 'numeric', month: 'short' })} · ${bookingClock(upcoming.scheduled_at)} · com ${upcoming.provider_name}`}
+            </MGText>
+          </View>
+        </Pressable>
+      ) : null}
+
+      <View style={{ gap: space[2] }}>
+        <SectionHeader title="Categorias" />
+        {isLoading ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <ActivityIndicator accessibilityLabel="Carregando categorias" color={colors.action.primary} />
+            <MGText variant="bodySmall" color="secondary">Carregando categorias</MGText>
+          </View>
+        ) : isError ? (
+          <MGErrorState
+            message="Não foi possível carregar as categorias."
+            onRetry={() => refetch()}
+          />
+        ) : (
+          <View style={[styles.categories, { gap: space[3] }]}>
+            {data?.length ? data.map((item: { id: string, name: string }) => (
+              <CategoryTile
+                key={item.id}
+                name={item.name}
+                onPress={() => navigation.navigate('TutorSearch', { categoryId: item.id })}
+              />
+            )) : <MGEmptyState title="Nenhuma categoria" description="Os serviços disponíveis aparecerão aqui." />}
+          </View>
+        )}
+      </View>
     </MGScreen>
   )
 }
@@ -107,36 +162,45 @@ const styles = StyleSheet.create({
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 52,
+    minHeight: 44,
     borderWidth: 1,
   },
   hero: {
-    flexDirection: 'column',
-    borderWidth: 1,
-  },
-  heroRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    minHeight: 140,
+    overflow: 'hidden',
   },
   heroCopy: {
     flex: 1,
     minWidth: 0,
-  },
-  heroTitle: {
-    lineHeight: 28,
+    paddingRight: 104,
   },
   heroAction: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: 32,
+  },
+  heroArt: {
+    position: 'absolute',
+    right: -4,
+    bottom: -8,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     flexWrap: 'wrap',
   },
-  artBlock: {
-    flexShrink: 0,
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
   categories: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  flex: {
+    flex: 1,
   },
 })

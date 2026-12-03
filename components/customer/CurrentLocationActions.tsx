@@ -9,16 +9,16 @@ type Props = {
 }
 
 export default function CurrentLocationActions({ status, onPress }: Props) {
-    const { colors, spacing } = useMGTheme()
+    const { colors, space } = useMGTheme()
     return (
-        <View style={{ gap: spacing.xs, alignItems: 'flex-start' }}>
+        <View style={{ gap: space[1], alignItems: 'flex-start' }}>
             <MGButton
                 label="Usar minha localização"
                 accessibilityLabel="Usar minha localização"
                 variant="tertiary"
                 fullWidth={false}
                 loading={status === 'locating'}
-                iconLeft={<MGIcon name="locate" size={18} color={colors.action.primary} />}
+                iconLeft={<MGIcon name="locate-fixed" size={18} color={colors.action.link} />}
                 onPress={onPress}
             />
             {status === 'denied' ? (

@@ -1,7 +1,7 @@
 import { Pressable, Text, View, StyleSheet, PressableProps, StyleProp, ViewStyle } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
-import { useTheme } from '../../context/ThemeContext'
-import { fonts, typography, spacing, borderRadius } from '../../constants/theme'
+import { useMGTheme } from '../../design-system/theme/useMGTheme'
+import { fonts, typography, space, radius } from '../../constants/theme'
 
 type Props = PressableProps & {
     title: string
@@ -10,26 +10,26 @@ type Props = PressableProps & {
 }
 
 export default function ListCard({ title, subtitle, showChevron, ...props }: Props) {
-    const { colors } = useTheme()
+    const { colors } = useMGTheme()
     return (
         <Pressable
             accessibilityRole="button"
             {...props}
             style={[
                 styles.card, 
-                { backgroundColor: colors.surface, borderColor: colors.border}, props.style as StyleProp<ViewStyle> || {}
+                { backgroundColor: colors.surface.default, borderColor: colors.border.subtle}, props.style as StyleProp<ViewStyle> || {}
             ]}
         >
             <View style={styles.content}>
-                <Text style={[styles.name, { color: colors.text }]}>{title}</Text>
+                <Text style={[styles.name, { color: colors.text.primary }]}>{title}</Text>
                 {subtitle && (
-                    <Text style={[styles.desc, { color: colors.textSecondary }]} numberOfLines={2}>
+                    <Text style={[styles.desc, { color: colors.text.secondary }]} numberOfLines={2}>
                         {subtitle}
                     </Text>
                 )}
             </View>
             {showChevron && (
-                <ChevronRight size={20} color={colors.textSecondary} />
+                <ChevronRight size={20} color={colors.text.secondary} />
             )}
         </Pressable>
     )
@@ -39,10 +39,10 @@ const styles = StyleSheet.create({
     card: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: spacing.md,
-        borderRadius: borderRadius.lg,
+        padding: space[3],
+        borderRadius: radius.lg,
         borderWidth: 1,
-        marginBottom: spacing.sm,
+        marginBottom: space[2],
     },
     content: {
         flex: 1,
@@ -54,6 +54,6 @@ const styles = StyleSheet.create({
     desc: {
         fontSize: typography.sizes.sm,
         fontFamily: fonts.regular,
-        marginTop: spacing.xs,
+        marginTop: space[1],
     },
 })

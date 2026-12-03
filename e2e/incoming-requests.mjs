@@ -1,4 +1,4 @@
-import { saveScreenshot } from './harness.mjs'
+import { saveScreenshot, apiUrl } from './harness.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,7 @@ const run = startRun({
   evidence: evidenceFile('016-incoming-requests', 'incoming-requests.log'),
 })
 const { check } = run
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${apiUrl}/api/v1`
 const shotDir = path.dirname(evidenceFile('016-incoming-requests', 'ui-review/x.png'))
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const addDays = (date, days) => {
@@ -66,7 +66,7 @@ const requestsOf = async group => (await request(`/providers/requests?group=${gr
 
 async function capture(page, name, fullPage = false) {
   mkdirSync(shotDir, { recursive: true })
-  await saveScreenshot(page, path.join(shotDir, `${name}.png`), { fullPage })
+  await saveScreenshot(page, path.join(shotDir, `a-${name}.png`), { fullPage })
 }
 
 async function book(name) {
@@ -88,7 +88,7 @@ async function book(name) {
 
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   pool = new Pool({ connectionString: process.env.DATABASE_URL })
@@ -120,7 +120,9 @@ const openRequests = async page => {
   await nav.first().click()
   await page.getByText('Solicitações recebidas', { exact: true }).waitFor({ timeout: 15000 })
 }
-const bannerIs = (page, count) => page.getByLabel(bannerTitle(count), { exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false)
+// v1.1 (057): o aviso é lido como uma frase só, título e dica.
+const bannerLabel = count => new RegExp(`^${bannerTitle(count)}\. `)
+const bannerIs = (page, count) => page.getByLabel(bannerLabel(count)).waitFor({ timeout: 10000 }).then(() => true, () => false)
 // O rótulo cabe quando fica numa linha, sem reticências, dentro da própria aba e sem ser cortado por um ancestral.
 const navLabelsFit = page => Promise.all(['Agenda', 'Solicitações', 'Serviços', 'Rendimentos', 'Mensagens'].map(async label => {
   const tab = page.getByRole('tab', { name: label, exact: true })
@@ -227,9 +229,8 @@ async function execute() {
   const item = api.pending.requests.find(entry => entry.id === slots.p1.id)
   const card = article(page, 'p1')
   check('AC-02 card mostra pet, tutor, serviço, data, endereço e valor estimado',
-    await card.getByText(item.pet_name, { exact: true }).isVisible()
+    await card.getByText(`${item.pet_name} · ${item.service_name}`, { exact: true }).isVisible()
     && await card.getByText(`Tutor: ${item.customer_name}`, { exact: true }).isVisible()
-    && await card.getByText(item.service_name, { exact: true }).isVisible()
     && await card.getByText(slots.p1.label, { exact: true }).isVisible()
     && await card.getByText(item.customer_location, { exact: true }).isVisible()
     && await card.getByText('Valor estimado', { exact: true }).isVisible()
@@ -319,7 +320,7 @@ async function execute() {
   const ratios = {
     abaSelecionada: await contrast(page, segment(page, 'Todas').getByText('Todas', { exact: true })),
     selo: await contrast(page, article(page, 'p1').getByText('Aceita', { exact: true })),
-    titulo: await contrast(page, page.getByText(bannerTitle(startCount - 3), { exact: true })),
+    titulo: await contrast(page, page.getByText(`${bannerTitle(startCount - 3)}.`, { exact: true })),
   }
   check('FE-06 contraste do texto é pelo menos 4,5:1', Object.values(ratios).every(value => value >= 4.5), JSON.stringify(ratios))
 
@@ -418,7 +419,7 @@ async function execute() {
   await empty.getByText('Nenhuma solicitação', { exact: true }).waitFor({ timeout: 15000 })
   check('FE-03 vazio explica o que aparece em Pendentes',
     await empty.getByText('Não há solicitações aguardando a sua resposta.', { exact: true }).isVisible()
-    && await empty.getByLabel('Nenhuma nova solicitação hoje', { exact: true }).isVisible())
+    && await empty.getByLabel(bannerLabel(0)).isVisible())
   await capture(empty, '07-mobile-vazio')
   await segment(empty, 'Recusadas').click()
   await empty.getByText('Você ainda não recusou nenhuma solicitação.', { exact: true }).waitFor({ timeout: 15000 })

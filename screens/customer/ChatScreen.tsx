@@ -25,7 +25,7 @@ import ChatDateSeparator, { formatDateLabel } from '../../components/chat/ChatDa
 import { MGEmptyState, MGErrorState, MGScreen, MGText } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useAuthenticatedChrome } from '../../navigation/authenticatedChrome'
-import { spacing } from '../../design-system/tokens'
+import { space } from '../../design-system/tokens'
 
 type ChatScreenNavigationProp = StackNavigationProp<RootParamList, 'Chat'>
 type ChatScreenRouteProp = RouteProp<RootParamList, 'Chat'>
@@ -79,7 +79,7 @@ const ChatScreen = ({ navigation, route }: Props) => {
   const currentUserId = useAuthStore((state) => state.user?.id)
   // R8: a bolha própria segue o papel autenticado (tutor rosa, profissional teal).
   const currentRole = useAuthStore((state) => state.user?.role) === 'provider' ? 'provider' : 'customer'
-  const { otherName, conversationId } = route.params
+  const { otherName, conversationId, context } = route.params
   
   const { data: conversationMessages, isLoading, isError, hasNextPage, fetchNextPage, refetch } = useGetConversationMessages(conversationId)
   const [draft, setDraft] = useState('')
@@ -176,8 +176,15 @@ const ChatScreen = ({ navigation, route }: Props) => {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior="padding"
-        keyboardVerticalOffset={Platform.OS === 'ios' ? spacing.sm : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? space[2] : 0}
       >
+        {/* v1.1 (quadro T-Chat): barra branca de ponta a ponta com voltar, avatar, nome e contexto; sem o título "Conversa" repetido. */}
+        <ChatHeader
+          name={otherName ?? 'Conversa'}
+          status={context ?? (currentRole === 'provider' ? 'Tutor' : 'Profissional')}
+          avatarTone={currentRole === 'provider' ? 'pink' : 'teal'}
+          onBack={() => navigation.goBack()}
+        />
         <MGScreen
           safeArea={false}
           contentStyle={styles.screenBody}
@@ -188,12 +195,6 @@ const ChatScreen = ({ navigation, route }: Props) => {
             </View>
           )}
         >
-          <MGText variant="heading2" accessibilityRole="header">Conversa</MGText>
-          <ChatHeader
-            name={otherName ?? 'Conversa'}
-            avatarTone={currentRole === 'provider' ? 'pink' : 'teal'}
-            onBack={() => navigation.goBack()}
-          />
           {isLoading ? (
             <View style={styles.centered}>
               <ActivityIndicator accessibilityLabel="Carregando conversa" size="large" color={colors.action.primary} />
@@ -241,19 +242,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   screenBody: {
-    paddingTop: spacing.md,
-    gap: spacing.sm,
+    paddingTop: 0,
+    gap: space[2],
   },
   list: {
     flex: 1,
   },
   listContent: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPadding - spacing.xs,
-    paddingVertical: spacing.md,
+    paddingHorizontal: layout.screenPadding - space[1],
+    paddingVertical: space[3],
   },
   inputStack: {
-    gap: spacing.xs,
+    gap: space[1],
   },
   emptyFlip: {
     transform: [{ scaleY: -1 }],
@@ -262,8 +263,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
+    paddingHorizontal: space[5],
+    gap: space[2],
   },
 })
 

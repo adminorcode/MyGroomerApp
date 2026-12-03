@@ -1,8 +1,10 @@
+import { control } from '../tokens'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
 import { Pet, petSizeLabel, petSpeciesLabel } from '../../types/pet.types'
 import { formatWeightLabel } from '../../utils/weight'
 import MGAvatar from '../components/MGAvatar'
+import MGIcon from '../components/MGIcon'
 import MGText from '../components/MGText'
 import { useMGTheme } from '../theme/useMGTheme'
 
@@ -14,7 +16,7 @@ type Props = {
 }
 
 export default function PetCard({ pet, selected = false, onPress, onEdit }: Props) {
-  const { colors, spacing, radius, elevation } = useMGTheme()
+  const { colors, space, radius, elevation, fonts } = useMGTheme()
   const storedPhoto = useAuthorizedImage(pet.photo_id ? `/pets/${pet.id}/photo?v=${pet.photo_id}` : null)
   const species = petSpeciesLabel(pet.species)
   const size = petSizeLabel(pet.size)
@@ -23,14 +25,15 @@ export default function PetCard({ pet, selected = false, onPress, onEdit }: Prop
 
   const body = (
     <>
-      <MGAvatar name={pet.name} kind="pet" uri={storedPhoto ?? pet.photo_url} size={64} />
+      <MGAvatar name={pet.name} kind="pet" uri={storedPhoto ?? pet.photo_url} size={56} />
       <View style={styles.content}>
-        <MGText variant="title">{pet.name}</MGText>
-        <MGText variant="bodySmall" color="secondary" style={{ marginTop: spacing.xs }}>
+        {/* v1.1 (D-04): nome em 800; selecionado também ganha borda 2 px text.primary. */}
+        <MGText variant="title" style={{ fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{pet.name}</MGText>
+        <MGText variant="bodySmall" color="secondary" style={{ marginTop: space[1] }}>
           {details}
         </MGText>
         {selected ? (
-          <MGText variant="label" color="brand" style={{ marginTop: spacing.xs }}>
+          <MGText variant="label" style={{ marginTop: space[1] }}>
             Selecionado
           </MGText>
         ) : null}
@@ -39,11 +42,11 @@ export default function PetCard({ pet, selected = false, onPress, onEdit }: Prop
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Editar ${pet.name}`}
-          hitSlop={8}
-          style={({ pressed }) => ({ minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ minHeight: control.touch, minWidth: control.touch, flexDirection: 'row', gap: space[1.5], paddingHorizontal: space[2], justifyContent: 'center', alignItems: 'center', borderRadius: radius.md, backgroundColor: pressed ? colors.surface.canvas : 'transparent' })}
           onPress={onEdit}
         >
-          <MGText variant="label" color="brand">
+          <MGIcon name="pencil" size={16} color={colors.action.link} />
+          <MGText variant="label" color="link">
             Editar
           </MGText>
         </Pressable>
@@ -55,12 +58,12 @@ export default function PetCard({ pet, selected = false, onPress, onEdit }: Prop
     styles.card,
     elevation.low,
     {
-      gap: spacing.md,
+      gap: space[3],
       borderRadius: radius.lg,
-      padding: spacing.base,
-      marginBottom: spacing.sm,
+      padding: space[3] + space[0.5] - (selected ? 1 : 0),
+      marginBottom: space[3],
       backgroundColor: colors.surface.default,
-      borderColor: selected ? colors.action.primary : colors.border.default,
+      borderColor: selected ? colors.text.primary : colors.border.subtle,
       borderWidth: selected ? 2 : 1,
     },
   ]

@@ -6,7 +6,7 @@ import { HomeStackParamList } from '../../navigation/types'
 import { useGetPublicProfile } from '../../hooks/useProviders'
 import ScreenHeader from '../../components/shared/ScreenHeader'
 import GroomerPublicProfileView from '../../components/groomer/GroomerPublicProfileView'
-import { MGButton, MGErrorState, MGScreen, MGText } from '../../design-system/components'
+import { MGButton, MGErrorState, MGIcon, MGScreen, MGText } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 
 type Props = {
@@ -68,7 +68,9 @@ export default function GroomerPublicProfileScreen({ navigation, route }: Props)
             footer={(
                 <MGButton
                     label="Agendar serviço"
+                    size="lg"
                     disabled={!selectedServiceId}
+                    iconRight={<MGIcon name="arrow-right" size={20} color={selectedServiceId ? colors.text.inverse : colors.state.disabledText} />}
                     onPress={openBooking}
                 />
             )}

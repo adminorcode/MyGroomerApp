@@ -1,6 +1,6 @@
 import { APP_NAME, evidenceFile, gateRoute, launchBrowser, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-08-inicio.mjs',
   evidence: evidenceFile(plan, 'mix-08-inicio.log'),
@@ -8,13 +8,14 @@ const run = startRun({
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 
-const TEAL = 'rgb(22, 125, 131)' // brand.teal
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
+// v1.1 (plano 056, quadro Tela-Home-v11).
+const SUPPORT = 'rgb(0, 122, 119)' // support.default
+const CANVAS = 'rgb(247, 243, 241)' // surface.canvas
 const WHITE = 'rgb(255, 255, 255)' // surface.default
-const PINK_SUBTLE = 'rgb(252, 229, 237)' // surface.pinkSubtle
-const PINK_TEXT = 'rgb(198, 38, 105)' // action.primaryText (rosa-texto, R5)
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary
-const ERROR = 'rgb(179, 38, 30)' // feedback.error
+const BAND = 'rgb(251, 241, 236)' // surface.band
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
+const BORDER_CONTROL = 'rgb(143, 133, 130)' // border.control
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
 
 const named = (page, role, name) => page.getByRole(role, { name, exact: true })
 
@@ -104,34 +105,35 @@ try {
   await named(page, 'button', 'Banho e Tosa').first().waitFor({ timeout: 15000 })
 
   const search = await inspect(named(page, 'button', 'Buscar um serviço'), readStyle)
-  check('Q1 faixa teal de cabeçalho com busca branca no Início', Boolean(search) && search.tealAncestor && search.effective === WHITE, JSON.stringify(search))
-  check('H-01 marca aparece uma vez no topo, sem saudação Olá', await countVisible(page.getByText(APP_NAME, { exact: true })) === 1 && await countVisible(page.getByText(/^Olá/)) === 0)
+  const searchBorder = await inspect(named(page, 'button', 'Buscar um serviço'), el => getComputedStyle(el).borderTopColor)
+  check('v1.1 campo de busca branco com borda border.control sobre o canvas', Boolean(search) && search.background === WHITE && searchBorder === BORDER_CONTROL && search.radius === '10px', JSON.stringify({ search, searchBorder }))
+  check('H-01 marca aparece uma vez no topo, com saudação Olá', await countVisible(page.getByText(APP_NAME, { exact: true })) === 1 && await countVisible(page.getByText(/^Olá, /)) === 1)
+
+  const display = await inspect(page.getByRole('heading', { name: /^Cuidado para o seu pet/ }), el => ({ family: getComputedStyle(el).fontFamily, color: getComputedStyle(el).color, size: getComputedStyle(el).fontSize }))
+  check('v1.1 título display em Nunito 800 e text.primary', Boolean(display) && /Nunito-ExtraBold/.test(display.family) && display.color === TEXT_PRIMARY, JSON.stringify(display))
 
   const hero = named(page, 'button', 'Explorar profissionais')
   const heroStyle = await inspect(hero, readStyle)
-  check('CMP-04 hero rosa de 20 pt sobre pinkSubtle', Boolean(heroStyle) && heroStyle.background === PINK_SUBTLE && heroStyle.radius === '20px', JSON.stringify(heroStyle))
+  check('v1.1 destaque teal (support.default) com raio 12', Boolean(heroStyle) && heroStyle.background === SUPPORT && heroStyle.radius === '12px', JSON.stringify(heroStyle))
   check('CMP-04 ilustração em bloco dentro do hero', (await visible(hero.getByTestId('artwork-poodle'))) !== null)
-
-  // Eyebrow do hero aprovado pelo usuário (texto 'Atendimento em domicílio'): caixa-alta, rosa-texto sobre pinkSubtle.
-  const eyebrow = await inspect(page.getByText('Atendimento em domicílio', { exact: true }), readStyle)
-  check('CMP-01 eyebrow em rosa-texto, 12 pt, caixa-alta', Boolean(eyebrow) && eyebrow.color === PINK_TEXT && eyebrow.fontSize === '12px' && eyebrow.textTransform === 'uppercase', JSON.stringify(eyebrow))
-  check('R5 eyebrow sobre pinkSubtle mantém 4,5:1 ou mais', Boolean(eyebrow) && ratio(eyebrow.color, eyebrow.effective) >= 4.5, eyebrow ? `${ratio(eyebrow.color, eyebrow.effective).toFixed(2)}:1` : 'ausente')
-
-  const title = await inspect(page.getByText('Um cuidado especial para seu pet', { exact: true }), readStyle)
-  check('CMP-01 título do hero em 22/28 com text.primary', Boolean(title) && title.fontSize === '22px' && title.lineHeight === '28px' && title.color === TEXT_PRIMARY, JSON.stringify(title))
-
-  const heroLabel = await inspect(hero.getByText('Explorar profissionais', { exact: true }), readStyle)
-  check('AC-04 rótulo Explorar profissionais sobre pinkSubtle mantém 4,5:1 ou mais', Boolean(heroLabel) && ratio(heroLabel.color, heroLabel.effective) >= 4.5, heroLabel ? `${ratio(heroLabel.color, heroLabel.effective).toFixed(2)}:1` : 'ausente')
+  const heroTitle = await inspect(hero.getByText(/^Banho e tosa no conforto de/), readStyle)
+  check('v1.1 título do destaque branco com contraste 4,5:1 ou mais', Boolean(heroTitle) && heroTitle.color === WHITE && ratio(heroTitle.color, SUPPORT) >= 4.5, heroTitle ? `${ratio(heroTitle.color, SUPPORT).toFixed(2)}:1` : 'ausente')
+  const explore = await inspect(hero.getByText('Explorar', { exact: true }), readStyle)
+  check('v1.1 ação "Explorar" em chip branco com texto support.strong 4,5:1 ou mais', Boolean(explore) && explore.effective === WHITE && ratio(explore.color, WHITE) >= 4.5, JSON.stringify(explore))
 
   const section = await inspect(named(page, 'heading', 'Categorias'), readStyle)
-  check('CMP-09 rótulo Categorias em caixa-alta teal sobre canvas', Boolean(section) && section.textTransform === 'uppercase' && section.color === TEAL && section.effective === CANVAS, JSON.stringify(section))
+  check('v1.1 título Categorias em text.primary sobre canvas', Boolean(section) && section.color === TEXT_PRIMARY && section.effective === CANVAS, JSON.stringify(section))
 
-  const tile = named(page, 'button', 'Banho e Tosa').first()
-  const disc = await visible(tile).then(item => item ? item.evaluate(readDisc) : null)
-  check('R2 disco da categoria em rosa (pinkSubtle)', Boolean(disc) && disc.background === PINK_SUBTLE, JSON.stringify(disc))
   const tileStyle = await inspect(named(page, 'button', 'Banho e Tosa'), readStyle)
-  check('AC-07 cartão de categoria com raio 16 e borda 1 pt', Boolean(tileStyle) && tileStyle.radius === '16px' && tileStyle.borderWidth === '1px', JSON.stringify(tileStyle))
+  check('v1.1 cartão de categoria branco com raio 12 e borda 1', Boolean(tileStyle) && tileStyle.background === WHITE && tileStyle.radius === '12px' && tileStyle.borderWidth === '1px', JSON.stringify(tileStyle))
+  check('v1.1 sem rolagem horizontal em 390', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await shot(page, 'inicio-390')
+  const desktop = await openPage(browser, { viewport: 'desktop' })
+  await loginTutor(desktop)
+  await named(desktop, 'button', 'Banho e Tosa').first().waitFor({ timeout: 15000 })
+  check('AC-07 sem rolagem horizontal no desktop', await desktop.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  await shot(desktop, 'inicio-desktop')
+  await desktop.context().close()
 
   // --- Carregando categorias (estado de espera) ---
   const loading = await openPage(browser)
@@ -150,7 +152,7 @@ try {
   await message.first().waitFor({ timeout: 15000 })
   check('AC-08 erro de categorias com texto explicativo', (await visible(message)) !== null)
   const errorTitle = await inspect(failing.getByText('Algo deu errado', { exact: true }), readStyle)
-  check('AC-08 título do erro em feedback.error com texto', Boolean(errorTitle) && errorTitle.color === ERROR, JSON.stringify(errorTitle))
+  check('AC-08 título do erro em feedback.error v1.1 com texto', Boolean(errorTitle) && errorTitle.color === ERROR, JSON.stringify(errorTitle))
   check('AC-08 ação Tentar novamente disponível no erro', await isEnabledVisible(named(failing, 'button', 'Tentar novamente')))
   check('AC-08 busca segue disponível no erro', await isEnabledVisible(named(failing, 'button', 'Buscar um serviço')))
   await shot(failing, 'inicio-erro')

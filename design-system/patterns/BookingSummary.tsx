@@ -1,6 +1,6 @@
+import { space as tokSpace } from '../tokens'
 import { StyleSheet, View } from 'react-native'
 import MGCard from '../components/MGCard'
-import MGDivider from '../components/MGDivider'
 import MGText from '../components/MGText'
 import { useMGTheme } from '../theme/useMGTheme'
 
@@ -16,13 +16,13 @@ type Props = {
   totalValue?: string
   footnote?: string
   /**
-   * CMP-08 / R7: bilhete em dois blocos com recorte tracejado.
-   * Só no resumo da solicitação (tela 18) e no detalhe do agendamento (tela 20).
+   * v1.1 (plano 056): o valor sai do cartão de detalhes e vai para um cartão
+   * "Pagamento" próprio, com o preço em `numeric`. Resumo da solicitação e detalhe.
    */
   ticket?: boolean
+  /** Título do cartão de valor quando `ticket`. */
+  paymentTitle?: string
 }
-
-const NOTCH = 22
 
 export default function BookingSummary({
   title = 'Resumo',
@@ -31,39 +31,37 @@ export default function BookingSummary({
   totalValue,
   footnote,
   ticket = false,
+  paymentTitle = 'Pagamento',
 }: Props) {
-  const { colors, spacing, radius, fonts, elevation } = useMGTheme()
+  const { colors, space, fonts } = useMGTheme()
 
+  // Linhas separadas por divisor `border.subtle`: rótulo à esquerda, valor em 600 à direita.
   const rowsBlock = (
     <>
-      <MGText variant="heading3">{title}</MGText>
-      {/* Sem linhas, não reserva espaço: evita o vazio entre o título e o recorte do bilhete. */}
-      {rows.length > 0 ? <View style={{ marginTop: spacing.base, gap: spacing.md }}>
-        {rows.map((row) => (
-          <View key={`${row.label}-${row.value}`} accessibilityLabel={`${row.label}: ${row.value}`} style={styles.row}>
-            <MGText variant="body" color="secondary" style={styles.label}>
-              {row.label}
-            </MGText>
-            <MGText variant="body" style={[styles.value, { fontFamily: fonts.semibold }]}>
-              {row.value}
-            </MGText>
-          </View>
-        ))}
-      </View> : null}
+      <MGText variant="subheading" accessibilityRole="header">{title}</MGText>
+      {rows.length > 0 ? (
+        <View style={{ marginTop: space[3] }}>
+          {rows.map((row) => (
+            <View
+              key={`${row.label}-${row.value}`}
+              accessibilityLabel={`${row.label}: ${row.value}`}
+              style={[styles.row, { paddingVertical: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }]}
+            >
+              <MGText variant="bodySmall" color="secondary" style={styles.label}>
+                {row.label}
+              </MGText>
+              <MGText variant="bodySmall" style={[styles.value, { fontFamily: fonts.semibold }]}>
+                {row.value}
+              </MGText>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </>
   )
 
-  const totalBlock = totalLabel && totalValue ? (
-    <View style={styles.row} accessibilityLabel={`${totalLabel}: ${totalValue}`}>
-      <MGText variant="title">{totalLabel}</MGText>
-      <MGText variant={ticket ? 'priceLarge' : 'title'} color="money" style={ticket ? undefined : { fontFamily: fonts.bold }}>
-        {totalValue}
-      </MGText>
-    </View>
-  ) : null
-
   const footnoteBlock = footnote ? (
-    <MGText variant="caption" color="secondary" style={{ marginTop: spacing.sm }}>
+    <MGText variant="bodySmall" color="secondary" style={{ marginTop: space[2] }}>
       {footnote}
     </MGText>
   ) : null
@@ -72,37 +70,31 @@ export default function BookingSummary({
     return (
       <MGCard>
         {rowsBlock}
-        {totalBlock ? (
-          <>
-            <MGDivider spacing={spacing.md} />
-            {totalBlock}
-          </>
+        {totalLabel && totalValue ? (
+          <View style={[styles.row, styles.totalRow, { paddingTop: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }]} accessibilityLabel={`${totalLabel}: ${totalValue}`}>
+            <MGText variant="title">{totalLabel}</MGText>
+            <MGText variant="title" color="support" style={{ fontFamily: fonts.display }}>{totalValue}</MGText>
+          </View>
         ) : null}
         {footnoteBlock}
       </MGCard>
     )
   }
 
-  // Bilhete: dois blocos, recorte tracejado entre eles e meias-luas na cor do canvas.
   return (
-    <View
-      style={[
-        styles.ticket,
-        elevation.low,
-        { backgroundColor: colors.surface.default, borderColor: colors.border.default, borderRadius: radius.xl },
-      ]}
-    >
-      <View style={{ padding: spacing.base }}>{rowsBlock}</View>
-      <View style={styles.perforation} accessible={false}>
-        <View style={[styles.notch, styles.notchLeft, { backgroundColor: colors.surface.canvas, borderColor: colors.border.default }]} />
-        <View style={[styles.dash, { borderColor: colors.border.default }]} />
-        <View style={[styles.notch, styles.notchRight, { backgroundColor: colors.surface.canvas, borderColor: colors.border.default }]} />
-      </View>
-      {totalBlock || footnoteBlock ? (
-        <View style={{ padding: spacing.base, backgroundColor: colors.surface.default, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl }}>
-          {totalBlock}
+    <View style={{ gap: space[3] }}>
+      <MGCard testID="booking-summary-details">{rowsBlock}</MGCard>
+      {(totalLabel && totalValue) || footnote ? (
+        <MGCard testID="booking-summary-payment">
+          <MGText variant="subheading" accessibilityRole="header">{paymentTitle}</MGText>
+          {totalLabel && totalValue ? (
+            <View style={[styles.row, styles.totalRow, { marginTop: space[3] }]} accessibilityLabel={`${totalLabel}: ${totalValue}`}>
+              <MGText variant="bodySmall" color="secondary">{totalLabel}</MGText>
+              <MGText variant="numeric" color="support">{totalValue}</MGText>
+            </View>
+          ) : null}
           {footnoteBlock}
-        </View>
+        </MGCard>
       ) : null}
     </View>
   )
@@ -112,7 +104,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: tokSpace[3],
+  },
+  totalRow: {
+    alignItems: 'center',
   },
   label: {
     flexShrink: 1,
@@ -122,27 +117,4 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
   },
-  ticket: {
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  perforation: {
-    height: NOTCH,
-    justifyContent: 'center',
-  },
-  dash: {
-    marginHorizontal: NOTCH,
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-  },
-  notch: {
-    position: 'absolute',
-    width: NOTCH,
-    height: NOTCH,
-    borderRadius: NOTCH / 2,
-    borderWidth: 1,
-    top: 0,
-  },
-  notchLeft: { left: -NOTCH / 2 },
-  notchRight: { right: -NOTCH / 2 },
 })

@@ -4,66 +4,47 @@ import { CustomerTabParamList } from './types'
 import HomeStackNavigator from './HomeStackNavigator'
 import BookingsStackNavigator from './BookingsStackNavigator'
 import MessagesStackNavigator from './MessagesStackNavigator'
-import { BookMinus, Home } from 'lucide-react-native'
-import { useTheme } from '../context/ThemeContext'
-import { fonts, layout, spacing, borderRadius } from '../constants/theme'
+import { CalendarDays, House } from 'lucide-react-native'
 import { ProfileStackNavigator } from './ProfileStackNavigator'
 import MessageTabIcon from '../components/shared/MessageTabIcon'
 import TabIconPill from './TabIconPill'
+import { tabBarScreenOptions, tabLabel } from './tabBarOptions'
 
 const Tab = createBottomTabNavigator<CustomerTabParamList>()
 
+/** v1.1 (plano 056): Início, Agendamentos e Mensagens com ícones Lucide de 20. */
 export default function CustomerNavigator() {
-    const { colors } = useTheme()
     const insets = useSafeAreaInsets()
 
     return (
-        <Tab.Navigator
-            screenOptions={{
-                headerShown: false,
-                tabBarActiveTintColor: colors.primaryText,
-                tabBarInactiveTintColor: colors.navInactive,
-                tabBarStyle: {
-                    backgroundColor: colors.surface,
-                    borderTopWidth: 1,
-                    borderTopColor: colors.border,
-                    height: layout.tabBarHeight + insets.bottom,
-                    paddingTop: spacing.sm,
-                    paddingBottom: Math.max(insets.bottom, spacing.sm),
-                    borderTopLeftRadius: borderRadius.xl,
-                    borderTopRightRadius: borderRadius.xl,
-                },
-                tabBarLabelStyle: {
-                    fontSize: 12,
-                    fontFamily: fonts.medium,
-                    textAlign: 'center',
-                },
-            }}
-        >
+        <Tab.Navigator screenOptions={tabBarScreenOptions(insets.bottom)}>
             <Tab.Screen
                 name="HomeTab"
                 component={HomeStackNavigator}
                 options={{
-                    tabBarLabel: 'Início',
-                    tabBarIcon: ({ color, size, focused }) => <TabIconPill focused={focused}><Home color={color} size={size} /></TabIconPill>,
+                    tabBarLabel: tabLabel('Início'),
+                    tabBarAccessibilityLabel: 'Início',
+                    tabBarIcon: ({ color, focused }) => <TabIconPill focused={focused}><House color={color} size={20} /></TabIconPill>,
                 }}
             />
             <Tab.Screen
                 name="BookingsTab"
                 component={BookingsStackNavigator}
                 options={{
-                    tabBarLabel: 'Agendamentos',
-                    tabBarIcon: ({ color, size, focused }) => <TabIconPill focused={focused}><BookMinus color={color} size={size} /></TabIconPill>,
+                    tabBarLabel: tabLabel('Agendamentos'),
+                    tabBarAccessibilityLabel: 'Agendamentos',
+                    tabBarIcon: ({ color, focused }) => <TabIconPill focused={focused}><CalendarDays color={color} size={20} /></TabIconPill>,
                 }}
             />
             <Tab.Screen
                 name="MessagesTab"
                 component={MessagesStackNavigator}
                 options={{
-                    tabBarLabel: 'Mensagens',
-                    tabBarIcon: ({ color, size, focused }) => (
+                    tabBarLabel: tabLabel('Mensagens'),
+                    tabBarAccessibilityLabel: 'Mensagens',
+                    tabBarIcon: ({ color, focused }) => (
                         <TabIconPill focused={focused}>
-                            <MessageTabIcon color={color} size={size} />
+                            <MessageTabIcon color={color} size={20} />
                         </TabIconPill>
                     ),
                 }}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { apiUrl, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const api = `${apiUrl}/api/v1`
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-09-busca.mjs',
@@ -10,12 +10,25 @@ const run = startRun({
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (R3)
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1, AC-02)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline (CMP-06)
-const WHITE = 'rgb(255, 255, 255)' // onAction.primary / text.inverse
-const CANVAS = 'rgb(249, 248, 246)' // surface.canvas
-const ERROR = 'rgb(179, 38, 30)' // feedback.error
+// v1.1 (plano 056, quadro Tela-Busca-v11 e seleção D-04 do 053).
+const SUPPORT = 'rgb(0, 122, 119)' // support.default (preço)
+const TEXT = 'rgb(73, 47, 53)' // text.primary (título e seleção D-04)
+const LINK = 'rgb(176, 18, 86)' // action.link
+const BORDER_SUBTLE = 'rgb(230, 222, 218)' // border.subtle
+const WHITE = 'rgb(255, 255, 255)' // surface.default
+const CANVAS = 'rgb(247, 243, 241)' // surface.canvas
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+
+// Caixa pintada do chip (a área de toque externa é transparente; a borda fica dentro).
+async function chipBox(locator) {
+  return locator.evaluate(el => {
+    const node = [el, ...el.querySelectorAll('*')].find(child => parseFloat(getComputedStyle(child).borderTopWidth) >= 1)
+    if (!node) return null
+    const cs = getComputedStyle(node)
+    const label = [...node.querySelectorAll('*')].find(child => child.childElementCount === 0 && child.textContent.trim().length > 1)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, width: cs.borderTopWidth, text: label ? getComputedStyle(label).color : '', family: label ? getComputedStyle(label).fontFamily : '' }
+  })
+}
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
 const luminance = values => values.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
@@ -103,14 +116,15 @@ async function flow(browser) {
   // --- Cabeçalho e filtros recolhidos (tela 09) ---
   const heading = page.getByText('Quem atende', { exact: true }).first()
   const headingColor = await heading.evaluate(el => getComputedStyle(el).color)
-  check('H-04 faixa teal no título Quem atende', await enclosingBackground(heading) === TEAL, await enclosingBackground(heading))
-  check('H-04 título Quem atende em branco sobre teal', headingColor === WHITE && ratio(headingColor, TEAL) >= 4.5, `${headingColor} ${ratio(headingColor, TEAL).toFixed(2)}`)
+  const headingBand = await enclosingBackground(heading)
+  check('v1.1 título Quem atende sem faixa teal, sobre o canvas', headingBand === CANVAS, headingBand)
+  check('v1.1 título Quem atende em text.primary com contraste 4,5:1 ou mais', headingColor === TEXT && ratio(headingColor, CANVAS) >= 4.5, `${headingColor} ${ratio(headingColor, CANVAS).toFixed(2)}`)
   check('Q1 botão Voltar tem rótulo acessível na faixa', await page.getByRole('button', { name: 'Voltar', exact: true }).count() === 1)
   check('AC-08 filtros começam fechados', await page.getByRole('radio', { name: 'Modalidade' }).count() === 0 && await page.getByText('Modalidade', { exact: true }).count() === 0)
   check('AC-02 a lista não depende do botão Buscar', await page.getByRole('button', { name: 'Buscar', exact: true }).count() === 0)
   const filterButton = page.getByRole('button', { name: 'Filtros', exact: true })
   const filterStyle = await styleOf(filterButton)
-  check('AC-07 pílula Filtros tem alvo de 48 pt e borda de 1 pt', filterStyle.minHeight === '48px' && filterStyle.borderWidth === '1px', `${filterStyle.minHeight} ${filterStyle.borderWidth}`)
+  check('AC-07 pílula Filtros tem alvo de 44 pt (touch v1.1) e borda de 1 pt', parseFloat(filterStyle.minHeight) >= 44 && filterStyle.borderWidth === '1px', `${filterStyle.minHeight} ${filterStyle.borderWidth}`)
   await shot(page, 'mix-09-vazio')
 
   // --- Endereço salvo: a lista carrega sozinha, sem campo de endereço e sem mapa ---
@@ -128,16 +142,14 @@ async function flow(browser) {
   // --- Painel desce ao tocar em Filtros; chip selecionado em rosa, o outro com contorno ---
   await openCoverageFilters(page)
   const groupLabelColor = await textColor(page, 'Modalidade')
-  check('R5 rótulo de grupo em teal sobre canvas com contraste 4,5:1 ou mais', groupLabelColor === TEAL && ratio(groupLabelColor, CANVAS) >= 4.5, `${groupLabelColor} ${ratio(groupLabelColor, CANVAS).toFixed(2)}:1`)
+  check('R5 rótulo de grupo com contraste 4,5:1 ou mais sobre o canvas', ratio(groupLabelColor, CANVAS) >= 4.5, `${groupLabelColor} ${ratio(groupLabelColor, CANVAS).toFixed(2)}:1`)
   await page.getByRole('radio', { name: 'Banho', exact: true }).click()
   const selected = page.getByRole('radio', { name: 'Banho, selecionado', exact: true })
   await selected.waitFor()
-  const selectedStyle = await styleOf(selected)
-  const selectedText = await textColor(selected, 'Banho')
-  check('R1 serviço selecionado usa action.primary com texto branco', selectedStyle.background === CTA_PINK && selectedText === WHITE, `${selectedStyle.background} ${selectedText}`)
-  const unselected = page.getByRole('radio', { name: 'Tosa', exact: true })
-  const unselectedStyle = await styleOf(unselected)
-  check('CMP-06 serviço não selecionado tem contorno action.primaryOutline sobre branco', unselectedStyle.border === TEXT_PINK && unselectedStyle.background === WHITE, `${unselectedStyle.border} ${unselectedStyle.background}`)
+  const selectedBox = await chipBox(selected)
+  check('AC-03 D-04 serviço selecionado: fundo branco, borda 2 px text.primary e texto 800', selectedBox?.background === WHITE && selectedBox?.border === TEXT && selectedBox?.width === '2px' && /ExtraBold/.test(selectedBox?.family ?? ''), JSON.stringify(selectedBox))
+  const unselectedBox = await chipBox(page.getByRole('radio', { name: 'Tosa', exact: true }))
+  check('v1.1 serviço não selecionado: branco com borda 1 px, nunca rosa claro', unselectedBox?.background === WHITE && unselectedBox?.width === '1px', JSON.stringify(unselectedBox))
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
 
   // --- Resultados: avatar, preço e cartão ---
@@ -148,16 +160,16 @@ async function flow(browser) {
     while (node) {
       const style = getComputedStyle(node)
       if (style.borderTopWidth === '1px') {
-        return { radius: style.borderRadius, borderWidth: style.borderTopWidth, background: style.backgroundColor, teal: [...node.querySelectorAll('*')].some(child => getComputedStyle(child).backgroundColor === 'rgb(22, 125, 131)') }
+        return { radius: style.borderRadius, borderWidth: style.borderTopWidth, background: style.backgroundColor, avatar: node.querySelector('[data-testid^="avatar"], [aria-label^="Avatar"]') !== null || [...node.querySelectorAll('*')].some(child => parseFloat(getComputedStyle(child).borderTopLeftRadius) >= 20 && parseFloat(getComputedStyle(child).width) >= 40) }
       }
       node = node.parentElement
     }
     return null
   })
-  check('AC-07 cartão do profissional com raio 16 e borda 1 pt', cardStyle?.radius === '16px' && cardStyle?.borderWidth === '1px' && cardStyle?.background === WHITE, JSON.stringify(cardStyle))
-  check('CMP-11 avatar do profissional em teal sólido (R3)', cardStyle?.teal === true)
+  check('v1.1 cartão do profissional com raio 12 e borda 1 pt', cardStyle?.radius === '12px' && cardStyle?.borderWidth === '1px' && cardStyle?.background === WHITE, JSON.stringify(cardStyle))
+  check('v1.1 avatar do profissional presente no cartão', cardStyle?.avatar === true, JSON.stringify(cardStyle))
   const priceColor = await page.getByText(/^R\$/).first().evaluate(el => getComputedStyle(el).color)
-  check('REF preço do profissional em teal sobre branco', priceColor === TEAL && ratio(priceColor, WHITE) >= 4.5, priceColor)
+  check('v1.1 preço do profissional em support.default sobre branco', priceColor === SUPPORT && ratio(priceColor, WHITE) >= 4.5, priceColor)
   await shot(page, 'mix-09-resultados')
 
   // --- Carregando: indicador com texto ---

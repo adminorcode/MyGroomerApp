@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-20-detalhe-agendamento.mjs',
   evidence: evidenceFile(plan, 'mix-20-detalhe-agendamento.log'),
@@ -17,10 +17,13 @@ const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 const activeText = (page, text) => page.getByText(text, { exact: true }).and(page.locator(':not([aria-hidden="true"] *)'))
 
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary
-const SUCCESS = 'rgb(23, 107, 84)' // feedback.success (R6)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (R3)
-const WHITE = 'rgb(255, 255, 255)' // surface.default (bloco inferior do bilhete)
+// v1.1 (plano 056, quadro T-BookingDetail).
+const SUCCESS = 'rgb(42, 88, 23)' // feedback.success
+const SUPPORT = 'rgb(0, 122, 119)' // support.default (valor)
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary (ícones)
+const LINK = 'rgb(176, 18, 86)' // action.link
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+const WHITE = 'rgb(255, 255, 255)' // surface.default
 const LOCATION = 'Endereço de teste mix-20 detalhe do agendamento'
 const PROVIDER = 'Groomer de Teste'
 const PET_LINE = 'Josefino · Cão · Pequeno · 4 anos'
@@ -34,16 +37,18 @@ const ratio = (foreground, background) => {
 
 async function styleOf(locator) {
   return locator.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { color: cs.color, background: cs.backgroundColor, minHeight: cs.minHeight, radius: cs.borderRadius, borderWidth: cs.borderTopWidth }
+    const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+    const box = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+    const cs = getComputedStyle(box)
+    return { color: getComputedStyle(el).color, background: cs.backgroundColor, height: box.getBoundingClientRect().height, radius: cs.borderRadius, borderWidth: cs.borderTopWidth, border: cs.borderTopColor }
   })
 }
 
-// Sobe do texto até o bloco de cartão (borda 1 pt e raio 16 pt), que é o MGCard.
+// Sobe do texto até o bloco de cartão (borda 1 pt e raio 12 pt), que é o MGCard.
 async function cardStyleFrom(locator) {
   return locator.evaluate(node => {
     let el = node
-    while (el && !(getComputedStyle(el).borderTopWidth === '1px' && getComputedStyle(el).borderRadius === '16px')) el = el.parentElement
+    while (el && !(getComputedStyle(el).borderTopWidth === '1px' && getComputedStyle(el).borderRadius === '12px')) el = el.parentElement
     return el ? { borderWidth: getComputedStyle(el).borderTopWidth, radius: getComputedStyle(el).borderRadius } : null
   })
 }
@@ -57,7 +62,7 @@ let guarded = false
 const bookingId = randomUUID()
 try {
   const database = new URL(process.env.DATABASE_URL)
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do e2e')
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) throw new Error('Recusando banco fora do e2e')
   guarded = true
   // Agendamento confirmado do tutor de teste, com pet e preço reais. Removido no finally.
   await pool.query(`INSERT INTO bookings(id, customer_id, provider_service_id, scheduled_at, booking_status, customer_location, pet_id, service_price, duration_minutes)
@@ -92,49 +97,36 @@ try {
   const status = await styleOf(activeText(page, 'Confirmado').first())
   check('AC-09 status Confirmado com texto em semântica de sucesso (R6)', status.color === SUCCESS, status.color)
 
-  const header = await cardStyleFrom(activeText(page, `por ${PROVIDER}`).first())
-  check('AC-07 cabeçalho do agendamento em cartão de raio 16 com borda 1 pt', header?.borderWidth === '1px' && header?.radius === '16px', JSON.stringify(header))
-  const avatar = page.locator('[aria-label="' + PROVIDER + '"]').and(page.locator(':not([aria-hidden="true"] *)')).first()
-  check('AC-03 avatar do profissional em teal sólido', await avatar.evaluate(el => getComputedStyle(el).backgroundColor) === TEAL)
+  const header = await cardStyleFrom(activeText(page, `com ${PROVIDER}`).first())
+  check('v1.1 cabeçalho do agendamento em cartão de raio 12 com borda 1 pt', header?.borderWidth === '1px' && header?.radius === '12px', JSON.stringify(header))
+  check('v1.1 avatar do profissional presente no cabeçalho', await page.locator('[aria-label="' + PROVIDER + '"]').and(page.locator(':not([aria-hidden="true"] *)')).count() >= 1)
 
   const details = await cardStyleFrom(activeText(page, 'Referência'))
-  check('AC-07 detalhes em cartão de raio 16 com borda 1 pt', details?.borderWidth === '1px' && details?.radius === '16px', JSON.stringify(details))
+  check('v1.1 detalhes em cartão de raio 12 com borda 1 pt', details?.borderWidth === '1px' && details?.radius === '12px', JSON.stringify(details))
 
-  // CMP-08 / R7 / AC-06: bloco de valor em bilhete, com recorte tracejado entre os dois blocos.
-  check('AC-06 bloco de valor do detalhe aparece como bilhete com título Valor estimado', await activeText(page, 'Valor estimado').isVisible())
-  const ticket = await page.locator('div').evaluateAll(nodes => {
-    const dashed = nodes.find(node => getComputedStyle(node).borderTopStyle === 'dashed' && node.offsetWidth > 0)
-    if (!dashed) return null
-    const ticketNode = dashed.parentElement?.parentElement
-    if (!ticketNode) return null
-    const cs = getComputedStyle(ticketNode)
-    return { radius: cs.borderRadius, border: cs.borderTopWidth, overflow: cs.overflow }
-  })
-  check('AC-06 recorte tracejado entre os dois blocos do bilhete', ticket !== null, JSON.stringify(ticket))
-  check('AC-07 bilhete com raio 20 e borda 1 pt', ticket?.radius === '20px' && ticket?.border === '1px', JSON.stringify(ticket))
-
+  check('v1.1 valor estimado no cartão do cabeçalho', await activeText(page, 'Valor estimado').isVisible())
   const valorTexto = page.getByText(/80,00/).and(page.locator(':not([aria-hidden="true"] *)'))
-  check('AC-13 valor do atendimento segue R$ 80,00 no bilhete', await valorTexto.count() === 1)
-  const valorStyle = await styleOf(valorTexto)
-  check('AC-03 valor do atendimento em teal (R3)', valorStyle.color === TEAL, valorStyle.color)
-  // R5: o valor teal fica no bloco inferior do bilhete (surface.default). Mede-se o fundo real do valor, não uma cor fixa.
+  check('AC-13 valor do atendimento segue R$ 80,00', await valorTexto.count() === 1)
+  const valorStyle = await valorTexto.evaluate(el => ({ color: getComputedStyle(el).color, family: getComputedStyle(el).fontFamily }))
+  check('v1.1 valor em numeric (Nunito 800) e support.default', valorStyle.color === SUPPORT && /Nunito-ExtraBold/.test(valorStyle.family), JSON.stringify(valorStyle))
   const valorSurface = await valorTexto.evaluate(el => {
     let node = el
     while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement
     return node ? getComputedStyle(node).backgroundColor : ''
   })
-  check('AC-04 valor teal sobre surface.default (bloco do bilhete) com 4,5:1 ou mais (R5)', valorSurface === WHITE && ratio(valorStyle.color, valorSurface) >= 4.5, `${valorSurface} ${ratio(valorStyle.color, valorSurface).toFixed(2)}:1`)
+  check('AC-04 valor sobre surface.default com 4,5:1 ou mais', valorSurface === WHITE && ratio(valorStyle.color, valorSurface) >= 4.5, `${valorSurface} ${ratio(valorStyle.color, valorSurface).toFixed(2)}:1`)
 
-  // Ícones (R2, R3): pet em rosa; profissional e local em teal.
   const strokes = await strokesIn(page.locator('body'))
-  check('AC-03 ícone de pet em rosa (R2)', strokes.includes('#d95786') || strokes.includes('rgb(217,87,134)'))
-  check('AC-03 ícone de local em teal (R3)', strokes.includes('#167d83') || strokes.includes('rgb(22,125,131)'))
+  check('v1.1 ícones das linhas em text.primary', strokes.includes('#492f35') || strokes.includes('rgb(73,47,53)'), JSON.stringify([...new Set(strokes)]))
   check('AC-13 linha do pet segue exibida com dados reais', await activeText(page, PET_LINE).count() === 1)
 
-  // Botão de ação mantém altura 40 e raio 16 (AC-07)
   const mensagem = page.getByRole('button', { name: 'Mensagem', exact: true })
   const mensagemStyle = await styleOf(mensagem)
-  check('AC-07 botão mantém altura 40 e raio 16', mensagemStyle.minHeight === '40px' && mensagemStyle.radius === '16px', JSON.stringify(mensagemStyle))
+  check('v1.1 Mensagem é ação secundária (branco, borda 1, texto action.link) com altura 44 ou mais', mensagemStyle.background === WHITE && mensagemStyle.borderWidth === '1px' && mensagemStyle.height >= 44 && await mensagem.getByText('Mensagem', { exact: true }).evaluate(el => getComputedStyle(el).color) === LINK, JSON.stringify(mensagemStyle))
+  const cancelar = page.getByRole('button', { name: 'Cancelar', exact: true })
+  if (await cancelar.count()) {
+    check('v1.1 Cancelar em contorno feedback.error', await cancelar.getByText('Cancelar', { exact: true }).evaluate(el => getComputedStyle(el).color) === ERROR)
+  }
   await shot(page, 'detalhe-agendamento')
 
   // Linha de ações fica no fim da tela (abaixo da dobra): rola todos os contêineres roláveis até o fim.

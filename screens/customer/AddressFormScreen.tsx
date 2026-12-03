@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
-import { MGButton, MGChip, MGErrorState, MGIcon, MGText, MGTextField } from '../../design-system/components'
-import { AddressMapPlaceholder, AddressPlaceCard } from '../../design-system/patterns'
+import { MGButton, MGErrorState, MGIcon, MGText, MGTextField } from '../../design-system/components'
+import { AddressMapPlaceholder, CheckboxRow, OptionCard } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import ScreenContainer from '../../components/shared/ScreenContainer'
-import ScreenHeader from '../../components/shared/ScreenHeader'
+import TaskSheet from '../../components/customer/TaskSheet'
 import CurrentLocationActions from '../../components/customer/CurrentLocationActions'
 import ServiceLocationMap from '../provider/ServiceLocationMap'
 import { useCurrentPlace } from '../../hooks/useCurrentPlace'
@@ -30,7 +28,7 @@ type Props = {
 type PickedPoint = { latitude: number, longitude: number, label: string }
 
 export default function AddressFormScreen({ navigation, route }: Props) {
-    const { colors, elevation, radius, spacing } = useMGTheme()
+    const { colors, elevation, radius, space } = useMGTheme()
     const addressId = route.params?.addressId
     const addresses = useCustomerAddresses()
     const save = useSaveCustomerAddress()
@@ -199,17 +197,72 @@ export default function AddressFormScreen({ navigation, route }: Props) {
         })
     }
 
+    const deleting = remove.isPending
+    const loadingForm = addresses.isLoading || (!hydrated && !!addressId)
+    const formReady = !loadingForm && !addresses.isError && !missingCurrent
+    const replaceDefault = !!current && current.is_default && others.length > 0
+
+    // AC-05: rodapé fixo com o salvar; na edição, "Excluir endereço" em vermelho logo abaixo.
+    const footer = formReady ? (
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4], gap: space[2], backgroundColor: colors.surface.default, borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+            <MGButton label="Salvar endereço" size="lg" onPress={submit} loading={save.isPending} disabled={save.isPending || deleting} />
+            {addressId && current ? (
+                confirmDelete ? (
+                    replaceDefault ? (
+                        <View style={{ gap: space[2] }}>
+                            <MGText variant="label">Escolha outro endereço padrão</MGText>
+                            {others.map(item => (
+                                <MGButton
+                                    key={item.id}
+                                    label={`Excluir e usar ${addressLabelName(item.label)}`}
+                                    accessibilityLabel={`Excluir e usar ${addressLabelName(item.label)} como padrão`}
+                                    variant="destructive"
+                                    onPress={() => removeAddress(item)}
+                                    loading={deleting}
+                                />
+                            ))}
+                            <MGButton label="Cancelar" variant="tertiary" onPress={() => setConfirmDelete(false)} disabled={deleting} />
+                        </View>
+                    ) : (
+                        <View style={{ gap: space[2] }}>
+                            <MGButton
+                                label="Confirmar exclusão"
+                                accessibilityLabel="Confirmar exclusão"
+                                variant="destructive"
+                                onPress={() => removeAddress()}
+                                loading={deleting}
+                            />
+                            <MGButton label="Cancelar" variant="tertiary" onPress={() => setConfirmDelete(false)} disabled={deleting} />
+                        </View>
+                    )
+                ) : (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Excluir endereço"
+                        disabled={save.isPending}
+                        onPress={() => setConfirmDelete(true)}
+                        style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[1.5], alignSelf: 'center', paddingHorizontal: space[3], borderRadius: radius.md, backgroundColor: pressed ? colors.feedback.errorSurface : 'transparent' })}
+                    >
+                        <MGIcon name="trash-2" size={18} color={colors.feedback.error} />
+                        <MGText variant="label" color="error">Excluir endereço</MGText>
+                    </Pressable>
+                )
+            ) : null}
+        </View>
+    ) : undefined
+
     return (
-        <ScreenContainer>
-            <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.md }}>
-                <ScreenHeader
-                    title={addressId ? 'Editar endereço' : 'Novo endereço'}
-                    description="O ponto começa na sua localização e pode ser alterado"
-                    showBackButton
-                    onBack={() => navigation.goBack()}
-                />
-                {addresses.isLoading || (!hydrated && !!addressId) ? (
-                    <View style={{ alignItems: 'center', gap: spacing.sm, padding: spacing.xl }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <TaskSheet
+            title={addressId ? 'Editar endereço' : 'Novo endereço'}
+            subtitle="O ponto começa na sua localização e pode ser alterado."
+            onBack={() => navigation.goBack()}
+            scrollable
+            footer={footer}
+            testID="address-form"
+        >
+                {loadingForm ? (
+                    <View style={{ alignItems: 'center', gap: space[2], padding: space[6] }}>
                         <ActivityIndicator accessibilityLabel="Carregando endereço" color={colors.action.primary} />
                         <MGText>Carregando endereço</MGText>
                     </View>
@@ -219,98 +272,115 @@ export default function AddressFormScreen({ navigation, route }: Props) {
                     <MGErrorState message="Endereço não encontrado." onRetry={() => navigation.goBack()} retryLabel="Voltar" />
                 ) : (
                     <>
-                        <View style={{ gap: spacing.sm }}>
-                            <MGText variant="label">Rótulo</MGText>
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                        <View style={{ gap: space[2] }} accessibilityRole="radiogroup" accessibilityLabel="Rótulo">
+                            <MGText variant="label">Rótulo *</MGText>
+                            <View style={{ flexDirection: 'row', gap: space[2] }}>
                                 {ADDRESS_LABELS.map(option => (
-                                    <MGChip
+                                    <OptionCard
                                         key={option.id}
+                                        testID={`address-label-${option.id}`}
                                         label={option.name}
-                                        accessibilityLabel={label === option.id ? `${option.name}, selecionado` : option.name}
-                                        variant="choice"
+                                        icon={LABEL_ICON[option.id]}
                                         selected={label === option.id}
                                         onPress={() => { setLabel(option.id); setFormError(null) }}
                                     />
                                 ))}
                             </View>
                         </View>
-                        <AddressPlaceCard>
-                        <MGTextField
-                            compact
-                            icon="map-pin"
-                            label="Endereço"
-                            accessibilityLabel="Endereço"
-                            placeholder="Avenida Paulista, São Paulo"
-                            role="combobox"
-                            aria-expanded={menuOpen}
-                            accessibilityState={{ expanded: menuOpen }}
-                            value={address}
-                            onChangeText={changeAddress}
-                            onFocus={() => { if (hideMenu.current) clearTimeout(hideMenu.current) }}
-                            onBlur={() => {
-                                if (hideMenu.current) clearTimeout(hideMenu.current)
-                                hideMenu.current = setTimeout(dismissMenu, 250)
-                            }}
-                            autoCapitalize="words"
-                            maxLength={200}
-                            helperText="Digite para ver sugestões"
-                            menu={menuOpen ? (
-                                <View style={{
-                                    maxHeight: 128,
-                                    backgroundColor: colors.surface.default,
-                                    borderRadius: radius.md,
-                                    borderWidth: 1,
-                                    borderColor: colors.border.default,
-                                    overflow: 'hidden',
-                                    zIndex: 1,
-                                    ...elevation.overlay,
-                                }}>
-                                    <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ maxHeight: 128 }} role={'listbox' as 'list'}>
-                                        {suggestions.map((item, index) => (
-                                            <Pressable
-                                                key={`${item.latitude}-${item.longitude}-${item.label}`}
-                                                role="option"
-                                                accessibilityLabel={item.label}
-                                                onPressIn={() => { if (hideMenu.current) clearTimeout(hideMenu.current) }}
-                                                onPress={() => applySuggestion(item)}
-                                                style={{
-                                                    height: 64,
-                                                    justifyContent: 'center',
-                                                    paddingHorizontal: spacing.md,
-                                                    borderTopWidth: index === 0 ? 0 : 1,
-                                                    borderTopColor: colors.border.default,
-                                                    backgroundColor: colors.surface.default,
-                                                }}
-                                            >
-                                                <MGText numberOfLines={2}>{item.label}</MGText>
-                                            </Pressable>
-                                        ))}
-                                    </ScrollView>
+                        <View style={{ gap: space[1] }}>
+                            <MGText variant="label">Endereço *</MGText>
+                            <MGTextField
+                                compact
+                                hideLabel
+                                icon="search"
+                                label="Endereço"
+                                accessibilityLabel="Endereço"
+                                placeholder="Avenida Paulista, São Paulo"
+                                role="combobox"
+                                aria-expanded={menuOpen}
+                                aria-controls="address-suggestions"
+                                aria-autocomplete="list"
+                                accessibilityState={{ expanded: menuOpen }}
+                                value={address}
+                                onChangeText={changeAddress}
+                                onFocus={() => { if (hideMenu.current) clearTimeout(hideMenu.current) }}
+                                onBlur={() => {
+                                    if (hideMenu.current) clearTimeout(hideMenu.current)
+                                    hideMenu.current = setTimeout(dismissMenu, 250)
+                                }}
+                                autoCapitalize="words"
+                                maxLength={200}
+                                helperText={menuOpen || suggesting ? undefined : 'Digite para ver sugestões'}
+                                trailing={address ? (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Limpar endereço"
+                                        onPress={() => changeAddress('')}
+                                        style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
+                                    >
+                                        <MGIcon name="x" size={18} color={colors.text.secondary} />
+                                    </Pressable>
+                                ) : undefined}
+                            />
+                            {/* AC-05: as sugestões ficam no fluxo, coladas sob o campo, e empurram o restante. */}
+                            {menuOpen ? (
+                                <View
+                                    nativeID="address-suggestions"
+                                    role={'listbox' as 'list'}
+                                    accessibilityLabel="Sugestões de endereço"
+                                    style={{
+                                        backgroundColor: colors.surface.default,
+                                        borderRadius: radius.md,
+                                        borderWidth: 1,
+                                        borderColor: colors.border.subtle,
+                                        overflow: 'hidden',
+                                        ...elevation.low,
+                                    }}
+                                >
+                                    {suggestions.slice(0, 5).map((item, index) => (
+                                        <Pressable
+                                            key={`${item.latitude}-${item.longitude}-${item.label}`}
+                                            role="option"
+                                            accessibilityLabel={item.label}
+                                            onPressIn={() => { if (hideMenu.current) clearTimeout(hideMenu.current) }}
+                                            onPress={() => applySuggestion(item)}
+                                            style={({ pressed }) => ({
+                                                minHeight: 56,
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                gap: space[3],
+                                                paddingHorizontal: space[3],
+                                                paddingVertical: space[2],
+                                                borderTopWidth: index === 0 ? 0 : 1,
+                                                borderTopColor: colors.border.subtle,
+                                                backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
+                                            })}
+                                        >
+                                            <MGIcon name="map-pin" size={18} color={colors.text.primary} />
+                                            <View style={{ flex: 1, minWidth: 0 }}>
+                                                <MGText variant="label" numberOfLines={1}>{item.address}</MGText>
+                                                {item.label !== item.address ? <MGText variant="caption" color="secondary" numberOfLines={1}>{item.label}</MGText> : null}
+                                            </View>
+                                        </Pressable>
+                                    ))}
                                 </View>
                             ) : null}
-                        />
-                        {/* Espera das sugestões fica no fluxo, sob o campo: não cobre "Usar minha localização" nem o resto da tela. */}
-                        {suggesting && suggestions.length === 0 ? <Wait label="Buscando endereços" /> : null}
+                            {/* Espera das sugestões fica no fluxo, sob o campo: não cobre "Usar minha localização" nem o resto da tela. */}
+                            {suggesting && suggestions.length === 0 ? <Wait label="Buscando endereços" /> : null}
+                        </View>
                         <CurrentLocationActions
                             status={place.status}
                             onPress={() => {
                                 void place.capture().then(found => { if (found) applySuggestion(found) })
                             }}
                         />
-                        <MGTextField
-                            compact
-                            icon="building-2"
-                            label="Complemento"
-                            accessibilityLabel="Complemento"
-                            placeholder="Apto, sala, ponto de referência"
-                            value={complement}
-                            onChangeText={setComplement}
-                            maxLength={120}
-                            helperText="Opcional"
-                        />
-                        {pickedPoint ? (
-                            <View style={{ gap: spacing.sm }}>
-                                {tileUrl ? (
+                        <View style={{ gap: space[2] }}>
+                            <View style={{ gap: space[0.5] }}>
+                                <MGText variant="label">Ponto no mapa</MGText>
+                                {pickedPoint ? <MGText variant="caption" color="secondary">Toque no mapa para ajustar o ponto.</MGText> : null}
+                            </View>
+                            {pickedPoint ? (
+                                tileUrl ? (
                                     <ServiceLocationMap
                                         latitude={pickedPoint.latitude}
                                         longitude={pickedPoint.longitude}
@@ -326,80 +396,55 @@ export default function AddressFormScreen({ navigation, route }: Props) {
                                     />
                                 ) : (
                                     <Wait label="Localizando no mapa" />
-                                )}
-                                <MGText variant="caption" color="secondary">Toque no mapa para ajustar o ponto.</MGText>
-                            </View>
-                        ) : place.status === 'locating' || movingPin ? (
-                            <Wait label="Localizando você no mapa" />
-                        ) : (
-                            <AddressMapPlaceholder label="Escolha um endereço sugerido para ver o ponto no mapa." />
-                        )}
-                        {pinError ? <MGText variant="bodySmall" color="error" accessibilityRole="alert">{pinError}</MGText> : null}
-                        </AddressPlaceCard>
-                        {others.length > 0 ? (
-                            <Pressable
-                                accessibilityRole="checkbox"
-                                accessibilityLabel="Marcar como padrão"
-                                accessibilityState={{ checked: makeDefault }}
-                                aria-checked={makeDefault}
-                                onPress={() => setMakeDefault(value => !value)}
-                                style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}
-                            >
-                                <MGText>{makeDefault ? 'Padrão marcado' : 'Marcar como padrão'}</MGText>
-                                <View style={{ width: 48, height: 28, borderRadius: radius.pill, padding: spacing.xxs, alignItems: makeDefault ? 'flex-end' : 'flex-start', backgroundColor: makeDefault ? colors.action.primary : colors.state.disabledSurface }}>
-                                    <View style={{ width: 24, height: 24, borderRadius: radius.pill, backgroundColor: colors.surface.default, alignItems: 'center', justifyContent: 'center' }}>
-                                        {makeDefault ? <MGIcon name="check" size={16} color={colors.action.primary} /> : null}
-                                    </View>
-                                </View>
-                            </Pressable>
-                        ) : (
-                            <MGText variant="caption" color="secondary">Este endereço fica como padrão.</MGText>
-                        )}
-                        {formError ? <MGText variant="bodySmall" color="error" accessibilityRole="alert">{formError}</MGText> : null}
-                        <MGButton label="Salvar endereço" onPress={submit} loading={save.isPending} disabled={save.isPending || remove.isPending} />
-                        {addressId && current ? (
-                            current.is_default && others.length > 0 ? (
-                                <View style={{ gap: spacing.sm }}>
-                                    <MGText variant="label">Escolha outro endereço padrão</MGText>
-                                    {others.map(item => (
-                                        <MGButton
-                                            key={item.id}
-                                            label={`Excluir e usar ${addressLabelName(item.label)}`}
-                                            accessibilityLabel={`Excluir e usar ${addressLabelName(item.label)} como padrão`}
-                                            variant="destructive"
-                                            onPress={() => removeAddress(item)}
-                                            loading={remove.isPending}
-                                        />
-                                    ))}
-                                </View>
-                            ) : confirmDelete ? (
-                                <MGButton
-                                    label="Confirmar exclusão"
-                                    accessibilityLabel="Confirmar exclusão"
-                                    variant="destructive"
-                                    onPress={() => removeAddress()}
-                                    loading={remove.isPending}
+                                )
+                            ) : place.status === 'locating' || movingPin ? (
+                                <Wait label="Localizando você no mapa" />
+                            ) : (
+                                <AddressMapPlaceholder label="Escolha um endereço sugerido para ver o ponto no mapa." />
+                            )}
+                            {pinError ? <MGText variant="bodySmall" color="error" accessibilityRole="alert">{pinError}</MGText> : null}
+                        </View>
+                        <MGTextField
+                            compact
+                            label="Complemento"
+                            accessibilityLabel="Complemento"
+                            placeholder="Apto, sala, ponto de referência"
+                            value={complement}
+                            onChangeText={setComplement}
+                            maxLength={120}
+                            helperText="Opcional"
+                        />
+                        <View style={{ borderTopWidth: 1, borderTopColor: colors.border.subtle, paddingTop: space[1] }}>
+                            {others.length > 0 ? (
+                                <CheckboxRow
+                                    testID="address-default"
+                                    label="Marcar como padrão"
+                                    description={makeDefault ? 'Este endereço fica como padrão.' : undefined}
+                                    checked={makeDefault}
+                                    onChange={setMakeDefault}
                                 />
                             ) : (
-                                <MGButton
-                                    label="Excluir endereço"
-                                    accessibilityLabel="Excluir endereço"
-                                    variant="secondary"
-                                    onPress={() => setConfirmDelete(true)}
-                                />
-                            )
-                        ) : null}
+                                <MGText variant="caption" color="secondary" style={{ paddingVertical: space[3] }}>Este endereço fica como padrão.</MGText>
+                            )}
+                        </View>
+                        {formError ? <MGText variant="bodySmall" color="error" accessibilityRole="alert">{formError}</MGText> : null}
                     </>
                 )}
-            </KeyboardAwareScrollView>
-        </ScreenContainer>
+        </TaskSheet>
+        </KeyboardAvoidingView>
     )
 }
 
+const LABEL_ICON: Record<AddressLabel, 'house' | 'building-2' | 'map-pin'> = {
+    home: 'house',
+    work: 'building-2',
+    other: 'map-pin',
+}
+
 function Wait({ label }: { label: string }) {
-    const { colors, spacing } = useMGTheme()
+    const { colors, space } = useMGTheme()
     return (
-        <View accessibilityRole="progressbar" accessibilityLabel={label} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View accessibilityRole="progressbar" accessibilityLabel={label} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <ActivityIndicator size="small" color={colors.action.primary} />
             <MGText>{label}</MGText>
         </View>

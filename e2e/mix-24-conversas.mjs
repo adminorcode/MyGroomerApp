@@ -1,6 +1,6 @@
 import { evidenceFile, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-24-conversas.mjs',
   evidence: evidenceFile(plan, 'mix-24-conversas.log'),
@@ -9,10 +9,12 @@ const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 
 // Tokens resolvidos em rgb (R1, R3, R5, R8, Q1).
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary
-const PINK_SUBTLE = 'rgb(252, 229, 237)' // surface.pinkSubtle
-const PINK_TEXT = 'rgb(198, 38, 105)' // action.primaryText
-const TEAL = 'rgb(22, 125, 131)' // brand.teal
+// v1.1 (plano 056, quadro T-Conversations): cabeçalho simples sobre o canvas, linhas num cartão branco.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary (contador de não lidas)
+const SUPPORT_SUBTLE = 'rgb(207, 234, 232)' // surface.supportSubtle (avatar do profissional, MGAvatar v1.1)
+const CANVAS = 'rgb(247, 243, 241)' // surface.canvas
+const TEXT = 'rgb(73, 47, 53)' // text.primary
+const SUBTLE = 'rgb(230, 222, 218)' // border.subtle (avatar do tutor, MGAvatar do 053)
 const WHITE = 'rgb(255, 255, 255)' // text.inverse
 
 // Telas empilhadas permanecem no DOM: usa o primeiro elemento visível.
@@ -68,14 +70,17 @@ try {
   await tutor.getByText('Converse com os profissionais', { exact: true }).waitFor({ timeout: 15000 })
 
   const tutorHeading = await heading(tutor)
-  check('Q1 cabeçalho Mensagens sobre faixa teal (CMP-05)', await backgroundOf(tutorHeading) === TEAL, await backgroundOf(tutorHeading))
-  check('R5 título do cabeçalho em branco sobre teal', await colorOf(tutorHeading) === WHITE)
-  check('AC-04 título branco sobre teal com contraste 4,5:1 ou mais', ratio(WHITE, TEAL) >= 4.5, `${ratio(WHITE, TEAL).toFixed(2)}:1`)
+  check('v1.1 cabeçalho Mensagens sobre o canvas, sem faixa teal', await backgroundOf(tutorHeading) === CANVAS, await backgroundOf(tutorHeading))
+  check('v1.1 título do cabeçalho em text.primary', await colorOf(tutorHeading) === TEXT)
+  check('AC-04 título sobre o canvas com contraste 4,5:1 ou mais', ratio(TEXT, CANVAS) >= 4.5, `${ratio(TEXT, CANVAS).toFixed(2)}:1`)
 
   const proRow = await firstVisible(tutor.getByRole('button', { name: 'Conversa com Groomer de Teste', exact: true }))
   const proAvatar = await firstVisible(proRow.getByLabel('Groomer de Teste', { exact: true }))
-  check('R8 avatar do profissional interlocutor em teal sólido', await backgroundOf(proAvatar) === TEAL, await backgroundOf(proAvatar))
-  check('AC-04 inicial do avatar teal em branco com contraste 4,5:1 ou mais', await colorOf(proAvatar.getByText('G', { exact: true })) === WHITE && ratio(WHITE, TEAL) >= 4.5)
+  const proAvatarBg = await backgroundOf(proAvatar)
+  const proInitial = await colorOf(proAvatar.getByText('G', { exact: true }))
+  check('v1.1 avatar do profissional interlocutor com inicial legível (4,5:1 ou mais)', proAvatarBg !== WHITE && ratio(proInitial, proAvatarBg) >= 4.5, `${proAvatarBg} ${proInitial}`)
+  check('v1.1 avatar do profissional em surface.supportSubtle (lavagem teal)', proAvatarBg === SUPPORT_SUBTLE, proAvatarBg)
+  check('v1.1 linha da conversa num cartão branco com borda', await proRow.evaluate(el => { let node = el; while (node && getComputedStyle(node).borderTopWidth === '0px') node = node.parentElement; return Boolean(node) && getComputedStyle(node).backgroundColor === 'rgb(255, 255, 255)' }))
   await shot(tutor, 'conversas-tutor')
 
   // --- Contador de não lidas (fixture: o seed não tem não lidas) ---
@@ -86,6 +91,7 @@ try {
   const unreadRow = await firstVisible(unread.getByRole('button', { name: 'Conversa com Groomer de Teste', exact: true }))
   const badge = await firstVisible(unreadRow.getByText('3', { exact: true }))
   check('R1 contador de não lidas em rosa de ação (action.primary)', await backgroundOf(badge) === CTA_PINK, await backgroundOf(badge))
+  check('v1.1 conversa não lida com nome em 800', /ExtraBold/.test(await (await firstVisible(unreadRow.getByText('Groomer de Teste', { exact: true }))).evaluate(el => getComputedStyle(el).fontFamily)))
   check('AC-04 contador usa texto branco sobre rosa de ação com contraste 4,5:1 ou mais', await colorOf(badge) === WHITE && ratio(WHITE, CTA_PINK) >= 4.5)
 
   // --- Profissional: conversas com tutores (R8 interlocutor rosa) ---
@@ -95,12 +101,13 @@ try {
   await professional.getByText('Converse com os tutores', { exact: true }).waitFor({ timeout: 15000 })
 
   const proHeading = await heading(professional)
-  check('Q1 cabeçalho Mensagens sobre faixa teal no papel profissional', await backgroundOf(proHeading) === TEAL)
+  check('v1.1 cabeçalho Mensagens sobre o canvas no papel profissional', await backgroundOf(proHeading) === CANVAS)
 
   const tutorRow = await firstVisible(professional.getByRole('button', { name: 'Conversa com Tutor de Teste', exact: true }))
   const tutorAvatar = await firstVisible(tutorRow.getByLabel('Tutor de Teste', { exact: true }))
-  check('R8 avatar do tutor interlocutor em rosa sutil (pinkSubtle)', await backgroundOf(tutorAvatar) === PINK_SUBTLE, await backgroundOf(tutorAvatar))
-  check('R5 inicial do avatar do tutor em rosa-texto sobre pinkSubtle', await colorOf(tutorAvatar.getByText('T', { exact: true })) === PINK_TEXT)
+  const tutorAvatarBg = await backgroundOf(tutorAvatar)
+  const tutorInitial = await colorOf(tutorAvatar.getByText('T', { exact: true }))
+  check('v1.1 avatar do tutor interlocutor com inicial legível (4,5:1 ou mais)', ratio(tutorInitial, tutorAvatarBg) >= 4.5, `${tutorAvatarBg} ${tutorInitial}`)
   await shot(professional, 'conversas-profissional')
 
   // --- Carregando (tela 24) ---
@@ -111,7 +118,7 @@ try {
   const spinner = await firstVisible(loading.getByLabel('Carregando conversas', { exact: true }))
   await spinner.waitFor({ timeout: 5000 }).catch(() => {})
   check('AC-08 carregamento das conversas mostra indicador rotulado', await spinner.isVisible())
-  check('Q1 faixa teal permanece durante o carregamento', await backgroundOf(await heading(loading)) === TEAL)
+  check('v1.1 cabeçalho sobre o canvas durante o carregamento', await backgroundOf(await heading(loading)) === CANVAS)
   await shot(loading, 'conversas-carregando')
 
   // --- Erro (tela 24) ---
@@ -123,7 +130,7 @@ try {
   await errorText.first().waitFor({ timeout: 20000 }).catch(() => {})
   check('AC-08 erro das conversas mostra mensagem com texto', await (await firstVisible(errorText)).isVisible())
   check('AC-08 erro mantém a ação Tentar novamente', await (await firstVisible(failing.getByRole('button', { name: 'Tentar novamente', exact: true }))).isVisible())
-  check('Q1 faixa teal permanece no erro', await backgroundOf(await heading(failing)) === TEAL)
+  check('v1.1 cabeçalho sobre o canvas no erro', await backgroundOf(await heading(failing)) === CANVAS)
   await shot(failing, 'conversas-erro')
 
   // --- Vazio (tela 24) ---
@@ -134,7 +141,7 @@ try {
   const emptyText = await firstVisible(empty.getByText('Nenhuma conversa ainda. Comece pelo agendamento.', { exact: true }))
   await emptyText.waitFor({ timeout: 15000 }).catch(() => {})
   check('AC-08 estado vazio das conversas orienta o próximo passo com texto', await emptyText.isVisible())
-  check('Q1 faixa teal permanece no estado vazio', await backgroundOf(await heading(empty)) === TEAL)
+  check('v1.1 cabeçalho sobre o canvas no estado vazio', await backgroundOf(await heading(empty)) === CANVAS)
   await shot(empty, 'conversas-vazio')
 } catch (error) {
   run.fail(error)

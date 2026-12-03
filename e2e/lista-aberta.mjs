@@ -1,6 +1,6 @@
 import { evidenceFile, fillServiceAddress, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '033-lista-aberta'
+const plan = process.env.E2E_EVIDENCE_PLAN || '033-lista-aberta'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/lista-aberta.mjs',
   evidence: evidenceFile(plan, 'lista-aberta.log'),

@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-21-avaliar.mjs',
   evidence: evidenceFile(plan, 'mix-21-avaliar.log'),
@@ -17,9 +17,10 @@ const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
 const reviewBookingId = randomUUID()
 
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (R1, AC-02)
-const TEXT_SECONDARY = 'rgb(96, 118, 122)' // text.secondary: estrela não selecionada
-const PINK_SUBTLE = 'rgb(252, 229, 237)' // surface.pinkSubtle (R2)
+// v1.1 (plano 056, quadro T-Review).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const TEXT_SECONDARY = 'rgb(96, 89, 91)' // text.secondary: estrela não selecionada
+const BAND = 'rgb(251, 241, 236)' // surface.band (círculo da ilustração)
 const WHITE = 'rgb(255, 255, 255)'
 const LOCATION = 'Atendimento de teste de revisão mix 21'
 
@@ -33,9 +34,13 @@ const ratio = (foreground, background) => {
 }
 // Cor do texto: o rótulo de MGButton é um filho (dir=auto); o contêiner só tem o fundo e a sombra.
 const boxOf = control => control.evaluate(el => {
-  const cs = getComputedStyle(el)
+  const painted = node => { const c = getComputedStyle(node); return c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+  let box = painted(el) ? el : ([...el.querySelectorAll('*')].find(painted) ?? el)
+  // Campo de texto: a borda fica no contêiner do MGTextField.
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') { box = el; while (box && getComputedStyle(box).borderTopWidth === '0px') box = box.parentElement; box = box ?? el }
+  const cs = getComputedStyle(box)
   const label = getComputedStyle(el.querySelector('[dir]') ?? el)
-  return { background: cs.backgroundColor, color: label.color, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight, borderWidth: cs.borderTopWidth }
+  return { background: cs.backgroundColor, color: label.color, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight, height: box.getBoundingClientRect().height, borderWidth: cs.borderTopWidth }
 })
 const paintOf = star => star.locator('path').first().evaluate(el => ({ fill: getComputedStyle(el).fill, stroke: getComputedStyle(el).stroke }))
 // O alerta nativo bloqueia a página: o clique é disparado, o diálogo é aceito e só então o clique é aguardado.
@@ -53,7 +58,7 @@ async function nextDialog(page, action) {
 let browser, guarded = false
 try {
   const database = new URL(process.env.DATABASE_URL)
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do e2e')
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) throw new Error('Recusando banco fora do e2e')
   guarded = true
   // Reserva concluída sem avaliação: o botão "Avaliar" só existe para ela.
   await pool.query(`INSERT INTO bookings(id, customer_id, provider_service_id, scheduled_at, booking_status, customer_location, completed_at, pet_id, service_price, duration_minutes)
@@ -78,16 +83,14 @@ try {
   check('AC-03 estrela não selecionada usa neutro (text.secondary), não rosa', (await paintOf(star1)).stroke === TEXT_SECONDARY, JSON.stringify(await paintOf(star1)))
   const illustration = visible(page.getByTestId('artwork-puppy')).locator('xpath=..')
   const illustrationBox = await illustration.evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius }))
-  check('AC-03 ilustração do pet em bloco pinkSubtle (R2)', illustrationBox.bg === PINK_SUBTLE, JSON.stringify(illustrationBox))
-  check('AC-07 bloco da ilustração com raio 20', illustrationBox.radius === '20px', illustrationBox.radius)
+  check('v1.1 ilustração do pet em círculo surface.band', illustrationBox.bg === BAND && parseFloat(illustrationBox.radius) >= 48, JSON.stringify(illustrationBox))
   const field = await boxOf(textbox)
-  check('AC-07 campo de comentário com raio 12 e altura mínima de 40 ou mais', field.radius === '12px' && parseFloat(field.minHeight) >= 40, JSON.stringify(field))
+  check('v1.1 campo de comentário com raio 10 e altura de 44 ou mais', field.radius === '10px' && field.height >= 44, JSON.stringify(field))
   const submit = visible(page.getByRole('button', { name: 'Enviar avaliação', exact: true }))
   const submitBox = await boxOf(submit)
   check('AC-02 CTA Enviar avaliação usa action.primary', submitBox.background === CTA_PINK, JSON.stringify(submitBox))
   check('AC-04 texto branco sobre o CTA mantém contraste 4,5:1 ou mais', submitBox.color === WHITE && ratio(submitBox.color, submitBox.background) >= 4.5, `${ratio(submitBox.color, submitBox.background).toFixed(2)}:1`)
-  check('AC-07 CTA com altura 40 e raio 16', submitBox.minHeight === '40px' && submitBox.radius === '16px', `${submitBox.minHeight} ${submitBox.radius}`)
-  check('CMP-03 CTA primário tem sombra tingida de action.primary', submitBox.shadow.includes('198, 72, 120'), submitBox.shadow)
+  check('v1.1 CTA largo (48) com raio 12', submitBox.height >= 48 && submitBox.radius === '12px', `${submitBox.height} ${submitBox.radius}`)
   await shot(page, 'avaliar-vazio')
 
   // --- Validação (mensagens do domínio preservadas) ---

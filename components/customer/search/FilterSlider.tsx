@@ -12,7 +12,7 @@ type HandleProps = FilterSliderProps & {
 }
 
 function Handle(props: HandleProps) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const current = useRef(props)
   current.current = props
   const start = useRef(props.value)
@@ -48,9 +48,9 @@ function Handle(props: HandleProps) {
         const delta = event.nativeEvent.actionName === 'increment' ? step : event.nativeEvent.actionName === 'decrement' ? -step : 0
         if (delta) onValueChange(sliderValue(value + delta, minimumValue, maximumValue, step))
       }}
-      style={{ position: 'absolute', left: ratio * railWidth, top: 0, width: spacing.huge, height: spacing.huge, alignItems: 'center', justifyContent: 'center' }}
+      style={{ position: 'absolute', left: ratio * railWidth, top: 0, width: space[12], height: space[12], alignItems: 'center', justifyContent: 'center' }}
     >
-      <View style={{ width: spacing.xl, height: spacing.xl, borderRadius: radius.pill, borderWidth: 2, borderColor: dragging ? colors.action.focus : colors.action.primary, backgroundColor: colors.surface.default }} />
+      <View style={{ width: space[6], height: space[6], borderRadius: radius.pill, borderWidth: 2, borderColor: dragging ? colors.focus.ring : colors.action.primary, backgroundColor: colors.surface.default }} />
     </View>
   )
 }
@@ -59,7 +59,7 @@ function SliderTrack({
   label, lowerValue, upperValue, minimumValue, maximumValue, step = 1,
   onLowerValueChange, onUpperValueChange,
 }: Omit<RangeFilterSliderProps, 'onLowerValueChange'> & { onLowerValueChange?: (value: number) => void }) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const [railWidth, setRailWidth] = useState(0)
   const lower = sliderValue(lowerValue, minimumValue, maximumValue, step)
   const upper = sliderValue(Math.max(lower, upperValue), minimumValue, maximumValue, step)
@@ -67,8 +67,8 @@ function SliderTrack({
   const upperPercent = sliderPercent(upper, minimumValue, maximumValue)
   const handleProps = { minimumValue, maximumValue, step, railWidth }
   return (
-    <View onLayout={event => setRailWidth(Math.max(0, event.nativeEvent.layout.width - spacing.huge))} style={{ width: '100%', height: spacing.huge }}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: spacing.xl, right: spacing.xl, top: (spacing.huge - spacing.xs) / 2, height: spacing.xs, backgroundColor: colors.surface.pinkSubtle, borderRadius: radius.pill }}>
+    <View onLayout={event => setRailWidth(Math.max(0, event.nativeEvent.layout.width - space[12]))} style={{ width: '100%', height: space[12] }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: space[6], right: space[6], top: (space[12] - space[1]) / 2, height: space[1], backgroundColor: colors.surface.band, borderRadius: radius.pill }}>
         <View style={{ position: 'absolute', top: 0, bottom: 0, left: `${lowerPercent}%`, width: `${upperPercent - lowerPercent}%`, backgroundColor: colors.action.primary, borderRadius: radius.pill }} />
       </View>
       {onLowerValueChange ? <Handle {...handleProps} accessibilityMaximumValue={upper} label={`${label} mínimo`} value={lower} onValueChange={next => onLowerValueChange(Math.min(upper, next))} /> : null}

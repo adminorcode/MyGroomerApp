@@ -1,3 +1,4 @@
+import { apiUrl as harnessApiUrl } from './harness.mjs'
 import { saveScreenshot } from './harness.mjs'
 import path from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -13,7 +14,7 @@ mkdirSync(shots, { recursive: true })
 const capture = (page, name) => saveScreenshot(page, path.join(shots, `${name}.png`), { fullPage: true })
 
 try {
-  for (const url of [appUrl, 'http://localhost:3000/api/v1/runtime']) {
+  for (const url of [appUrl, `${harnessApiUrl}/api/v1/runtime`]) {
     if (!(await fetch(url)).ok) throw new Error(`Indisponível: ${url}`)
   }
   const browser = await launchBrowser()

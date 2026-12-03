@@ -1,6 +1,6 @@
 import { evidenceFile, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '028-explorar-groomers-servicos'
+const plan = process.env.E2E_EVIDENCE_PLAN || '028-explorar-groomers-servicos'
 const run = startRun({ command: 'node --import ./e2e/preload.mjs e2e/search-filters-v2.mjs', evidence: evidenceFile(plan, 'search-filters-v2.log') })
 const { check } = run
 const shot = async (page, name) => {
@@ -54,7 +54,7 @@ try {
   await radio(page, 'até R$ 80').click()
   await apply(page)
   await expectNames(page, 'FV2-02 teto de preço inclui limite e remove ofertas acima', ['Alfa', 'Beta'])
-  check('FV2-06 contagem de filtros e destaque persistem após fechar', await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).count() === 1 && await page.getByRole('button', { name: 'Preço', exact: true }).evaluate(node => getComputedStyle(node).backgroundColor === 'rgb(252, 229, 237)'))
+  check('FV2-06 contagem de filtros e destaque persistem após fechar', await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).count() === 1 && await page.getByRole('button', { name: 'Preço', exact: true }).evaluate(node => getComputedStyle(node).borderTopWidth === '2px' && getComputedStyle(node).borderTopColor === 'rgb(73, 47, 53)'))
   await open(page, 'Preço')
   await open(page, 'Limpar')
   check('FV2-01 Limpar ainda não altera lista aplicada', (await cardNames(page)).length === 2)
@@ -144,7 +144,7 @@ try {
     await shot(page, `04-ordenar-${viewport.width}`)
     check(`FV2-06 painel cabe em ${viewport.width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const applyBox = await page.getByRole('button', { name: 'Aplicar', exact: true }).boundingBox()
-    check(`FV2-06 ações de 48 pt em ${viewport.width}`, applyBox.height >= 48)
+    check(`FV2-06 ações com alvo de 44 pt (control.touch v1.1) em ${viewport.width}`, applyBox.height >= 44)
     await open(page, 'Cancelar')
     if (viewport.width === 320) {
       for (const label of ['Preço', 'Avaliação', 'Raio']) {

@@ -1,3 +1,4 @@
+import { space as tokSpace } from '../tokens'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
 import MGAvatar from '../components/MGAvatar'
@@ -46,90 +47,93 @@ export default function GroomerSearchCard({
   favorite = false,
   onFavorite,
 }: GroomerSearchCardProps) {
-  const { colors, spacing, radius, elevation } = useMGTheme()
+  const { colors, space, radius, elevation, fonts } = useMGTheme()
   if (variant === 'discovery') {
     const ratingText = ratingLabel
-      ? `${ratingLabel}${reviewCount > 0 ? ` (${reviewCount} ${reviewCount === 1 ? 'avaliação' : 'avaliações'})` : ''}`
-      : undefined
+      ? `${ratingLabel}${reviewCount > 0 ? ` (${reviewCount})` : ''}`
+      : 'Novo'
+    const ratingA11y = ratingLabel
+      ? `Nota ${ratingLabel}${reviewCount > 0 ? `, ${reviewCount} ${reviewCount === 1 ? 'avaliação' : 'avaliações'}` : ''}`
+      : 'Sem avaliações'
+    // v1.1 (plano 056, quadro T-TutorSearch): avatar 44, nome e serviços, "a partir de" e preço à direita;
+    // nota, distância e favorito abaixo. Selos e "Ver perfil" continuam.
     return (
       <View
         style={[
           styles.card,
-          elevation.low,
           {
             backgroundColor: colors.surface.default,
-            borderColor: colors.border.default,
+            borderColor: colors.border.subtle,
             borderRadius: radius.lg,
-            padding: spacing.md,
-            marginBottom: spacing.md,
+            padding: space[3],
+            marginBottom: space[3],
             flexDirection: 'column',
             alignItems: 'stretch',
-            gap: spacing.sm,
+            gap: space[2],
           },
         ]}
       >
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <MGAvatar name={name} uri={photoUrl} kind="person" size={80} height={104} shape="rounded" tone="teal" />
-        <View style={[styles.content, { gap: spacing.xs }]}>
-          <View style={styles.titleRow}>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-              <MGText variant="title" numberOfLines={2} style={{ flexShrink: 1 }}>{name}</MGText>
-              {verified ? <MGIcon name="badge-check" size={18} color={colors.action.primaryText} accessibilityLabel="Verificado" decorative={false} /> : null}
+        <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
+          <MGAvatar name={name} uri={photoUrl} kind="person" size={44} tone="teal" />
+          <View style={[styles.content, { gap: space[0.5], minWidth: 0 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+              <MGText variant="title" numberOfLines={2} style={{ flexShrink: 1, fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{name}</MGText>
+              {verified ? <MGIcon name="badge-check" size={16} color={colors.support.default} accessibilityLabel="Verificado" decorative={false} /> : null}
             </View>
-            {onFavorite ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={favorite ? 'Remover dos favoritos' : 'Favoritar'}
-                accessibilityState={{ selected: favorite }}
-                onPress={onFavorite}
-                style={({ pressed }) => [styles.iconHit, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <MGIcon name="heart" size={24} color={colors.action.primaryText} fill={favorite ? colors.action.primaryText : 'none'} />
-              </Pressable>
+            {services && services.length > 0 ? (
+              <MGText variant="bodySmall" color="secondary" numberOfLines={2}>{services.join(' · ')}</MGText>
             ) : null}
           </View>
-          {services && services.length > 0 ? (
-            <MGText variant="bodySmall" color="secondary" numberOfLines={2}>{services.join(' · ')}</MGText>
-          ) : null}
-          <View style={[styles.metaRow, { flexWrap: 'wrap', gap: spacing.sm }]}>
-            <View style={{ flex: 1, minWidth: 112, gap: spacing.xs }}>
-              {ratingText ? (
-                <View style={styles.inline}>
-                  <MGIcon name="star" size={14} color={colors.feedback.warning} fill={colors.feedback.warning} />
-                  <MGText variant="caption">{ratingText}</MGText>
-                </View>
-              ) : null}
-              {distanceLabel ? (
-                <View style={styles.inline}>
-                  <MGIcon name="map-pin" size={14} color={colors.action.primaryText} />
-                  <MGText variant="caption" color="secondary">{distanceLabel}</MGText>
-                </View>
-              ) : null}
+          {priceLabel ? (
+            <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={`A partir de ${priceLabel}`}>
+              <MGText variant="caption" color="secondary">a partir de</MGText>
+              <MGText variant="subheading" color="support" style={{ fontFamily: fonts.display }}>{priceLabel}</MGText>
             </View>
-            {priceLabel ? (
-              <View style={{ alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-                <MGText variant="caption" color="secondary">A partir de</MGText>
-                <MGText variant="numeric" color="money">{priceLabel}</MGText>
-              </View>
+          ) : null}
+        </View>
+        <View style={[styles.metaRow, { alignItems: 'center', gap: space[4] }]}>
+          <View style={styles.inline} accessible accessibilityLabel={ratingA11y}>
+            <MGIcon name="star" size={14} color={colors.text.primary} fill={colors.text.primary} />
+            <MGText variant="bodySmall" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>{ratingText}</MGText>
+          </View>
+          {distanceLabel ? (
+            <View style={styles.inline}>
+              <MGIcon name="map-pin" size={14} color={colors.text.secondary} />
+              <MGText variant="bodySmall" color="secondary">{distanceLabel}</MGText>
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {onFavorite ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={favorite ? 'Remover dos favoritos' : 'Favoritar'}
+              accessibilityState={{ selected: favorite }}
+              onPress={onFavorite}
+              style={({ pressed }) => [styles.iconHit, { borderRadius: radius.md, backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
+            >
+              <MGIcon name="heart" size={20} color={colors.action.link} fill={favorite ? colors.action.link : 'none'} />
+            </Pressable>
+          ) : null}
+        </View>
+        {availabilityLabel || homeLabel || onPress ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[2] }}>
+            <View style={[styles.badges, { flex: 1, minWidth: 120 }]}>
+              {availabilityLabel ? <Badge label={availabilityLabel} icon={availabilityLabel === 'Disponível hoje' ? 'zap' : 'calendar-days'} tone="availability" /> : null}
+              {homeLabel ? <Badge label={homeLabel} icon="house" tone="neutral" /> : null}
+            </View>
+            {onPress ? (
+              <MGButton
+                label="Ver perfil"
+                accessibilityLabel={`Ver perfil de ${name}`}
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                iconRight={<MGIcon name="chevron-right" size={16} color={colors.action.link} />}
+                onPress={onPress}
+              />
             ) : null}
           </View>
-        </View>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: spacing.sm }}>
-          <View style={[styles.badges, { flex: 1, minWidth: 120 }]}>
-            {availabilityLabel ? <Badge label={availabilityLabel} icon={availabilityLabel === 'Disponível hoje' ? 'zap' : 'calendar-days'} tone="availability" /> : null}
-            {homeLabel ? <Badge label={homeLabel} icon="house" tone="neutral" /> : null}
-          </View>
-          {onPress ? (
-            <MGButton
-              label="Ver perfil"
-              accessibilityLabel={`Ver perfil de ${name}`}
-              fullWidth={false}
-              onPress={onPress}
-              style={{ paddingHorizontal: spacing.base }}
-            />
-          ) : null}
-        </View>
+        ) : null}
       </View>
     )
   }
@@ -147,17 +151,17 @@ export default function GroomerSearchCard({
         elevation.low,
         {
           backgroundColor: colors.surface.default,
-          borderColor: colors.border.default,
+          borderColor: colors.border.subtle,
           borderRadius: radius.lg,
-          padding: spacing.base,
-          marginBottom: spacing.sm,
+          padding: space[4],
+          marginBottom: space[2],
           opacity: pressed ? 0.92 : 1,
         },
       ]}
     >
       {/* CMP-11 / R3: avatar do profissional em teal sólido, com texto branco. */}
       <MGAvatar name={name} uri={photoUrl} kind="person" size={64} tone="teal" />
-      <View style={[styles.content, { marginLeft: spacing.md }]}>
+      <View style={[styles.content, { marginLeft: space[3] }]}>
         <MGText variant="title" numberOfLines={2}>
           {name}
         </MGText>
@@ -167,17 +171,17 @@ export default function GroomerSearchCard({
           </MGText>
         ) : null}
         {services && services.length > 0 ? (
-          <MGText variant="bodySmall" numberOfLines={2} style={{ marginTop: spacing.xs }}>
+          <MGText variant="bodySmall" numberOfLines={2} style={{ marginTop: space[1] }}>
             {services.join(' · ')}
           </MGText>
         ) : null}
         {priceLabel ? (
-          <MGText variant="numeric" color="money" numberOfLines={1} style={{ marginTop: spacing.xs }}>
+          <MGText variant="numeric" color="support" numberOfLines={1} style={{ marginTop: space[1] }}>
             {priceLabel}
           </MGText>
         ) : null}
         {details ? (
-          <MGText variant="caption" color="secondary" style={{ marginTop: spacing.xs }}>
+          <MGText variant="caption" color="secondary" style={{ marginTop: space[1] }}>
             {details}
           </MGText>
         ) : null}
@@ -188,16 +192,16 @@ export default function GroomerSearchCard({
 }
 
 function Badge({ label, icon, tone }: { label: string, icon: 'calendar-days' | 'house' | 'zap', tone: 'availability' | 'neutral' }) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const availability = tone === 'availability'
   const color = availability ? colors.feedback.success : colors.text.primary
   return (
     <View style={[styles.badge, {
       backgroundColor: availability ? colors.feedback.successSurface : colors.surface.canvas,
-      borderRadius: radius.control,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      gap: spacing.xs,
+      borderRadius: radius.md,
+      paddingHorizontal: space[2],
+      paddingVertical: space[1],
+      gap: space[1],
       maxWidth: '100%',
     }]}>
       <MGIcon name={icon} size={14} color={color} />
@@ -218,30 +222,30 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: tokSpace[1],
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: tokSpace[2],
   },
   inline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: tokSpace[1],
   },
   badges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: tokSpace[1],
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   iconHit: {
-    minWidth: 48,
-    minHeight: 48,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,10 +1,11 @@
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native'
 import { CompositeNavigationProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { MGAvatar, MGCard, MGErrorState, MGScreen, MGText } from '../../design-system/components'
+import { MGAvatar, MGErrorState, MGScreen, MGText } from '../../design-system/components'
 import MGArtwork from '../../design-system/components/MGArtwork'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { radius, spacing } from '../../design-system/tokens'
+import { radius, space } from '../../design-system/tokens'
+import { fonts } from '../../constants/theme'
 import { useGetConversations } from '../../hooks/useConversations'
 import { useAuthStore } from '../../store/authStore'
 import { ConversationListItem } from '../../types/conversation.types'
@@ -42,23 +43,38 @@ export default function ConversationsScreen({ navigation }: Props) {
   const { data: conversations, isLoading, isError, refetch } = useGetConversations()
   const description = user?.role === 'provider' ? 'Converse com os tutores' : 'Converse com os profissionais'
 
-  const renderConversation = ({ item }: { item: ConversationListItem }) => {
+  const renderConversation = ({ item, index }: { item: ConversationListItem, index: number }) => {
     const isCustomer = item.customer_id === user?.id
     const otherName = (isCustomer ? item.provider_name : item.customer_name) ?? 'Desconhecido'
     const otherProfile = isCustomer ? item.provider_profile : item.customer_profile
+    const unread = item.unread_count > 0
+    const last = index === (conversations?.length ?? 0) - 1
 
+    // v1.1 (quadros T-Conversations e G-Conversations): linhas num só cartão, com divisor; não lida em 700 e contador.
     return (
-      <MGCard
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel={`Conversa com ${otherName}`}
         onPress={() => navigation.navigate('Chat', { conversationId: item.id, otherName })}
-        style={styles.row}
+        style={({ pressed }) => [
+          styles.row,
+          {
+            backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
+            borderColor: colors.border.subtle,
+            borderTopLeftRadius: index === 0 ? radius.lg : 0,
+            borderTopRightRadius: index === 0 ? radius.lg : 0,
+            borderBottomLeftRadius: last ? radius.lg : 0,
+            borderBottomRightRadius: last ? radius.lg : 0,
+            borderTopWidth: index === 0 ? 1 : 0,
+            borderBottomWidth: 1,
+          },
+        ]}
       >
-        {/* R8: o interlocutor profissional usa avatar teal; o tutor, rosa. */}
-        <MGAvatar name={otherName} uri={otherProfile} size={48} tone={isCustomer ? 'teal' : 'pink'} />
+        <MGAvatar name={otherName} uri={otherProfile} size={44} tone={isCustomer ? 'teal' : 'pink'} />
 
         <View style={styles.rowContent}>
           <View style={styles.rowHeader}>
-            <MGText variant="title" numberOfLines={1} style={styles.name}>
+            <MGText variant="title" numberOfLines={1} style={[styles.name, { fontFamily: unread ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }]}>
               {otherName}
             </MGText>
             <MGText variant="caption" color="secondary">
@@ -67,36 +83,40 @@ export default function ConversationsScreen({ navigation }: Props) {
           </View>
 
           <View style={styles.previewContainer}>
-            <MGText variant="bodySmall" color="secondary" numberOfLines={1} style={styles.preview}>
+            <MGText
+              variant="bodySmall"
+              color={unread ? 'primary' : 'secondary'}
+              numberOfLines={1}
+              style={[styles.preview, unread ? { fontFamily: fonts.bold, fontWeight: 'normal' } : null]}
+            >
               {item.last_message ?? 'Nenhuma mensagem ainda'}
             </MGText>
-            {item.unread_count > 0 && (
-              <View style={[styles.unread, { backgroundColor: colors.action.primary }]}>
-                <MGText variant="label" color="inverse">
+            {unread && (
+              <View
+                accessibilityLabel={`${item.unread_count} ${item.unread_count === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`}
+                style={[styles.unread, { backgroundColor: colors.action.primary }]}
+              >
+                <MGText variant="caption" color="inverse" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>
                   {item.unread_count}
                 </MGText>
               </View>
             )}
           </View>
         </View>
-      </MGCard>
+      </Pressable>
     )
   }
 
   return (
-    <MGScreen
-      header="teal"
-      headerSlot={
-        <View style={styles.headerSlot}>
-          <MGText variant="heading2" accessibilityRole="header">
-            Mensagens
-          </MGText>
-          <MGText variant="bodySmall" color="secondary">
-            {description}
-          </MGText>
-        </View>
-      }
-    >
+    <MGScreen>
+      <View style={styles.headerSlot}>
+        <MGText variant="heading" accessibilityRole="header">
+          Mensagens
+        </MGText>
+        <MGText variant="bodySmall" color="secondary">
+          {description}
+        </MGText>
+      </View>
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator accessibilityLabel="Carregando conversas" size="large" color={colors.action.primary} />
@@ -119,7 +139,7 @@ export default function ConversationsScreen({ navigation }: Props) {
               </MGText>
             </View>
           }
-          ListFooterComponent={user?.role === 'provider' && (conversations?.length ?? 0) <= 3 ? <View style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: spacing.xxxl, paddingBottom: spacing.base }}><MGArtwork name="puppy" width={112} /><MGArtwork name="cat" width={100} /></View> : null}
+          ListFooterComponent={user?.role === 'provider' && (conversations?.length ?? 0) <= 3 ? <View style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: space[10], paddingBottom: space[4] }}><MGArtwork name="puppy" width={112} /><MGArtwork name="cat" width={100} /></View> : null}
           keyExtractor={(item) => item.id}
         />
       )}
@@ -129,31 +149,37 @@ export default function ConversationsScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   headerSlot: {
-    gap: spacing.xs,
+    gap: space[0.5],
+    paddingTop: space[4],
   },
   list: {
     flex: 1,
   },
   listContent: {
     flexGrow: 1,
-    paddingTop: spacing.base,
-    paddingBottom: spacing.xl,
+    paddingTop: space[3],
+    paddingBottom: space[6],
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.sm,
+    gap: space[3],
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    minHeight: 72,
   },
   rowContent: {
     flex: 1,
-    gap: spacing.xs,
+    minWidth: 0,
+    gap: space[0.5],
   },
   rowHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: space[2],
   },
   name: {
     flex: 1,
@@ -162,26 +188,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: space[2],
   },
   preview: {
     flex: 1,
     minWidth: 0,
   },
   unread: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: radius.control,
+    minWidth: 20,
+    height: 20,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: space[1.5],
   },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
+    paddingHorizontal: space[5],
+    paddingVertical: space[6],
   },
   message: {
     textAlign: 'center',
