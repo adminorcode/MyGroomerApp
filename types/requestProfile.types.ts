@@ -1,3 +1,5 @@
+import type { PetCareItem, PetVaccinationStatus } from './pet.types'
+
 export type RequestProfile = {
   booking: {
     id: string
@@ -18,19 +20,16 @@ export type RequestProfile = {
     breed: string
     size: string
     age_years: number
-    notes: string | null
     photo_url: string | null
     photo_id: string | null
     has_stored_photo: boolean
     weight_kg: number | null
   } | null
+  /** Plano 054: vacinação e cuidados em itens; `null` quando a reserva não tem pet. */
   anamnesis: {
-    allergies: string | null
-    medications: string | null
-    health_conditions: string | null
-    vaccination_up_to_date: boolean | null
-    behavior: string | null
-    special_care: string | null
+    vaccination_status: PetVaccinationStatus | null
+    nothing_to_report: boolean
+    items: PetCareItem[]
   } | null
   notes: {
     id: string

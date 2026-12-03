@@ -1,4 +1,4 @@
-import { Pet } from '../types/pet.types'
+import { PET_CARE_KINDS, Pet, PetCare, PetVaccinationStatus } from '../types/pet.types'
 import { PetFormValues } from '../validators/pet.validator'
 import { parseWeightKg } from '../utils/weight'
 import api from './api'
@@ -18,13 +18,9 @@ export type SavePetBody = {
     age_years: number
     weight_kg: number
     photo?: PetPhotoBody
-    notes: string | null
-    allergies: string | null
-    medications: string | null
-    health_conditions: string | null
-    vaccination_up_to_date: boolean | null
-    behavior: string | null
-    special_care: string | null
+    vaccination_status: PetVaccinationStatus
+    /** Plano 054: o app sempre manda `care`; no PATCH ele substitui os itens e a marcação. */
+    care: PetCare
 }
 
 export const toPetBody = (values: PetFormValues, photo?: PetPhotoBody | null): SavePetBody => ({
@@ -35,14 +31,20 @@ export const toPetBody = (values: PetFormValues, photo?: PetPhotoBody | null): S
     age_years: Number(values.age_years),
     weight_kg: parseWeightKg(values.weight_kg) ?? 0,
     ...(photo ? { photo } : {}),
-    notes: values.notes.trim() || null,
-    allergies: values.allergies.trim() || null,
-    medications: values.medications.trim() || null,
-    health_conditions: values.health_conditions.trim() || null,
-    vaccination_up_to_date: values.vaccination === 'yes' ? true : values.vaccination === 'no' ? false : null,
-    behavior: values.behavior.trim() || null,
-    special_care: values.special_care.trim() || null,
+    vaccination_status: values.vaccination,
+    care: toPetCare(values),
 })
+
+/** Itens marcados, na ordem da tabela de tipos. "Nada a informar" vai sem itens. */
+export const toPetCare = (values: Pick<PetFormValues, 'care' | 'care_nothing'>): PetCare => {
+    if (values.care_nothing) return { nothing_to_report: true, items: [] }
+    return {
+        nothing_to_report: false,
+        items: PET_CARE_KINDS
+            .filter((type) => values.care[type.kind].checked)
+            .map((type) => ({ kind: type.kind, detail: values.care[type.kind].detail.trim() || null })),
+    }
+}
 
 export const listPets = async () => {
     const response = await api.get('/pets')

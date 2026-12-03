@@ -53,7 +53,6 @@ async function login(page, email) {
 async function openPets(page) {
   await page.getByRole('button', { name: 'Abrir perfil' }).click()
   await page.getByRole('button', { name: 'Meus pets' }).click()
-  await page.getByText('Cadastre os pets para reutilizar nos agendamentos').waitFor()
 }
 
 async function petNameVisible(page, label) {
@@ -67,7 +66,7 @@ async function petNameVisible(page, label) {
 
 async function run() {
   const database = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || database.pathname !== '/mygroomer_e2e') throw new Error('Recusando banco fora do ambiente local')
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(database.pathname)) throw new Error('Recusando banco fora do ambiente local')
   localDatabase = true
   browser = await launchBrowser()
   let blockPetList = true
@@ -96,7 +95,7 @@ async function run() {
 
   await page.getByRole('button', { name: 'Cadastrar pet', exact: true }).click()
   await page.getByText('A foto é obrigatória. Selecione um JPG ou PNG.').waitFor()
-  await page.getByRole('button', { name: 'Salvar e continuar' }).click()
+  await page.getByTestId('pet-form-save').click()
   await page.getByText('Informe o nome do pet').waitFor()
   let body = await textOf(page)
   check(
@@ -107,6 +106,7 @@ async function run() {
       body.includes('Informe o porte') &&
       body.includes('Informe a idade em anos') &&
       body.includes('Informe o peso em kg') &&
+      body.includes('Informe a vacinação') &&
       body.includes('Informe a foto do pet'),
   )
 
@@ -115,12 +115,12 @@ async function run() {
   await page.getByRole('textbox', { name: 'Raça' }).fill('SRD')
   await page.getByRole('radio', { name: 'Médio' }).click()
   await page.getByRole('textbox', { name: 'Idade (anos)' }).fill('-1')
-  await page.getByRole('button', { name: 'Salvar e continuar' }).click()
+  await page.getByTestId('pet-form-save').click()
   await page.getByText('A idade não pode ser negativa').waitFor()
   check('AC-03 idade negativa', true)
 
   await page.getByRole('textbox', { name: 'Idade (anos)' }).fill('41')
-  await page.getByRole('button', { name: 'Salvar e continuar' }).click()
+  await page.getByTestId('pet-form-save').click()
   await page.getByText('Informe uma idade de até 40 anos').waitFor()
   check('AC-03 idade acima do limite', true)
 
@@ -128,7 +128,7 @@ async function run() {
   await fillPetWeight(page, 'abc')
   check('AC-peso mascara recusa texto', await page.getByRole('textbox', { name: 'Peso (kg)', exact: true }).inputValue() === '')
   await fillPetWeight(page, '0')
-  await page.getByRole('button', { name: 'Salvar e continuar' }).click()
+  await page.getByTestId('pet-form-save').click()
   await page.getByText('O peso precisa ser maior que zero').waitFor()
   check('AC-peso zero recusado', true)
   await fillPetWeight(page, '8.5')
@@ -157,22 +157,26 @@ async function run() {
   check('AC-peso zero à esquerda permanece no início', await weight.inputValue() === '8' && await weight.evaluate(el => el.selectionStart) === 0)
   await fillPetWeight(page, '8,5')
   await attachPetPhoto(page)
-  await page.getByRole('textbox', { name: 'Observações' }).fill('Medo de secador')
-  const save = page.getByRole('button', { name: 'Salvar e continuar' })
-  const busyWait = page.getByRole('button', { name: 'Salvar e continuar', disabled: true }).waitFor({ timeout: 8000 }).then(() => true).catch(() => false)
+  // Plano 054: vacinação obrigatória e cuidados em itens no lugar de "Observações".
+  await page.getByRole('radiogroup', { name: 'Vacinação em dia' }).getByRole('radio', { name: 'Sim', exact: true }).click()
+  await page.getByTestId('pet-care-toggle').click()
+  await page.getByRole('checkbox', { name: 'Medo ou estresse com secador', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Como lidar?', exact: true }).fill('Medo de secador')
+  const save = page.getByTestId('pet-form-save')
+  const busyWait = page.getByRole('button', { name: 'Salvar', exact: true, disabled: true }).waitFor({ timeout: 8000 }).then(() => true).catch(() => false)
   await save.click()
   const sawBusy = await busyWait
   check('AC-01 carregamento ao salvar', sawBusy)
   await page.getByText(petName, { exact: true }).waitFor({ timeout: 15000 })
   body = await textOf(page)
-  check('AC-01 e AC-02 pet salvo com peso e foto', body.includes(petName) && body.includes('Cão') && body.includes('Médio') && body.includes('8,5 kg') && body.includes('Com foto') && !body.includes('Salvar e continuar'))
+  check('AC-01 e AC-02 pet salvo com peso e foto', body.includes(petName) && body.includes('Cão') && body.includes('Médio') && body.includes('8,5 kg') && body.includes('Com foto') && !body.includes('Esses dados voltam no próximo agendamento'))
 
   await page.getByRole('button', { name: `Editar ${petName}` }).click()
-  await page.getByRole('textbox', { name: 'Observações' }).waitFor()
-  const notes = await page.getByRole('textbox', { name: 'Observações' }).inputValue()
-  check('AC-01 observações gravadas', notes === 'Medo de secador')
-  await page.getByRole('button', { name: 'Voltar' }).click()
-  await page.getByText('Cadastre os pets para reutilizar nos agendamentos').waitFor()
+  await page.getByRole('textbox', { name: 'Como lidar?', exact: true }).waitFor()
+  const notes = await page.getByRole('textbox', { name: 'Como lidar?', exact: true }).inputValue()
+  check('AC-01 cuidado gravado com o detalhe', notes === 'Medo de secador')
+  await page.getByRole('button', { name: 'Voltar' }).first().click()
+  await page.getByRole('button', { name: 'Cadastrar pet', exact: true }).first().waitFor()
 
   await page.getByText('Início', { exact: true }).click()
   await page.getByText('Banho e Tosa', { exact: true }).click()
@@ -202,7 +206,7 @@ async function run() {
   await page.getByText('Escolha um horário', { exact: true }).waitFor({ timeout: 15000 })
   await page.getByRole('radio', { name: new RegExp(petName) }).click()
   await page.getByRole('textbox', { name: 'Peso (kg)', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await page.getByTestId('pet-form-save').click()
   await page.getByText('Complete o pet', { exact: true }).waitFor({ timeout: 15000 })
   body = await textOf(page)
   check('AC-peso pet desatualizado pede o peso em vez de agenda vazia', body.includes('Informe o peso para usar este pet.') && !body.includes('Nenhum horário disponível'))

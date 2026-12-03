@@ -1,8 +1,34 @@
 import { z } from 'zod'
 import { weightKgError } from '../utils/weight'
+import { PET_CARE_DETAIL_MAX, PET_CARE_KINDS, PET_VACCINATION_STATUSES } from '../types/pet.types'
+import type { PetCareKind, PetVaccinationStatus } from '../types/pet.types'
 
 const speciesValues = ['dog', 'cat', 'other'] as const
 const sizeValues = ['small', 'medium', 'large'] as const
+const vaccinationValues = PET_VACCINATION_STATUSES.map((item) => item.value)
+
+/**
+ * Plano 054: cada tipo de cuidado é uma caixa com o detalhe dela. O detalhe é
+ * obrigatório em alergia, remédio e outros, e vai até 500 caracteres (como a API).
+ */
+const careItemSchema = (type: typeof PET_CARE_KINDS[number]) => z.object({
+    checked: z.boolean(),
+    detail: z.string(),
+}).superRefine((value, ctx) => {
+    if (!value.checked) return
+    const detail = value.detail.trim()
+    if (type.detailRequired && !detail) {
+        ctx.addIssue({ code: 'custom', path: ['detail'], message: type.requiredMessage })
+        return
+    }
+    if (detail.length > PET_CARE_DETAIL_MAX) {
+        ctx.addIssue({ code: 'custom', path: ['detail'], message: `O detalhe deve ter no máximo ${PET_CARE_DETAIL_MAX} caracteres. Resuma antes de salvar` })
+    }
+})
+
+const careShape = Object.fromEntries(
+    PET_CARE_KINDS.map((type) => [type.kind, careItemSchema(type)]),
+) as Record<PetCareKind, ReturnType<typeof careItemSchema>>
 
 export const petFormSchema = z.object({
     name: z.string().trim().min(1, 'Informe o nome do pet').max(60, 'O nome deve ter no máximo 60 caracteres'),
@@ -37,13 +63,12 @@ export const petFormSchema = z.object({
         const message = weightKgError(value)
         if (message) ctx.addIssue({ code: 'custom', message })
     }),
-    notes: z.string().trim().max(500, 'As observações devem ter no máximo 500 caracteres'),
-    allergies: z.string().trim().max(500, 'A anamnese deve ter no máximo 500 caracteres'),
-    medications: z.string().trim().max(500, 'A anamnese deve ter no máximo 500 caracteres'),
-    health_conditions: z.string().trim().max(500, 'A anamnese deve ter no máximo 500 caracteres'),
-    behavior: z.string().trim().max(500, 'A anamnese deve ter no máximo 500 caracteres'),
-    special_care: z.string().trim().max(500, 'A anamnese deve ter no máximo 500 caracteres'),
-    vaccination: z.enum(['yes', 'no', 'unknown']),
+    vaccination: z.string().refine(
+        (value): value is PetVaccinationStatus => vaccinationValues.some((item) => item === value),
+        'Informe a vacinação',
+    ),
+    care_nothing: z.boolean(),
+    care: z.object(careShape),
 })
 
 export type PetFormValues = z.output<typeof petFormSchema>
