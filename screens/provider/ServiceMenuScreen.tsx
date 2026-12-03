@@ -3,8 +3,9 @@ import ProviderSetupIntro from './ProviderSetupIntro'
 import { View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
-import { MGButton, MGEmptyState, MGScreen, MGText } from '../../design-system/components'
-import { OnboardingStepper, ServiceEditorCard } from '../../design-system/patterns'
+import { MGButton, MGEmptyState, MGIcon, MGScreen, MGText } from '../../design-system/components'
+import { ServiceEditorCard, StepFooter } from '../../design-system/patterns'
+import ProviderSetupShell from './ProviderSetupShell'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useGetProviderMenu, useGetServiceLocation, useGetWeeklyAvailability, useSaveProviderMenu } from '../../hooks/useProviders'
 import { ProviderServicesStackParamList } from '../../navigation/types'
@@ -18,11 +19,8 @@ import {
   parseMinutes,
   parseMoney,
   SIZE_KEYS,
-  SIZE_LABELS,
   toMenuPayload,
 } from './serviceMenuModel'
-
-import { providerOnboardingSteps } from './providerOnboardingSteps'
 
 type Props = {
   navigation: StackNavigationProp<ProviderServicesStackParamList, 'ServiceMenu'>
@@ -38,16 +36,17 @@ function priceLine(offer: DraftOffer) {
   return prices
 }
 
-function durationLabel(offer: DraftOffer) {
-  const parts = SIZE_KEYS.flatMap(size => {
+function durationsBySize(offer: DraftOffer) {
+  const durations: { small?: string; medium?: string; large?: string } = {}
+  for (const size of SIZE_KEYS) {
     const parsed = parseMinutes(offer.durations[size])
-    return parsed.ok && parsed.value != null ? [`${SIZE_LABELS[size]} ${parsed.value} min`] : []
-  })
-  return parts.length ? parts.join(' · ') : undefined
+    if (parsed.ok && parsed.value != null) durations[size] = `${parsed.value} min`
+  }
+  return durations
 }
 
 export default function ServiceMenuScreen({ navigation, route }: Props) {
-  const { spacing } = useMGTheme()
+  const { colors, space } = useMGTheme()
   const draft = useServiceMenuDraft()
   const menu = useGetProviderMenu()
   const location = useGetServiceLocation()
@@ -94,98 +93,118 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
     }
   }
 
+  const list = (
+    <View style={{ gap: space[3] }}>
+      <MGButton
+        label="Adicionar serviço"
+        variant="secondary"
+        iconLeft={<MGIcon name="plus" size={18} color={colors.action.link} />}
+        onPress={() => navigation.navigate('ServiceOfferEditor', { draftKey: draft.addCustom() })}
+        disabled={!draft.state}
+      />
+      {issue ? (
+        <MGText variant="bodySmall" color="error" accessibilityRole="alert">
+          {issue}
+        </MGText>
+      ) : null}
+      {savedNotice ? (
+        <MGText variant="bodySmall" color="success" accessibilityRole="alert">Cardápio salvo.</MGText>
+      ) : null}
+      {saveError ? (
+        <MGText variant="bodySmall" color="error" accessibilityRole="alert">
+          {saveError}
+        </MGText>
+      ) : null}
+      {draft.state && draft.state.offers.length === 0 && draft.state.suggestions.length === 0 ? (
+        <MGEmptyState
+          title="Nenhum serviço"
+          description="Inclua um serviço com preço e duração para cada porte."
+        />
+      ) : null}
+      {draft.state?.offers.map(offer => {
+        const title = offerTitle(offer)
+        return (
+          <ServiceEditorCard
+            key={offer.key}
+            name={title}
+            active={offer.is_active}
+            typeLabel={offer.professionalTypeName ?? undefined}
+            durations={durationsBySize(offer)}
+            prices={priceLine(offer)}
+            editLabel={`Editar ${title}`}
+            toggleLabel={`${offer.is_active ? 'Desativar' : 'Ativar'} ${title}`}
+            onEdit={() => navigation.navigate('ServiceOfferEditor', { draftKey: offer.key })}
+            onToggleActive={() => draft.toggleOffer(offer.key)}
+          />
+        )
+      })}
+      {draft.state && draft.state.suggestions.length > 0 ? (
+        <View style={{ gap: space[3], paddingTop: space[2] }}>
+          <MGText variant="subheading">Sugeridos</MGText>
+          {draft.state.suggestions.map(suggestion => (
+            <ServiceEditorCard
+              key={suggestion.service_id}
+              name={suggestion.name}
+              active={false}
+              editText="Incluir"
+              editLabel={`Incluir ${suggestion.name}`}
+              onEdit={() => navigation.navigate('ServiceOfferEditor', { draftKey: draft.includeSuggestion(suggestion) })}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  )
+
+  const primaryLabel = editing ? 'Salvar' : 'Continuar'
+  const footer = (
+    <StepFooter
+      testID="service-menu-footer"
+      primaryLabel={primaryLabel}
+      primaryIcon={editing ? undefined : <MGIcon name="arrow-right" size={18} color={colors.text.inverse} />}
+      onPrimary={() => { void publish() }}
+      primaryDisabled={!!issue || empty || save.isPending}
+      loading={save.isPending}
+      backLabel="Voltar ao passo anterior"
+      onBack={editing && !fromProfile ? undefined : () => (fromProfile ? navigation.goBack() : navigation.navigate('ProfessionalRegistration'))}
+    />
+  )
+
+  // Aba Serviços (canvas G-ServiceMenu): título com ilustração, sem faixa de tarefa.
+  if (editing && !fromProfile) {
+    return (
+      <MGScreen
+        safeArea={false}
+        scrollable
+        loading={waiting}
+        error={!waiting && menu.isError ? getErrorMessage(menu.error) : null}
+        onRetry={() => { void menu.refetch() }}
+        footer={footer}
+      >
+        <View style={{ gap: space[3], paddingTop: space[3], width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+          <ProviderSetupIntro
+            title="Serviços e preços"
+            description="Preço e duração por porte. É isso que o tutor vê ao agendar."
+          />
+          {list}
+        </View>
+      </MGScreen>
+    )
+  }
+
   return (
-    <MGScreen
-      safeArea={false}
-      scrollable
+    <ProviderSetupShell
+      testID="service-menu"
+      title={fromProfile ? 'Serviços e preços' : 'Dados do serviço'}
+      subtitle="Preço e duração por porte. É isso que o tutor vê ao agendar."
+      onBack={() => (fromProfile ? navigation.goBack() : navigation.navigate('ProfessionalRegistration'))}
+      step={fromProfile ? undefined : 'services'}
       loading={waiting}
       error={!waiting && menu.isError ? getErrorMessage(menu.error) : null}
       onRetry={() => { void menu.refetch() }}
-      footer={(
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          {editing && !fromProfile ? null : (
-            <View style={{ flex: 1 }}>
-              <MGButton
-                label="Voltar"
-                variant="secondary"
-                onPress={() => (fromProfile ? navigation.goBack() : navigation.navigate('ProfessionalRegistration'))}
-              />
-            </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <MGButton
-              label={editing ? 'Salvar' : 'Continuar'}
-              onPress={() => { void publish() }}
-              disabled={!!issue || empty || save.isPending}
-              loading={save.isPending}
-            />
-          </View>
-        </View>
-      )}
+      footer={footer}
     >
-      <View style={{ gap: spacing.lg, paddingTop: spacing.md, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        {editing ? null : <OnboardingStepper steps={providerOnboardingSteps} currentStepId="services" />}
-        <ProviderSetupIntro
-          title={editing ? 'Serviços e preços' : 'Dados do serviço'}
-          description="Monte seu cardápio: defina os serviços, preços e duração por porte. Essas informações aparecem para o tutor ao agendar."
-        />
-        <MGButton
-          label="Adicionar serviço"
-          variant="secondary"
-          onPress={() => navigation.navigate('ServiceOfferEditor', { draftKey: draft.addCustom() })}
-          disabled={!draft.state}
-        />
-        {issue ? (
-          <MGText variant="bodySmall" color="error" accessibilityRole="alert">
-            {issue}
-          </MGText>
-        ) : null}
-        {savedNotice ? (
-          <MGText variant="bodySmall" color="success" accessibilityRole="alert">Cardápio salvo.</MGText>
-        ) : null}
-        {saveError ? (
-          <MGText variant="bodySmall" color="error" accessibilityRole="alert">
-            {saveError}
-          </MGText>
-        ) : null}
-        {draft.state && draft.state.offers.length === 0 && draft.state.suggestions.length === 0 ? (
-          <MGEmptyState
-            title="Nenhum serviço"
-            description="Inclua um serviço com preço e duração para cada porte."
-          />
-        ) : null}
-        {draft.state?.offers.map(offer => {
-          const title = offerTitle(offer)
-          return (
-            <ServiceEditorCard
-              key={offer.key}
-              name={title}
-              active={offer.is_active}
-              typeLabel={offer.professionalTypeName ?? undefined}
-              durationLabel={durationLabel(offer)}
-              prices={priceLine(offer)}
-              editLabel={`Editar ${title}`}
-              toggleLabel={`${offer.is_active ? 'Desativar' : 'Ativar'} ${title}`}
-              onEdit={() => navigation.navigate('ServiceOfferEditor', { draftKey: offer.key })}
-              onToggleActive={() => draft.toggleOffer(offer.key)}
-            />
-          )
-        })}
-        {draft.state && draft.state.suggestions.length > 0 ? (
-          <View style={{ gap: spacing.md }}>
-            <MGText variant="title">Sugeridos</MGText>
-            {draft.state.suggestions.map(suggestion => (
-              <ServiceEditorCard
-                key={suggestion.service_id}
-                name={suggestion.name}
-                active={false}
-                editLabel={`Incluir ${suggestion.name}`}
-                onEdit={() => navigation.navigate('ServiceOfferEditor', { draftKey: draft.includeSuggestion(suggestion) })}
-              />
-            ))}
-          </View>
-        ) : null}
-      </View>
-    </MGScreen>
+      {list}
+    </ProviderSetupShell>
   )
 }

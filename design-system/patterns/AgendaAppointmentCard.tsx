@@ -9,10 +9,14 @@ import MGText from '../components/MGText'
 import { useMGTheme } from '../theme/useMGTheme'
 import BookingStatusBadge from './BookingStatusBadge'
 
-const AGENDA_STATUS: Partial<Record<BookingStatus, { label: string, tone: MGBadgeTone }>> = {
-  [BookingStatus.PENDING_CONFIRMATION]: { label: 'Pendente', tone: 'pending' },
-  [BookingStatus.CONFIRMED]: { label: 'Confirmado', tone: 'confirmed' },
-  [BookingStatus.EN_ROUTE]: { label: 'Em deslocamento', tone: 'info' },
+type IconName = Parameters<typeof MGIcon>[0]['name']
+
+// Status com texto e ícone (R6): a cor não é a única informação.
+const AGENDA_STATUS: Partial<Record<BookingStatus, { label: string, tone: MGBadgeTone, icon: IconName }>> = {
+  [BookingStatus.PENDING_CONFIRMATION]: { label: 'Pendente', tone: 'info', icon: 'clock-3' },
+  [BookingStatus.CONFIRMED]: { label: 'Confirmado', tone: 'confirmed', icon: 'check' },
+  [BookingStatus.EN_ROUTE]: { label: 'Em deslocamento', tone: 'info', icon: 'navigation' },
+  [BookingStatus.IN_PROGRESS]: { label: 'Em andamento', tone: 'info', icon: 'navigation' },
 }
 
 function clock(value: string) {
@@ -68,7 +72,7 @@ export default function AgendaAppointmentCard({
   pet_name,
   pet_photo_url,
 }: AgendaAppointmentCardProps) {
-  const { colors, spacing, radius, fonts } = useMGTheme()
+  const { colors, space, radius, fonts } = useMGTheme()
   if (variant === 'groomer') {
     const pet = pet_name?.trim() || 'Pet não informado'
     const status = AGENDA_STATUS[booking_status]
@@ -76,6 +80,9 @@ export default function AgendaAppointmentCard({
     const tutor = customer_name?.trim() || 'Tutor não informado'
     const service = service_name?.trim() || 'Serviço'
     const address = customer_location?.trim() || 'Endereço não informado'
+    const statusIcon = status ? (
+      <MGIcon name={status.icon} size={12} strokeWidth={2.5} color={status.tone === 'confirmed' ? colors.feedback.success : status.tone === 'pending' ? colors.feedback.warning : colors.feedback.info} />
+    ) : null
     return (
       <Pressable
         accessibilityRole="button"
@@ -85,36 +92,32 @@ export default function AgendaAppointmentCard({
         style={({ pressed }) => [
           styles.card,
           {
-            backgroundColor: colors.surface.default,
-            borderColor: colors.border.default,
+            alignItems: 'flex-start',
+            backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
+            borderColor: colors.border.subtle,
             borderRadius: radius.lg,
-            padding: spacing.md,
-            marginBottom: spacing.sm,
+            padding: space[3],
+            marginBottom: space[2],
+            gap: space[3],
             minHeight: 44,
-            opacity: pressed ? 0.92 : 1,
           },
         ]}
       >
-        {/* CMP-13: coluna de horário em teal, 22/28 Bold, números tabulares. */}
-        <MGText style={{ width: 76, marginRight: spacing.xs, fontSize: 22, lineHeight: 28, fontFamily: fonts.bold, color: colors.brand.teal, fontVariant: ['tabular-nums'] }}>{time}</MGText>
-        <View style={[styles.content, { gap: spacing.xs }]}>
-          <View style={[styles.header, { gap: spacing.sm }]}>
-            {pet_photo_url ? <MGAvatar uri={pet_photo_url} name={pet} kind="pet" size={44} /> : null}
-            {/* CMP-13 / AC-12: nome do pet não é truncado; quebra de linha em vez de reticências. */}
-            <MGText variant="title" style={{ flex: 1, flexShrink: 1 }}>{pet}</MGText>
-            {status ? <MGBadge label={status.label} tone={status.tone} /> : <BookingStatusBadge status={booking_status} />}
+        {/* v1.1 (057): coluna de horário em Nunito 800 18/24, números tabulares, texto primário. */}
+        <MGText style={{ width: 52, fontSize: 18, lineHeight: 24, fontFamily: fonts.display, color: colors.text.primary, fontVariant: ['tabular-nums'] }}>{time}</MGText>
+        <View style={[styles.content, { gap: space[0.5] }]}>
+          <View style={[styles.header, { gap: space[2], alignItems: 'flex-start' }]}>
+            {pet_photo_url ? <MGAvatar uri={pet_photo_url} name={pet} kind="pet" size={32} /> : null}
+            {/* AC-12: nome do pet e serviço quebram linha em vez de reticências. */}
+            <MGText variant="title" style={{ flex: 1, flexShrink: 1, fontFamily: fonts.bold }}>{pet} · {service}</MGText>
+            {status ? <MGBadge label={status.label} tone={status.tone} icon={statusIcon} /> : <BookingStatusBadge status={booking_status} />}
           </View>
           <MGText variant="bodySmall" color="secondary" numberOfLines={1}>Tutor: {tutor}</MGText>
-          <View style={[styles.row, { gap: spacing.sm }]}>
-            <MGIcon name="scissors" size={16} color={colors.text.secondary} />
-            <MGText variant="bodySmall" numberOfLines={1} style={{ flex: 1 }}>{service}</MGText>
-          </View>
-          <View style={[styles.row, { gap: spacing.sm }]}>
+          <View style={[styles.row, { gap: space[2] }]}>
             <MGIcon name="map-pin" size={16} color={colors.text.secondary} />
             <MGText variant="bodySmall" color="secondary" numberOfLines={2} style={{ flex: 1 }}>{address}</MGText>
           </View>
         </View>
-        <ChevronRight size={20} color={colors.text.secondary} />
       </Pressable>
     )
   }
@@ -132,16 +135,16 @@ export default function AgendaAppointmentCard({
         styles.card,
         {
           backgroundColor: colors.surface.default,
-          borderColor: colors.border.default,
+          borderColor: colors.border.subtle,
           borderRadius: radius.lg,
-          padding: spacing.md,
-          marginBottom: spacing.sm,
+          padding: space[3],
+          marginBottom: space[2],
           opacity: pressed ? 0.92 : 1,
         },
       ]}
     >
-      <View style={[styles.content, { gap: spacing.xs }]}>
-        <View style={[styles.header, { gap: spacing.sm, marginBottom: spacing.xs }]}>
+      <View style={[styles.content, { gap: space[1] }]}>
+        <View style={[styles.header, { gap: space[2], marginBottom: space[1] }]}>
           <MGText variant="title" numberOfLines={1} style={{ flex: 1 }}>
             {service_name ?? 'Serviço'}
           </MGText>
@@ -151,17 +154,17 @@ export default function AgendaAppointmentCard({
           {partyLine}
         </MGText>
         {price != null ? (
-          <MGText variant="bodySmall" color="money" style={{ fontFamily: fonts.bold }}>
+          <MGText variant="bodySmall" color="support" style={{ fontFamily: fonts.bold }}>
             {formatMoney(price)}
           </MGText>
         ) : null}
-        <View style={[styles.row, { gap: spacing.sm }]}>
+        <View style={[styles.row, { gap: space[2] }]}>
           <Calendar size={16} color={colors.text.secondary} />
           <MGText variant="bodySmall" numberOfLines={1} style={{ flex: 1 }}>
             {formatScheduledAt(scheduled_at)}
           </MGText>
         </View>
-        <View style={[styles.row, { gap: spacing.sm }]}>
+        <View style={[styles.row, { gap: space[2] }]}>
           <MapPin size={16} color={colors.text.secondary} />
           <MGText variant="bodySmall" color="secondary" numberOfLines={1} style={{ flex: 1 }}>
             {customer_location}

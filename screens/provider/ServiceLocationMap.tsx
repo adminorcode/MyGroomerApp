@@ -25,8 +25,8 @@ export default function ServiceLocationMap({ latitude, longitude, radiusKm, labe
           <Circle
             center={{ latitude, longitude }}
             radius={radiusKm * 1000}
-            strokeColor={colors.action.secondary}
-            fillColor={`${colors.action.secondary}29`}
+            strokeColor={colors.action.link}
+            fillColor={`${colors.action.link}29`}
           />
         ) : null}
       </MapView>

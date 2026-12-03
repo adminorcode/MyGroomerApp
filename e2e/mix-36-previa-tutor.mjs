@@ -1,16 +1,17 @@
 import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const plan = process.env.E2E_EVIDENCE_PLAN || '057-telas-profissional-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-36-previa-tutor.mjs',
   evidence: evidenceFile(plan, 'mix-36-previa-tutor.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/b-mix36-${name}.png`))
 
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (R3, CMP-11)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle (aviso da prévia)
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary (R5)
+// Plano 057 (v1.1): tokens em vigor.
+const SUPPORT = ['rgb(0, 98, 95)', 'rgb(0, 122, 119)'] // support.strong ou support.default (preço, pela vista do tutor)
+const INFO_SURFACE = 'rgb(205, 223, 239)' // feedback.infoSurface (aviso da prévia)
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
 const WHITE = 'rgb(255, 255, 255)'
 const EDIT_CONTROLS = ['Editar foto', 'Editar descrição', 'Editar área', 'Editar serviços', 'Editar horários', 'Adicionar fotos']
 const NOTICE = 'Você está vendo o perfil como o tutor vê na busca. Nada aqui pode ser editado.'
@@ -52,14 +53,11 @@ async function cardOf(locator) {
   })
 }
 
-async function tealAvatarIn(header) {
-  return header.locator('div').evaluateAll(els => els.some(el => getComputedStyle(el).backgroundColor === 'rgb(22, 125, 131)'))
-}
 
 async function openPreview(page) {
   await page.getByRole('button', { name: 'Abrir perfil' }).click()
   await page.getByRole('button', { name: 'Perfil público', exact: true }).click()
-  await page.getByText('Descrição profissional', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
   await page.getByRole('button', { name: 'Visualizar como tutor', exact: true }).click()
 }
 
@@ -75,7 +73,7 @@ try {
   // --- Carregando (tela 36) ---
   await page.getByRole('button', { name: 'Abrir perfil' }).click()
   await page.getByRole('button', { name: 'Perfil público', exact: true }).click()
-  await page.getByText('Descrição profissional', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
   gate.delayMs = 2500
   await page.getByRole('button', { name: 'Visualizar como tutor', exact: true }).click()
   await page.getByLabel('Carregando perfil', { exact: true }).waitFor({ timeout: 10000 })
@@ -88,21 +86,26 @@ try {
   // --- Aviso da prévia em tealSubtle com texto primary (R5) ---
   const notice = await visibleOf(page.getByText(NOTICE, { exact: true }))
   const noticeStyle = notice ? await notice.evaluate(el => ({ color: getComputedStyle(el).color, bg: getComputedStyle(el.parentElement).backgroundColor })) : null
-  check('R5 aviso da prévia em tealSubtle com texto primary', noticeStyle?.bg === TEAL_SUBTLE && noticeStyle?.color === TEXT_PRIMARY, JSON.stringify(noticeStyle))
+  check('057 AC-ui aviso da prévia em feedback.infoSurface com texto primary', noticeStyle?.bg === INFO_SURFACE && noticeStyle?.color === TEXT_PRIMARY, JSON.stringify(noticeStyle))
+  check('057 AC-ui título da tela "Prévia como tutor"', Boolean(await visibleOf(page.getByText('Prévia como tutor', { exact: true }))))
 
-  // --- Identidade do profissional e avatar teal (CMP-11, R3) ---
+  // --- Identidade do profissional (cabeçalho do perfil do tutor) ---
   const header = await visibleOf(page.getByLabel('Profissional Groomer de Teste', { exact: true }))
-  check('CMP-11 R3 avatar do profissional na prévia é teal sólido', Boolean(header) && await tealAvatarIn(header))
+  check('AC-04 prévia mostra o cabeçalho do profissional', Boolean(header))
 
   // --- Cartões da composição do tutor: branco, borda 1 pt, raio 16 ---
   const rulesText = await visibleOf(page.getByText('Regras de atendimento', { exact: true }))
   const rules = rulesText ? await cardOf(rulesText) : null
-  check('AC-07 cartão de regras da prévia em branco com borda 1 pt e raio 16', rules?.background === WHITE && rules?.radius === '16px' && rules?.borderWidth === '1px', JSON.stringify(rules))
+  check('057 AC-ui cartão de regras da prévia em branco com borda 1 px e raio 12', rules?.background === WHITE && rules?.radius === '12px' && rules?.borderWidth === '1px', JSON.stringify(rules))
 
   // --- Preço do serviço em teal sobre branco (R3, R5) ---
   const price = await visibleOf(page.getByText(/^A partir de R\$/))
-  const priceStyle = price ? await price.evaluate(el => ({ color: getComputedStyle(el).color, parentBg: getComputedStyle(el.parentElement).backgroundColor })) : null
-  check('R3 preço do serviço na prévia em teal sobre branco', priceStyle?.color === TEAL && priceStyle?.parentBg === WHITE, JSON.stringify(priceStyle))
+  const priceStyle = price ? await price.evaluate(el => {
+    let node = el.parentElement
+    while (node && getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement
+    return { color: getComputedStyle(el).color, parentBg: node ? getComputedStyle(node).backgroundColor : null }
+  }) : null
+  check('057 AC-ui preço do serviço na prévia em cor support sobre branco', SUPPORT.includes(priceStyle?.color) && priceStyle?.parentBg === WHITE, JSON.stringify(priceStyle))
 
   // --- Sem controles de edição e sem agendamento (tela 36) ---
   const editCounts = await Promise.all(EDIT_CONTROLS.map(name => visibleCount(page.getByRole('button', { name, exact: true }))))
@@ -112,9 +115,9 @@ try {
   check('AC-04 prévia mostra as regras de atendimento publicadas', Boolean(await visibleOf(page.getByText('Regras de atendimento', { exact: true }))))
   await shot(page, 'previa-390')
   // A página rola dentro do MGScreen: fullPage não alcança as seções abaixo da primeira tela; cada uma é capturada.
-  await saveScreenshot(page, evidenceFile(plan, 'ui-review/previa-390-completo.png'))
+  await saveScreenshot(page, evidenceFile(plan, 'ui-review/b-mix36-previa-390-completo.png'))
   await (await visibleOf(page.getByText('Serviços disponíveis', { exact: true }))).scrollIntoViewIfNeeded()
-  await saveScreenshot(page, evidenceFile(plan, 'ui-review/previa-390-servicos.png'))
+  await saveScreenshot(page, evidenceFile(plan, 'ui-review/b-mix36-previa-390-servicos.png'))
   // "Horários de atendimento" também existe na tela empilhada por baixo: rola só o elemento visível.
   // Alinha o título ao topo da área rolável para que o conteúdo da seção apareça abaixo dele (não só o título na base).
   const horarios = await visibleOf(page.getByText('Horários de atendimento', { exact: true }))
@@ -138,11 +141,11 @@ try {
   await openPreview(wide)
   await wide.getByText(NOTICE, { exact: true }).waitFor({ timeout: 20000 })
   check('AC-07 desktop 1440 mostra o aviso da prévia', Boolean(await visibleOf(wide.getByText(NOTICE, { exact: true }))))
-  await saveScreenshot(wide, evidenceFile(plan, 'ui-review/previa-1440.png'))
+  await saveScreenshot(wide, evidenceFile(plan, 'ui-review/b-mix36-previa-1440.png'))
   // scrollIntoViewIfNeeded não rola quando o título já está na janela e a lista fica abaixo da dobra: alinha ao topo.
   const servicos = await visibleOf(wide.getByText('Serviços disponíveis', { exact: true }))
   await servicos.evaluate(el => el.scrollIntoView({ block: 'start' }))
-  await saveScreenshot(wide, evidenceFile(plan, 'ui-review/previa-1440-servicos.png'))
+  await saveScreenshot(wide, evidenceFile(plan, 'ui-review/b-mix36-previa-1440-servicos.png'))
   await wide.context().close()
 } catch (error) {
   run.fail(error)

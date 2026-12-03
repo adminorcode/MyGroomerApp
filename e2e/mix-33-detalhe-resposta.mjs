@@ -9,8 +9,7 @@ import {
   loginProfessional,
   openPage,
   saveScreenshot,
-  startRun,
-} from './harness.mjs'
+  startRun, apiUrl } from './harness.mjs'
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -23,14 +22,15 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-33-detalhe-resposta.log'),
 })
 const { check, fail, finish } = run
-const base = 'http://127.0.0.1:3000/api/v1'
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const base = `${apiUrl}/api/v1`
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 
 // Tokens resolvidos (tokens/colors.ts) em rgb para leitura computada.
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary #C64878
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline #C62669
-const TEAL = 'rgb(22, 125, 131)' // brand.teal #167D83
-const ERROR = 'rgb(179, 38, 30)' // feedback.error #B3261E
+// v1.1 (plano 057).
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary #C42D6F
+const LINK = 'rgb(176, 18, 86)' // action.link #B01256
+const SUPPORT = 'rgb(0, 122, 119)' // support.default #007A77
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary #492F35
 const WHITE = 'rgb(255, 255, 255)'
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -72,7 +72,7 @@ async function request(route, method = 'GET', body, token = tutorToken) {
 
 async function setup() {
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   pool = new Pool({ connectionString: process.env.DATABASE_URL })
@@ -198,7 +198,7 @@ async function scenarios() {
   await openRequests(loadingPage)
   await createdCard(loadingPage).click()
   await loadingPage.getByRole('button', { name: 'Ver agendamento', exact: true }).click()
-  check('FE-01 carregando mostra o indicador do detalhe', await loadingPage.getByLabel('Carregando detalhes do agendamento').isVisible().catch(() => false))
+  check('AC-08 carregando mostra o indicador do detalhe', await loadingPage.getByLabel('Carregando detalhes do agendamento').isVisible().catch(() => false))
   await shot(loadingPage, 'mix-33-detalhe-carregando')
   await loadingPage.close()
 
@@ -210,71 +210,65 @@ async function scenarios() {
   await openRequests(errorPage)
   await createdCard(errorPage).click()
   await errorPage.getByRole('button', { name: 'Ver agendamento', exact: true }).click()
-  check('FE-02 erro mostra a mensagem com texto', await errorPage.getByText('Não foi possível carregar este agendamento.').waitFor({ timeout: 20000 }).then(() => true, () => false))
+  check('AC-08 erro mostra a mensagem com texto', await errorPage.getByText('Não foi possível carregar este agendamento.').waitFor({ timeout: 20000 }).then(() => true, () => false))
   await shot(errorPage, 'mix-33-detalhe-erro')
   errorGate.fail = false
   await errorPage.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
-  check('FE-02 tentar novamente recupera o detalhe', await errorPage.getByRole('button', { name: 'Aceitar agendamento', exact: true }).waitFor({ timeout: 15000 }).then(() => true, () => false))
+  check('AC-08 tentar novamente recupera o detalhe', await errorPage.getByRole('button', { name: 'Aceitar agendamento', exact: true }).waitFor({ timeout: 15000 }).then(() => true, () => false))
   await errorPage.close()
 
   const page = await openPage(browser)
   await loginProfessional(page)
   await openDetailFromRequests(page)
 
-  // Estrutura e textos existentes (preservados)
-  check('AC-13 seção Dados do pet', await page.getByText('Dados do pet', { exact: true }).last().isVisible())
-  check('AC-13 seção Dados do tutor', await page.getByText('Dados do tutor', { exact: true }).last().isVisible())
-  check('AC-13 seção Serviço solicitado', await page.getByText('Serviço solicitado', { exact: true }).isVisible())
-  // Há três "Valor estimado" no DOM (dois cartões da lista atrás + o bilhete do topo): vale o visível do topo.
-  check('AC-13 valor estimado mostrado no bilhete', Boolean(await firstVisible(page.getByText('Valor estimado', { exact: true }))))
-  check('CMP-08 bilhete com recorte tracejado entre os blocos', await page.evaluate(() => [...document.querySelectorAll('div')].some(el => getComputedStyle(el).borderTopStyle === 'dashed' && el.getBoundingClientRect().height > 0)))
+  // Estrutura v1.1: seções com título fora do card, como no canvas G-ProviderBookingDetail.
+  const visibleText = async text => Boolean(await firstVisible(page.getByText(text, { exact: true })))
+  check('AC-ui seção Serviço solicitado', await visibleText('Serviço solicitado'))
+  check('AC-ui seção Pet com espécie, porte, raça e idade', await visibleText('Espécie') && await visibleText('Porte') && await visibleText('Raça') && await visibleText('Idade'))
+  check('AC-ui seção Tutor com telefone e endereço preservados', await visibleText('Tutor') && await visibleText('Telefone') && await visibleText('Endereço'))
+  check('AC-ui valor estimado mostrado', await visibleText('Valor estimado'))
   const priceText = await page.evaluate(() => {
     const el = [...document.querySelectorAll('div')].filter(node => node.children.length === 0
       && /^R\$/.test(node.textContent || '')
       && node.getClientRects().length > 0
-      && getComputedStyle(node).fontSize === '40px').pop()
+      && getComputedStyle(node).fontSize === '24px').pop()
     if (!el) return null
     const cs = getComputedStyle(el)
-    return { color: cs.color, size: cs.fontSize, family: cs.fontFamily, letterSpacing: cs.letterSpacing }
+    return { color: cs.color, size: cs.fontSize, family: cs.fontFamily }
   })
-  check('AC-05 valor estimado em priceLarge (40 pt, Inter Bold) teal', Boolean(priceText) && priceText.color === TEAL && /Bold/.test(priceText.family) && ratio(priceText.color, WHITE) >= 4.5, JSON.stringify(priceText))
-  const card = await cardOf(page.getByText('Dados do pet', { exact: true }).last())
-  check('AC-07 card de seção com raio 16 e borda 1 pt', card.radius === '16px' && card.border === '1px', JSON.stringify(card))
+  check('AC-ui valor estimado em Nunito 800 e support.default', Boolean(priceText) && priceText.color === SUPPORT && /Nunito-ExtraBold/.test(priceText.family) && ratio(priceText.color, WHITE) >= 4.5, JSON.stringify(priceText))
 
-  // Avatar do tutor em rosa (R2) e ícones de endereço e horário em teal (R3)
-  const tutorAvatar = await firstVisible(page.getByLabel(tutorName, { exact: true }))
-  const avatarBackground = tutorAvatar ? await tutorAvatar.evaluate(el => getComputedStyle(el).backgroundColor) : ''
-  check('R2 avatar do tutor em rosa (pinkSubtle)', avatarBackground === 'rgb(252, 229, 237)', avatarBackground)
-  const addressText = await firstVisible(page.getByText(location.address, { exact: true }))
-  check('R3 ícone de endereço em teal', Boolean(addressText) && await iconStrokeNear(addressText) === TEAL, addressText ? await iconStrokeNear(addressText) : 'sem texto')
-  // Data e hora do pedido: 'dia de mês, HH:MM' (sem repetição entre parênteses desde a revisão de 07/11/2026).
-  const scheduleText = await firstVisible(page.getByText(/\d{1,2} de [^,]+, \d{2}:\d{2}$/))
-  check('R3 ícone de horário em teal', Boolean(scheduleText) && await iconStrokeNear(scheduleText) === TEAL, scheduleText ? await iconStrokeNear(scheduleText) : 'sem texto')
+  // Plano 054 AC-09 no detalhe: "Saúde e cuidados" do pet migrado (Josefino), vindo da ficha.
+  const care = page.getByTestId('pet-care-section').last()
+  await care.waitFor({ timeout: 15000 })
+  const careText = await care.innerText()
+  const petData = (await request(`/pets/${pet.id}`)).data
+  check('054 AC-09 detalhe mostra "Saúde e cuidados"', /Saúde e cuidados/.test(careText))
+  check('054 AC-09 detalhe mostra vacinação "Não informado" no pet migrado', petData.vaccination_status !== null || /Vacinação em dia\s+Não informado/.test(careText), careText.slice(0, 120))
+  const itemsOk = petData.care.items.every(item => careText.includes(item.detail?.split('\n')[0] ?? 'Sim, sem detalhes'))
+  check('054 AC-09 detalhe mostra cada cuidado com o detalhe', itemsOk, JSON.stringify(petData.care.items.map(item => item.kind)))
+  check('054 AC-09 detalhe lista os tipos não marcados em "Não informado:"', petData.care.nothing_to_report || /Não informado: /.test(careText))
 
-  // Ações conforme o status pendente (regra preservada)
+  // Ações do pendente: Aceitar (primário), Recusar (secundário) e Propor outro horário (terciário) no rodapé.
   const accept = page.getByRole('button', { name: 'Aceitar agendamento', exact: true })
-  const acceptStyle = await styleOf(accept)
-  const acceptLabel = await styleOf(accept.getByText('Aceitar agendamento', { exact: true }))
-  check('AC-02 Aceitar agendamento é CTA action.primary com texto branco', acceptStyle.background === CTA_PINK && acceptLabel.color === WHITE, JSON.stringify(acceptStyle))
-  check('AC-07 botão Aceitar com altura 40 e raio 16', acceptStyle.minHeight === '40px' && acceptStyle.radius === '16px', `${acceptStyle.minHeight} ${acceptStyle.radius}`)
-  const reschedule = await styleOf(page.getByRole('button', { name: 'Reagendar', exact: true }))
-  check('AC-02 Reagendar é ação secundária em contorno rosa', reschedule.background === 'rgba(0, 0, 0, 0)' && reschedule.border === TEXT_PINK, JSON.stringify(reschedule))
-  const talk = await styleOf(page.getByRole('button', { name: 'Falar com tutor', exact: true }))
-  check('AC-02 Falar com tutor é ação secundária em contorno rosa (R1)', talk.background === 'rgba(0, 0, 0, 0)' && talk.border === TEXT_PINK, JSON.stringify(talk))
-  const refuse = await styleOf(page.getByText('Recusar agendamento', { exact: true }))
-  check('R6 Recusar usa semântica de erro com texto', refuse.color === ERROR, refuse.color)
-  check('AC-13 status pendente oferece aceitar, reagendar, falar e recusar', await page.getByRole('button', { name: 'Reagendar', exact: true }).isVisible()
+  const acceptBg = await accept.getByText('Aceitar', { exact: true }).evaluate(el => {
+    let node = el
+    while (node) { const bg = getComputedStyle(node).backgroundColor; if (bg !== 'rgba(0, 0, 0, 0)') return bg; node = node.parentElement }
+    return ''
+  })
+  check('AC-08 Aceitar é CTA action.primary com texto branco', acceptBg === CTA_PINK && (await styleOf(accept.getByText('Aceitar', { exact: true }))).color === WHITE, acceptBg)
+  check('AC-08 Recusar é secundário em action.link', (await styleOf(page.getByRole('button', { name: 'Recusar agendamento', exact: true }).getByText('Recusar', { exact: true }))).color === LINK)
+  check('AC-08 Propor outro horário em action.link', (await styleOf(page.getByRole('button', { name: 'Propor outro horário', exact: true }).getByText('Propor outro horário', { exact: true }))).color === LINK)
+  check('AC-08 Falar com tutor preservado', await page.getByRole('button', { name: 'Falar com tutor', exact: true }).count() > 0)
+  check('AC-08 status pendente oferece aceitar, propor e recusar, sem iniciar atendimento', await page.getByRole('button', { name: 'Propor outro horário', exact: true }).isVisible()
     && await page.getByRole('button', { name: 'Recusar agendamento' }).isVisible()
     && await page.getByRole('button', { name: 'Iniciar atendimento', exact: true }).count() === 0)
-  check('AC-09 status com texto no cabeçalho do pet', await page.getByText('Aguardando confirmação', { exact: true }).isVisible())
+  check('AC-ui status com texto e ícone no topo', Boolean(await firstVisible(page.getByText('Pendente', { exact: true }))))
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-  check('AC-12 sem rolagem horizontal em 390 pt', overflow <= 1, `overflow ${overflow}`)
+  check('AC-09 sem rolagem horizontal em 390 pt', overflow <= 1, `overflow ${overflow}`)
   await shot(page, 'mix-33-detalhe-pendente')
-  // Bilhete de valor (CMP-08, AC-06): fica abaixo da primeira tela. Rola até o "Valor estimado" visível do bilhete.
-  const valorEstimado = await firstVisible(page.getByText('Valor estimado', { exact: true }))
-  if (!valorEstimado) throw new Error('Bilhete sem "Valor estimado" visível')
-  await valorEstimado.scrollIntoViewIfNeeded()
-  await shot(page, 'detalhe-bilhete')
+  await care.scrollIntoViewIfNeeded()
+  await shot(page, 'mix-33-detalhe-cuidados')
 
   // Aceitar continua mudando o status (regra preservada)
   const statusPatch = page.waitForResponse(

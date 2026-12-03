@@ -1,31 +1,39 @@
-import { View } from 'react-native'
+import { ReactNode } from 'react'
+import { Pressable, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
-import { MGButton, MGCard, MGChip, MGIcon, MGScreen, MGText, MGTextField } from '../../design-system/components'
+import { MGButton, MGChip, MGIcon, MGText, MGTextField } from '../../design-system/components'
+import { StepFooter } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { ProviderEditionStackParamList } from '../../navigation/types'
 import { useServiceMenuDraft } from './ServiceMenuDraft'
-import { offerTitle, parseMinutes, parseMoney, SIZE_KEYS, SIZE_LABELS } from './serviceMenuModel'
-import { formatMoney } from '../../utils/formatMoney'
+import { offerTitle, parseMinutes, parseMoney, SIZE_KEYS, SIZE_LABELS, SizeKey } from './serviceMenuModel'
+import { moneyDisplay, moneyDraftFromEdit } from './inputMasks'
+import ProviderSetupShell from './ProviderSetupShell'
 
 type Props = {
   navigation: StackNavigationProp<ProviderEditionStackParamList, 'ServiceOfferEditor'>
   route: RouteProp<ProviderEditionStackParamList, 'ServiceOfferEditor'>
 }
 
+// AC-05: o ícone `dog` cresce com o porte.
+const DOG_SIZE: Record<SizeKey, number> = { small: 16, medium: 20, large: 24 }
+
 export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space } = useMGTheme()
   const draft = useServiceMenuDraft()
   const offer = draft.state?.offers.find(item => item.key === route.params.draftKey)
 
   if (!offer || !draft.state) {
     return (
-      <MGScreen
-        safeArea={false}
-        footer={<MGButton label="Voltar ao cardápio" variant="secondary" onPress={() => navigation.goBack()} />}
+      <ProviderSetupShell
+        title="Editar serviço"
+        onBack={() => navigation.goBack()}
+        illustration={false}
+        footer={<StepFooter primaryLabel="Voltar ao cardápio" onPrimary={() => navigation.goBack()} />}
       >
         <MGText variant="body">Este serviço não está mais no cardápio.</MGText>
-      </MGScreen>
+      </ProviderSetupShell>
     )
   }
 
@@ -34,60 +42,44 @@ export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
   const selectedCategory = draft.state.categories.find(category => category.id === offer.category_id)
 
   return (
-    <MGScreen
-      safeArea={false}
-      scrollable
-      footer={<MGButton label="Concluir" onPress={() => navigation.goBack()} />}
+    <ProviderSetupShell
+      testID="service-offer-editor"
+      title={offer.service_id || offer.id ? 'Editar serviço' : 'Novo serviço'}
+      subtitle={offer.service_id || offer.id ? title : undefined}
+      onBack={() => navigation.goBack()}
+      illustration={false}
+      footer={(
+        <StepFooter
+          testID="service-offer-footer"
+          primaryLabel="Salvar serviço"
+          onPrimary={() => navigation.goBack()}
+        />
+      )}
     >
-      <View style={{ gap: spacing.md, paddingTop: spacing.md, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <MGText variant="heading2">{offer.service_id ? title : 'Novo serviço'}</MGText>
-        {offer.service_id ? (
-          <MGText variant="body" color="secondary">{offer.category_id ? draft.state.categories.find(category => category.id === offer.category_id)?.name : ''}</MGText>
-        ) : (
-          <MGTextField
-            label="Nome do serviço"
-            value={offer.custom_name}
-            onChangeText={text => draft.updateOffer(offer.key, { custom_name: text, name: text })}
-            required
-          />
-        )}
-        {!offer.service_id ? (
-          <View style={{ gap: spacing.sm }}>
-            <MGText variant="label">Categoria</MGText>
-            <MGText variant="bodySmall" color="secondary">
-              {selectedCategory ? `Categoria escolhida: ${selectedCategory.name}` : 'Escolha a categoria do serviço.'}
-            </MGText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              {draft.state.categories.map(category => (
-                <MGChip
-                  key={category.id}
-                  label={category.name}
-                  variant="choice"
-                  selected={offer.category_id === category.id}
-                  onPress={() => draft.updateOffer(offer.key, { category_id: category.id })}
-                />
-              ))}
-            </View>
+      <Section title="Sobre o serviço">
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <MGText variant="title">Serviço ativo</MGText>
+            <MGText variant="caption" color="secondary">Aparece para o tutor na busca</MGText>
           </View>
-        ) : null}
-        <MGCard>
-        <View style={{ gap: spacing.sm }}>
-          <MGText variant="label">Tipo</MGText>
+          <Switch on={offer.is_active} label="Serviço ativo" onPress={() => draft.toggleOffer(offer.key)} />
+        </View>
+        <View style={{ gap: space[2] }}>
+          <MGText variant="label">Tipo de atuação<MGText variant="label" color="error"> *</MGText></MGText>
           {draft.state.types.length === 0 ? (
             <MGText variant="bodySmall" color="secondary">
               Sua conta ainda não tem um tipo ativo. Um serviço ativo precisa de um tipo escolhido no cadastro.
             </MGText>
-          ) : (
-            <MGText variant="bodySmall" color="secondary">
-              {selectedType ? `Tipo escolhido: ${selectedType.name}` : 'Escolha um tipo da conta.'}
-            </MGText>
-          )}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          ) : !selectedType ? (
+            <MGText variant="bodySmall" color="secondary">Escolha um tipo da conta.</MGText>
+          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
             {draft.state.types.map(type => (
               <MGChip
                 key={type.id}
                 label={type.name}
                 variant="choice"
+                accessibilityRole="radio"
                 selected={offer.professional_type_id === type.id}
                 onPress={() => draft.updateOffer(offer.key, {
                   professional_type_id: type.id,
@@ -97,81 +89,162 @@ export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
             ))}
           </View>
         </View>
-        </MGCard>
-        <MGCard>
-        {/* Revisão UI (027): campos sem ícone, como Nome, Preço e Duração; ícones mistos no mesmo formulário saem. */}
+        {offer.service_id ? (
+          <View style={{ gap: space[1] }}>
+            <MGText variant="label">Nome do serviço</MGText>
+            <MGText variant="body">{title}</MGText>
+            {selectedCategory ? <MGText variant="caption" color="secondary">{selectedCategory.name}</MGText> : null}
+          </View>
+        ) : (
+          <>
+            <MGTextField
+              compact
+              label="Nome do serviço"
+              value={offer.custom_name}
+              onChangeText={text => draft.updateOffer(offer.key, { custom_name: text, name: text })}
+              maxLength={120}
+              required
+            />
+            <View style={{ gap: space[2] }}>
+              <MGText variant="label">Categoria<MGText variant="label" color="error"> *</MGText></MGText>
+              {!selectedCategory ? <MGText variant="bodySmall" color="secondary">Escolha a categoria do serviço.</MGText> : null}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                {draft.state.categories.map(category => (
+                  <MGChip
+                    key={category.id}
+                    label={category.name}
+                    variant="choice"
+                    accessibilityRole="radio"
+                    selected={offer.category_id === category.id}
+                    onPress={() => draft.updateOffer(offer.key, { category_id: category.id })}
+                  />
+                ))}
+              </View>
+            </View>
+          </>
+        )}
         <MGTextField
+          compact
           label="Descrição"
           value={offer.description}
           onChangeText={text => draft.updateOffer(offer.key, { description: text })}
+          placeholder="Ex.: shampoo neutro, secagem com soprador e perfume opcional."
           required
           multiline
+          numberOfLines={3}
+          textAlignVertical="top"
+          style={{ minHeight: 88, paddingTop: space[2] }}
         />
-        </MGCard>
-        {SIZE_KEYS.map(size => (
-          <MGCard key={size}>
-          <View style={{ gap: spacing.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-              <MGIcon name="paw-print" color={colors.action.primary} size={20} />
-              <MGText variant="title">Porte {SIZE_LABELS[size].toLowerCase()}</MGText>
-            </View>
-            <MGTextField
-              label={`Preço ${SIZE_LABELS[size].toLowerCase()}`}
-              value={offer.prices[size]}
-              onChangeText={text => draft.updateOffer(offer.key, {
-                prices: { ...offer.prices, [size]: text },
-              })}
-              keyboardType="decimal-pad"
-              required
-            />
-            <MGTextField
-              label={`Duração ${SIZE_LABELS[size].toLowerCase()}`}
-              value={offer.durations[size]}
-              onChangeText={text => draft.updateOffer(offer.key, {
-                durations: { ...offer.durations, [size]: text },
-              })}
-              keyboardType="number-pad"
-              helperText="Minutos"
-              required
-            />
-          </View>
-          </MGCard>
-        ))}
-        <MGCard variant="teal">
-          <View style={{ gap: spacing.sm }}>
-            <MGText variant="title">Resumo do serviço</MGText>
-            <MGText variant="body">{title}</MGText>
-            {SIZE_KEYS.map(size => {
-              const price = parseMoney(offer.prices[size])
-              const duration = parseMinutes(offer.durations[size])
-              // R5: o valor em teal fica sobre superfície branca; o bloco tealSubtle segue com texto primário.
-              return (
-                <View key={size} style={{ backgroundColor: colors.surface.default, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs }}>
-                  <MGText variant="label">{SIZE_LABELS[size]}</MGText>
-                  {price.ok && price.value != null ? (
-                    <MGText variant="numeric" color="money">{formatMoney(price.value)}</MGText>
-                  ) : (
-                    <MGText variant="bodySmall">Preço não informado</MGText>
-                  )}
-                  <MGText variant="bodySmall">{duration.ok && duration.value != null ? `${duration.value} min` : 'Duração não informada'}</MGText>
+      </Section>
+
+      <Section title="Preço e duração por porte" description="O tutor vê o valor do porte do pet dele.">
+        {SIZE_KEYS.map((size, index) => {
+          const price = offer.prices[size]
+          const duration = offer.durations[size]
+          const priceParsed = parseMoney(price)
+          const durationParsed = parseMinutes(duration)
+          const lower = SIZE_LABELS[size].toLowerCase()
+          return (
+            <View
+              key={size}
+              style={{
+                gap: space[2],
+                paddingTop: index === 0 ? 0 : space[3],
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: colors.state.disabledSurface,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                <View testID={`dog-${size}`} style={{ width: 28, alignItems: 'center' }}>
+                  <MGIcon name="dog" size={DOG_SIZE[size]} color={colors.text.primary} />
                 </View>
-              )
-            })}
-            <MGText variant="caption">Concluir mantém as alterações no cardápio. Salve o cardápio para publicá-las.</MGText>
-          </View>
-        </MGCard>
-        {/* Revisão UI (027): a remoção sai do rodapé fixo, onde disputava com o CTA rosa; fica no fim do formulário. */}
-        {!offer.id ? (
-          <MGButton
-            label={`Remover ${title}`}
-            variant="destructive"
-            onPress={() => {
-              draft.removeOffer(offer.key)
-              navigation.goBack()
-            }}
-          />
-        ) : null}
+                <MGText variant="title">{SIZE_LABELS[size]}</MGText>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <MGTextField
+                    compact
+                    label="Preço"
+                    accessibilityLabel={`Preço ${lower}`}
+                    value={moneyDisplay(price)}
+                    onChangeText={text => draft.updateOffer(offer.key, {
+                      prices: { ...offer.prices, [size]: moneyDraftFromEdit(price, text) },
+                    })}
+                    keyboardType="number-pad"
+                    placeholder="R$ 0,00"
+                    error={priceParsed.ok ? undefined : 'Maior que zero, até R$ 100.000,00'}
+                    required
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <MGTextField
+                    compact
+                    label="Duração (min)"
+                    accessibilityLabel={`Duração ${lower}`}
+                    value={duration}
+                    onChangeText={text => draft.updateOffer(offer.key, {
+                      durations: { ...offer.durations, [size]: text.replace(/\D/g, '').slice(0, 3) },
+                    })}
+                    keyboardType="number-pad"
+                    placeholder="40"
+                    error={durationParsed.ok ? undefined : 'De 1 a 600 minutos'}
+                    trailing={<MGIcon name="clock" size={16} color={colors.text.secondary} />}
+                    required
+                  />
+                </View>
+              </View>
+            </View>
+          )
+        })}
+      </Section>
+
+      <MGText variant="caption" color="secondary">
+        Salvar serviço mantém as alterações no cardápio. Salve o cardápio para publicá-las.
+      </MGText>
+      {/* Revisão UI (027): a remoção fica no fim do formulário, longe do CTA. */}
+      {!offer.id ? (
+        <MGButton
+          label={`Remover ${title}`}
+          variant="destructive"
+          onPress={() => {
+            draft.removeOffer(offer.key)
+            navigation.goBack()
+          }}
+        />
+      ) : null}
+    </ProviderSetupShell>
+  )
+}
+
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  const { colors, space, radius } = useMGTheme()
+  return (
+    <View style={{ gap: space[2] }}>
+      <View style={{ paddingHorizontal: space[1] }}>
+        <MGText variant="title" accessibilityRole="header">{title}</MGText>
+        {description ? <MGText variant="caption" color="secondary">{description}</MGText> : null}
       </View>
-    </MGScreen>
+      <View style={{ backgroundColor: colors.surface.default, borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radius.lg, padding: space[4], gap: space[4] }}>
+        {children}
+      </View>
+    </View>
+  )
+}
+
+function Switch({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  const { colors, radius, space } = useMGTheme()
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: on }}
+      aria-checked={on}
+      onPress={onPress}
+      style={{ minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <View style={{ width: 44, height: 24, borderRadius: radius.pill, backgroundColor: on ? colors.text.primary : colors.border.control, justifyContent: 'center' }}>
+        <View style={{ width: 20, height: 20, borderRadius: radius.pill, backgroundColor: colors.surface.default, marginLeft: on ? space[5] + space[0.5] : space[0.5] }} />
+      </View>
+    </Pressable>
   )
 }

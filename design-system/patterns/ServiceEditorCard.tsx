@@ -1,7 +1,6 @@
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import MGBadge from '../components/MGBadge'
 import MGButton from '../components/MGButton'
-import MGCard from '../components/MGCard'
 import MGIcon from '../components/MGIcon'
 import MGText from '../components/MGText'
 import { useMGTheme } from '../theme/useMGTheme'
@@ -12,125 +11,161 @@ export type ServicePriceBySize = {
   large?: string
 }
 
+type SizeKey = keyof ServicePriceBySize
+
+const SIZES: { key: SizeKey; label: string; icon: number }[] = [
+  { key: 'small', label: 'Pequeno', icon: 14 },
+  { key: 'medium', label: 'Médio', icon: 18 },
+  { key: 'large', label: 'Grande', icon: 22 },
+]
+
 type Props = {
   name: string
   active?: boolean
+  /** Resumo antigo da duração; com `durations` a duração vai para cada porte. */
   durationLabel?: string
+  durations?: ServicePriceBySize
   typeLabel?: string
   prices?: ServicePriceBySize
   editLabel?: string
+  /** Texto visível do botão de edição (o nome acessível segue `editLabel`). */
+  editText?: string
   toggleLabel?: string
   onEdit?: () => void
   onToggleActive?: () => void
 }
 
+/**
+ * Plano 057 (AC-05, canvas G-ServiceMenu): card branco com nome, situação, uma célula
+ * por porte (ícone `dog` em três tamanhos, preço em `support.strong` e duração) e as
+ * ações pequenas à direita.
+ */
 export default function ServiceEditorCard({
   name,
   active = true,
   durationLabel,
+  durations,
   typeLabel,
   prices,
   editLabel,
+  editText = 'Editar',
   toggleLabel,
   onEdit,
   onToggleActive,
 }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
-  const priceEntries = [
-    prices?.small ? `Pequeno ${prices.small}` : null,
-    prices?.medium ? `Médio ${prices.medium}` : null,
-    prices?.large ? `Grande ${prices.large}` : null,
-  ].filter((entry): entry is string => Boolean(entry))
+  const { colors, space, radius, fonts, textStyles } = useMGTheme()
+  const showSizes = SIZES.some(size => prices?.[size.key] || durations?.[size.key])
 
   return (
-    <MGCard>
-      {/* CMP-11 / R3: destaque do profissional em tealSubtle, com avatar teal sólido e texto primário. */}
-      <View
-        style={[
-          styles.header,
-          {
-            gap: spacing.sm,
-            marginBottom: spacing.md,
-            padding: spacing.md,
-            borderRadius: radius.md,
-            backgroundColor: colors.surface.tealSubtle,
-          },
-        ]}
-      >
-        <View style={[styles.avatar, { backgroundColor: colors.brand.teal }]}>
-          <MGIcon name="scissors" size={20} color={colors.text.inverse} />
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.surface.default,
+          borderColor: colors.border.subtle,
+          borderRadius: radius.lg,
+          padding: space[4],
+          gap: space[3],
+        },
+      ]}
+    >
+      <View style={[styles.header, { gap: space[2] }]}>
+        <View style={[styles.titleBlock, { gap: space[0.5] }]}>
+          <Text style={{ color: colors.text.primary, fontFamily: fonts.bold, fontWeight: 'normal', fontSize: 18, lineHeight: 24 }}>{name}</Text>
+          {typeLabel ? <MGText variant="caption" color="secondary">{typeLabel}</MGText> : null}
         </View>
-        <View style={[styles.titleBlock, { gap: spacing.xs }]}>
-          <MGText variant="title">{name}</MGText>
-          {typeLabel ? (
-            <MGText variant="bodySmall">
-              {`Tipo: ${typeLabel}`}
-            </MGText>
-          ) : null}
-        </View>
-        {/* R6: status com semântica de feedback e texto, não depende da cor da marca. */}
         <MGBadge label={active ? 'Ativo' : 'Inativo'} tone={active ? 'success' : 'neutral'} />
       </View>
-      {durationLabel ? (
-        <MGText variant="bodySmall" color="secondary">
-          Duração: {durationLabel}
-        </MGText>
-      ) : null}
-      {priceEntries.length ? (
-        <View style={[styles.prices, { columnGap: spacing.md, rowGap: spacing.xs, marginTop: spacing.xs }]}>
-          {/* R3: preço por porte em teal, sobre superfície branca. */}
-          {priceEntries.map(entry => (
-            <MGText key={entry} variant="label" color="money">
-              {entry}
-            </MGText>
+      {showSizes ? (
+        <View style={[styles.sizes, { gap: space[2] }]}>
+          {SIZES.map(size => (
+            <View
+              key={size.key}
+              accessible
+              accessibilityLabel={`${size.label}: ${prices?.[size.key] ?? 'sem preço'}${durations?.[size.key] ? `, ${durations[size.key]}` : ''}`}
+              style={[styles.size, { backgroundColor: colors.surface.canvas, borderRadius: radius.md, paddingVertical: space[2], paddingHorizontal: space[1] }]}
+            >
+              <View style={[styles.sizeIcon, { height: 24 }]}>
+                <MGIcon name="dog" size={size.icon} color={colors.text.secondary} />
+              </View>
+              <MGText variant="caption" color="secondary">{size.label}</MGText>
+              <Text
+                style={{
+                  color: colors.support.strong,
+                  fontFamily: fonts.display,
+                  fontWeight: 'normal',
+                  fontSize: textStyles.title.fontSize,
+                  lineHeight: 22,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {prices?.[size.key] ?? '—'}
+              </Text>
+              {durations?.[size.key] ? <MGText variant="caption" color="secondary">{durations[size.key]}</MGText> : null}
+            </View>
           ))}
         </View>
       ) : null}
-      {/* Revisão UI (027): ações empilhadas em largura total; em duas colunas o rótulo quebrava em 390 pt. Editar (CTA) vem primeiro. */}
-      <View style={[styles.actions, { gap: spacing.sm, marginTop: spacing.md }]}>
-        {onEdit ? (
-          <View style={styles.action}>
-            <MGButton label={editLabel ?? 'Editar'} onPress={onEdit} />
-          </View>
-        ) : null}
-        {onToggleActive ? (
-          <View style={styles.action}>
+      {!durations && durationLabel ? (
+        <MGText variant="bodySmall" color="secondary">Duração: {durationLabel}</MGText>
+      ) : null}
+      {onEdit || onToggleActive ? (
+        <View style={[styles.actions, { gap: space[2] }]}>
+          {onToggleActive ? (
             <MGButton
-              label={toggleLabel ?? (active ? 'Desativar' : 'Ativar')}
-              variant="secondary"
+              label={active ? 'Desativar' : 'Ativar'}
+              accessibilityLabel={toggleLabel ?? (active ? 'Desativar' : 'Ativar')}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
               onPress={onToggleActive}
             />
-          </View>
-        ) : null}
-      </View>
-    </MGCard>
+          ) : null}
+          {onEdit ? (
+            <MGButton
+              label={editText}
+              accessibilityLabel={editLabel ?? editText}
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              iconLeft={<MGIcon name={editText === 'Editar' ? 'pencil' : 'plus'} size={16} color={colors.action.link} />}
+              onPress={onEdit}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  card: {
+    borderWidth: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
   },
   titleBlock: {
     flex: 1,
     minWidth: 0,
   },
-  prices: {
+  sizes: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+  },
+  size: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+  },
+  sizeIcon: {
+    justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   actions: {
-    flexDirection: 'column',
-  },
-  action: {
-    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
   },
 })

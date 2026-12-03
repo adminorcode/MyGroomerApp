@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { attachPetPhoto, fillPetWeight } from './pet-form.mjs'
 import {
   evidenceFile,
   gateRoute,
@@ -11,8 +10,7 @@ import {
   openLogin,
   openPage,
   saveScreenshot,
-  startRun,
-} from './harness.mjs'
+  startRun, apiUrl } from './harness.mjs'
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -25,7 +23,7 @@ const run = startRun({
   evidence: evidenceFile('026-pet-tutor-profile', 'request-profile.log'),
 })
 const { check, fail, finish } = run
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${apiUrl}/api/v1`
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const ids = {
   tutor: randomUUID(),
@@ -99,7 +97,7 @@ function openFicha(page, pet) {
 async function setup() {
   if (process.env.LOCAL_TEST_MODE !== 'true') throw new Error('LOCAL_TEST_MODE ausente')
   const url = new URL(process.env.DATABASE_URL)
-  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.pathname !== '/mygroomer_e2e') {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(url.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   const service = await pool.query('SELECT id FROM services ORDER BY name LIMIT 1')
@@ -128,12 +126,14 @@ async function setup() {
     [ids.offer, ids.provider, serviceId, ids.otherOffer, ids.otherProvider],
   )
   await pool.query(
-    `INSERT INTO pets(id, owner_id, name, species, breed, size, age_years, notes, weight_kg, photo_url) VALUES
-     ($1,$2,'Luna','dog','SRD','small',3,'Gosta de carinho',8.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
-     ($3,$2,'Thor','dog','Poodle','medium',1,NULL,11,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
-     ($4,$2,'Nina','cat','SRD','small',2,NULL,4.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')`,
+    `INSERT INTO pets(id, owner_id, name, species, breed, size, age_years, weight_kg, photo_url) VALUES
+     ($1,$2,'Luna','dog','SRD','small',3,8.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
+     ($3,$2,'Thor','dog','Poodle','medium',1,11,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
+     ($4,$2,'Nina','cat','SRD','small',2,4.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')`,
     [ids.pet, ids.tutor, ids.barePet, ids.sparePet],
   )
+  // Plano 054: as observações antigas viram o item "Outros" dos cuidados.
+  await pool.query(`INSERT INTO pet_care_items(pet_id, kind, detail) VALUES ($1, 'other', 'Gosta de carinho')`, [ids.pet])
   const location = 'Rua das Flores, 123'
   await insertBooking(ids.ownRecent, { customerId: ids.tutor, petId: ids.pet, offerId: ids.offer, status: 'completed', at: '2026-03-10T15:00:00.000Z', completedAt: '2026-03-10T15:00:00.000Z', location, price: 80 })
   await insertBooking(ids.foreign, { customerId: ids.tutor, petId: ids.pet, offerId: ids.otherOffer, status: 'completed', at: '2026-02-10T15:00:00.000Z', completedAt: '2026-02-10T15:00:00.000Z', location, price: 70 })
@@ -196,37 +196,20 @@ async function execute() {
     throw new Error(`Login de fixture falhou ${tutor.status}/${groomer.status}/${other.status}`)
   }
 
-  const tutorPage = await openPage(browser)
-  await loginAccount(tutorPage, emails.tutor, 'Início')
-  await tutorPage.getByRole('button', { name: 'Abrir perfil' }).click()
-  await tutorPage.getByRole('button', { name: 'Meus pets' }).click()
-  await tutorPage.getByRole('button', { name: 'Editar Luna' }).click()
-  await tutorPage.getByRole('textbox', { name: 'Alergias' }).fill('Pólen')
-  await tutorPage.getByRole('textbox', { name: 'Medicamentos em uso' }).fill('Apoquel')
-  await tutorPage.getByRole('textbox', { name: 'Condições de saúde' }).fill('Otite')
-  await tutorPage.getByRole('textbox', { name: 'Comportamento' }).fill('Ansioso')
-  await tutorPage.getByRole('textbox', { name: 'Cuidados especiais' }).fill('Secador baixo')
-  await tutorPage.getByRole('button', { name: 'Em dia', exact: true }).click()
-  await tutorPage.getByRole('button', { name: 'Salvar', exact: true }).click()
-  await tutorPage.getByText('Cadastre os pets para reutilizar nos agendamentos', { exact: true }).waitFor({ timeout: 15000 })
-  const edited = await api(`/pets/${ids.pet}`, 'GET', undefined, tutor.body.token)
-  check('AC-04 edição grava a anamnese', edited.status === 200 && edited.body.data.allergies === 'Pólen' && edited.body.data.vaccination_up_to_date === true && edited.body.data.medications === 'Apoquel')
-
-  await tutorPage.getByRole('button', { name: 'Cadastrar pet', exact: true }).click()
-  await tutorPage.getByRole('textbox', { name: 'Nome', exact: true }).fill('Mel')
-  await tutorPage.getByRole('radio', { name: 'Cão', exact: true }).click()
-  await tutorPage.getByRole('textbox', { name: 'Raça' }).fill('SRD')
-  await tutorPage.getByRole('radio', { name: 'Pequeno', exact: true }).click()
-  await tutorPage.getByRole('textbox', { name: 'Idade (anos)' }).fill('2')
-  await fillPetWeight(tutorPage, '6,5')
-  await attachPetPhoto(tutorPage)
-  await tutorPage.getByRole('textbox', { name: 'Alergias' }).fill('Frango')
-  await tutorPage.getByRole('button', { name: 'Salvar e continuar', exact: true }).click()
-  await tutorPage.getByText('Cadastre os pets para reutilizar nos agendamentos', { exact: true }).waitFor({ timeout: 15000 })
+  // Plano 054: o formulário do pet (tutor) é coberto pelos specs do 054. Aqui a anamnese é gravada pela API,
+  // no contrato novo (vacinação e itens de cuidado), e a ficha do profissional é que é verificada.
+  const edited = await api(`/pets/${ids.pet}`, 'PATCH', {
+    name: 'Luna', species: 'dog', breed: 'SRD', size: 'small', age_years: 3, weight_kg: 8.5,
+    vaccination_status: 'up_to_date',
+    care: { nothing_to_report: false, items: [
+      { kind: 'allergy', detail: 'Pólen' },
+      { kind: 'medication', detail: 'Apoquel' },
+      { kind: 'other', detail: 'Gosta de carinho' },
+    ] },
+  }, tutor.body.token)
+  check('AC-04 anamnese gravada no contrato do 054', edited.status === 200 && edited.body.data.vaccination_status === 'up_to_date' && edited.body.data.care.items.length === 3, String(edited.status))
   const listed = await api('/pets', 'GET', undefined, tutor.body.token)
-  const createdPet = listed.body.data.find(pet => pet.name === 'Mel')
-  check('AC-04 cadastro grava a anamnese e o tutor não recebe nota', Boolean(createdPet) && createdPet.allergies === 'Frango' && !JSON.stringify(listed.body).includes(secret))
-  await tutorPage.close()
+  check('AC-04 o tutor não recebe a nota do profissional', listed.status === 200 && !JSON.stringify(listed.body).includes(secret))
 
   const page = await openPage(browser)
   await loginAccount(page, emails.professional, 'Agenda do profissional')
@@ -234,28 +217,29 @@ async function execute() {
   await page.getByRole('tab', { name: 'Aceitas', exact: true }).click()
   await page.getByRole('tab', { name: 'Pendentes', exact: true }).click()
   check('AC-peso a lista mostra o peso gravado', await page.getByText('Peso: 8,5 kg', { exact: true }).first().isVisible())
-  await saveScreenshot(page, evidenceFile('026-pet-tutor-profile', 'ui-review/solicitacoes-peso.png'))
+  await saveScreenshot(page, evidenceFile('026-pet-tutor-profile', 'ui-review/a-solicitacoes-peso.png'))
   await openFicha(page, 'Luna').click()
   await page.getByRole('heading', { name: 'Ficha do atendimento' }).waitFor({ timeout: 15000 })
   await page.getByText('8,5 kg', { exact: true }).waitFor({ timeout: 15000 })
   check('peso gravado aparece na ficha', await page.getByText('8,5 kg', { exact: true }).isVisible())
-  await saveScreenshot(page, evidenceFile('026-pet-tutor-profile', 'ui-review/ficha-peso.png'))
-  const tutorText = await page.getByRole('group', { name: 'Dados do tutor' }).innerText()
+  await saveScreenshot(page, evidenceFile('026-pet-tutor-profile', 'ui-review/a-ficha-peso.png'))
+  const tutorText = await page.getByRole('group', { name: 'Tutor', exact: true }).innerText()
   check('AC-02 tutor, telefone, endereço e atendimentos anteriores',
     await page.getByText('Tutor: Ana Souza', { exact: true }).last().isVisible()
     && tutorText.includes('(11) 98765-4321')
     && tutorText.includes('Rua das Flores, 123')
     && tutorText.includes('2 atendimentos anteriores com você'),
     tutorText.replaceAll('\n', ' | '))
-  const petText = await page.getByRole('group', { name: 'Dados do pet' }).innerText()
+  const petText = await page.getByRole('group', { name: 'Pet', exact: true }).innerText()
   check('AC-03 ficha do pet',
-    petText.includes('Cão') && petText.includes('SRD') && petText.includes('Pequeno') && petText.includes('3 anos') && petText.includes('Gosta de carinho'),
+    petText.includes('Cão') && petText.includes('SRD') && petText.includes('Pequeno') && petText.includes('3 anos'),
     petText.replaceAll('\n', ' | '))
-  const anamnesis = page.getByRole('group', { name: 'Anamnese' })
-  check('AC-04 a ficha mostra a anamnese preenchida',
+  const anamnesis = page.getByRole('group', { name: 'Saúde e cuidados', exact: true })
+  check('AC-04 a ficha mostra saúde e cuidados preenchidos (054)',
     await anamnesis.getByText('Pólen', { exact: true }).isVisible()
     && await anamnesis.getByText('Apoquel', { exact: true }).isVisible()
-    && await anamnesis.getByText('Em dia', { exact: true }).isVisible())
+    && await anamnesis.getByText('Gosta de carinho', { exact: true }).isVisible()
+    && await anamnesis.getByText('Sim', { exact: true }).isVisible())
   const history = page.getByRole('group', { name: 'Histórico' })
   const historyText = await history.innerText()
   const recent = historyText.indexOf('R$')
@@ -270,6 +254,8 @@ async function execute() {
     && await history.getByText('Groomer Vizinho', { exact: true }).isVisible())
 
   const note = page.getByRole('textbox', { name: 'Nota' })
+  await note.fill('x')
+  await note.fill('')
   check('FE-04 nota vazia desabilita Salvar nota e mostra o erro',
     await page.getByText('Informe a nota.', { exact: true }).isVisible()
     && await page.getByRole('button', { name: 'Salvar nota' }).isDisabled())
@@ -343,11 +329,11 @@ async function execute() {
   check('AC-01 recusar não abre a ficha', await page.getByRole('heading', { name: 'Ficha do atendimento' }).count() === 0 && await page.getByText('Solicitações recebidas', { exact: true }).isVisible())
 
   await openFicha(page, 'Thor').click()
-  const thorAnamnesis = page.getByRole('group', { name: 'Anamnese' })
+  const thorAnamnesis = page.getByRole('group', { name: 'Saúde e cuidados', exact: true })
   await thorAnamnesis.waitFor()
   const anamnesisText = await thorAnamnesis.innerText()
   check('FE-03 anamnese vazia, sem notas e sem histórico',
-    await thorAnamnesis.getByText('Não informado', { exact: true }).count() >= 6
+    await thorAnamnesis.getByText('Não informado', { exact: true }).count() >= 2
     && await page.getByText('Você ainda não registrou notas deste pet.', { exact: true }).isVisible()
     && await page.getByText('Primeiro atendimento deste pet.', { exact: true }).isVisible(),
     anamnesisText.replaceAll('\n', ' | ').slice(0, 400))
@@ -355,10 +341,10 @@ async function execute() {
   check('FE-05 contraste do selo Você e de Não informado', youContrast >= 4.5 && missingContrast >= 4.5, `você ${youContrast.toFixed(2)} / vazio ${missingContrast.toFixed(2)}`)
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await openFicha(page, 'Pet não informado').click()
-  await page.getByRole('group', { name: 'Dados do pet' }).getByText('Pet não informado', { exact: true }).waitFor()
+  await page.getByRole('group', { name: 'Pet', exact: true }).getByText('Pet não informado', { exact: true }).waitFor()
   check('AC-02 sem telefone mostra Não informado e AC-03 sem pet',
-    await page.getByRole('group', { name: 'Dados do tutor' }).getByText('Não informado', { exact: true }).isVisible()
-    && await page.getByRole('group', { name: 'Dados do pet' }).getByText('Pet não informado', { exact: true }).isVisible()
+    await page.getByRole('group', { name: 'Tutor', exact: true }).getByText('Não informado', { exact: true }).isVisible()
+    && await page.getByRole('group', { name: 'Pet', exact: true }).getByText('Pet não informado', { exact: true }).isVisible()
     && await page.getByText('Este agendamento não tem pet para receber a nota.', { exact: true }).isVisible()
     && await page.getByRole('button', { name: 'Salvar nota' }).isDisabled())
 
@@ -374,7 +360,7 @@ async function execute() {
   await page.setViewportSize({ width: 320, height: 640 })
   const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   await page.setViewportSize({ width: 1440, height: 900 })
-  const column = await page.getByRole('group', { name: 'Dados do pet' }).boundingBox()
+  const column = await page.getByRole('group', { name: 'Pet', exact: true }).boundingBox()
   check('FE-06 sem rolagem horizontal e coluna de 720 no desktop', overflow390 <= 1 && overflow320 <= 1 && column && column.width <= 720, `390 ${overflow390} / 320 ${overflow320} / coluna ${column?.width}`)
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -387,7 +373,7 @@ async function execute() {
     }
   })
   const overflowBig = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-  const petBox = await page.getByRole('group', { name: 'Dados do pet' }).boundingBox()
+  const petBox = await page.getByRole('group', { name: 'Pet', exact: true }).boundingBox()
   check('FE-07 texto a 200% não cria rolagem horizontal nem corta a seção', overflowBig <= 1 && petBox && petBox.width <= 390, `overflow ${overflowBig}`)
   await page.close()
 
@@ -407,7 +393,7 @@ async function execute() {
   check('FE-02 erro', await states.getByText('Não foi possível carregar a ficha.').waitFor({ timeout: 15000 }).then(() => true, () => false))
   errorGate.fail = false
   await states.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
-  check('FE-02 tentar novamente recupera a ficha', await states.getByRole('group', { name: 'Dados do pet' }).waitFor({ timeout: 15000 }).then(() => true, () => false))
+  check('FE-02 tentar novamente recupera a ficha', await states.getByRole('group', { name: 'Pet', exact: true }).waitFor({ timeout: 15000 }).then(() => true, () => false))
   await states.close()
 
   const neighbor = await openPage(browser)

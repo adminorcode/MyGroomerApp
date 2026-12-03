@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, View, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Award, Check, FileUp, IdCard, LockKeyhole, Mail, PawPrint, Phone, ShieldCheck, Trash2, UserRound } from 'lucide-react-native'
+import { ArrowLeft, ArrowRight, Award, FileUp, IdCard, Mail, PawPrint, Phone, ShieldCheck, Trash2, UserRound } from 'lucide-react-native'
 import * as DocumentPicker from 'expo-document-picker'
 import { MGButton, MGIconButton, MGScreen, MGText, MGTextField } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
@@ -13,6 +13,10 @@ import { emptyRegistration, FILE_TYPES, MAX_FILES, MAX_FILE_SIZE, ProfessionalRe
 import { useAuthStore } from '../../store/authStore'
 import ProfessionalDocumentField from './ProfessionalDocumentField'
 import MGArtwork from '../../design-system/components/MGArtwork'
+import { OptionCard, StepFooter, StepProgress } from '../../design-system/patterns'
+import AuthTaskLayout from '../../components/auth/AuthTaskLayout'
+import PasswordField from '../../components/auth/PasswordField'
+import PhoneField from '../../components/auth/PhoneField'
 
 type Props = {
   authenticated?: boolean
@@ -26,30 +30,9 @@ type Props = {
   onLogin?: () => void
 }
 
-const steps = ['Cadastro\nprofissional', 'Dados do\nserviço', 'Local de\natendimento', 'Revisão\ne envio']
-
-function RegistrationProgress() {
-  const { colors, spacing, radius } = useMGTheme()
-  return (
-    <View accessibilityRole="summary" accessibilityLabel="Passo 1 de 4: Cadastro profissional" style={{ flexDirection: 'row' }}>
-      {steps.map((label, index) => (
-        <View key={label} style={{ flex: 1, alignItems: 'center', gap: spacing.sm }}>
-          <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ position: 'absolute', left: index ? 0 : '50%', right: index === steps.length - 1 ? '50%' : 0, height: 2, backgroundColor: colors.border.default }} />
-            <View style={{ width: spacing.xxl, height: spacing.xxl, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: index === 0 ? colors.action.primary : colors.surface.default, borderWidth: index === 0 ? 0 : 2, borderColor: colors.border.strong }}>
-              <MGText variant="label" style={{ color: index === 0 ? colors.onAction.primary : colors.text.primary }}>{index + 1}</MGText>
-            </View>
-          </View>
-          <MGText variant="caption" color={index === 0 ? 'primary' : 'secondary'} style={{ textAlign: 'center' }}>{label}</MGText>
-        </View>
-      ))}
-    </View>
-  )
-}
-
 function FieldRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  const { spacing } = useMGTheme()
-  return <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}><View style={{ paddingTop: spacing.xxs }}>{icon}</View><View style={{ flex: 1, minWidth: 0 }}>{children}</View></View>
+  const { space } = useMGTheme()
+  return <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}><View style={{ paddingTop: space[1] }}>{icon}</View><View style={{ flex: 1, minWidth: 0 }}>{children}</View></View>
 }
 
 async function attachmentFromAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<RegistrationAttachment> {
@@ -76,7 +59,7 @@ async function attachmentFromAsset(asset: DocumentPicker.DocumentPickerAsset): P
 }
 
 export default function ProfessionalRegistrationForm({ authenticated = false, tealHeader = false, registeredEmail, onRestoreRegisteredAccount, onExit, onBack = onExit, onContinue, onLogin }: Props) {
-  const { colors, spacing, radius, elevation } = useMGTheme()
+  const { colors, space, radius, elevation } = useMGTheme()
   const { width, fontScale } = useWindowDimensions()
   const compact = width < 600
   const stackedActions = width < 360 || fontScale > 1.3
@@ -84,7 +67,6 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const userId = useAuthStore(state => state.user?.id)
   const [value, setValue] = useState<ProfessionalRegistration>({ ...emptyRegistration })
   const [password, setPassword] = useState('')
-  const [visiblePassword, setVisiblePassword] = useState(false)
   const [touched, setTouched] = useState<Set<string>>(new Set())
   const [attempted, setAttempted] = useState(false)
   const [busy, setBusy] = useState<'draft' | 'continue' | null>(null)
@@ -134,10 +116,10 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const fieldError = (field: keyof typeof errors) => attempted || touched.has(field) ? errors[field] : undefined
   const touch = (field: string) => setTouched(previous => new Set([...previous, field]))
   const update = <K extends keyof ProfessionalRegistration>(field: K, next: ProfessionalRegistration[K]) => setValue(previous => ({ ...previous, [field]: next }))
-  const iconProps = { size: spacing.xl, color: colors.text.primary, strokeWidth: 1.8 }
+  const iconProps = { size: space[6], color: colors.text.primary, strokeWidth: 1.8 }
 
   const save = async (mode: 'draft' | 'continue') => {
-    if (busy || readingFiles) return
+    if (busy || readingFiles || initializing) return
     setError(null)
     // A temporary catalog failure must not erase the selection from a saved draft.
     const payload = registrationPayload({ ...value, professional_type_ids: types.data ? availableSelection : value.professional_type_ids })
@@ -190,79 +172,142 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const awaitingAccount = authenticated && (registration.isLoading || (!loadedAccount.current && !!registration.data))
   // Revisão UI (027): a orientação de tipo só vale quando o formulário está visível (não em carregamento nem erro).
   const formShown = !initializing && !awaitingAccount && !(authenticated && registration.isError)
-  // Título e voltar ficam em tinta sobre o canvas, na faixa do hub ou no corpo do formulário.
+  const draftBlocked = !!busy || readingFiles || initializing || awaitingAccount || (authenticated && registration.isError)
+  const saveDraft = () => { if (!draftBlocked) void save('draft') }
+  // Ícones da coluna esquerda só na retomada autenticada (tela 26); o passo 1 do canvas não os usa.
+  const row = (icon: ReactNode, children: ReactNode) => authenticated ? <FieldRow icon={icon}>{children}</FieldRow> : children
+  const counter = (length: number) => <MGText variant="caption" color="secondary" style={{ alignSelf: 'flex-end', marginTop: space[1], marginBottom: space[4] }}>{length}/500</MGText>
+
+  const fields = (
+    <>
+      {row(<UserRound {...iconProps} />, <MGTextField required label="Nome completo" placeholder="Digite seu nome completo" value={value.name} maxLength={150} autoComplete="name" autoCapitalize="words" editable={!busy} onChangeText={next => update('name', next)} onBlur={() => touch('name')} error={fieldError('name')} />)}
+      {row(<IdCard {...iconProps} />, <ProfessionalDocumentField value={value.document} editable={!busy} onChange={next => update('document', next)} onBlur={() => touch('document')} error={fieldError('document')} />)}
+      {row(<Phone {...iconProps} />, <PhoneField required value={value.phone_number} editable={!busy} onChange={next => update('phone_number', next)} onBlur={() => touch('phone_number')} error={fieldError('phone_number')} />)}
+      {row(<Mail {...iconProps} />, <MGTextField required label="E-mail" placeholder="seuemail@exemplo.com" value={value.email} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} editable={!authenticated && !registeredEmail && !busy} onChangeText={next => update('email', next)} onBlur={() => touch('email')} error={fieldError('email')} helperText={authenticated || registeredEmail ? 'E-mail de acesso da sua conta.' : undefined} />)}
+      {row(<PawPrint {...iconProps} />, <View><MGTextField required label="Experiência" placeholder="Conte há quanto tempo trabalha na área, seus principais serviços e diferenciais." value={value.experience} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('experience', next)} onBlur={() => touch('experience')} error={fieldError('experience')} compact />{counter(value.experience.length)}</View>)}
+      {row(<Award {...iconProps} />, <View><MGTextField required label="Certificações" placeholder="Liste seus cursos, formações ou certificações relevantes." value={value.certifications} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('certifications', next)} onBlur={() => touch('certifications')} error={fieldError('certifications')} compact />{counter(value.certifications.length)}</View>)}
+      <View style={{ gap: space[2], marginBottom: space[4] }}>
+        <MGText variant="label">Tipos de atuação *</MGText>
+        {types.isLoading || types.isError ? null : !types.data?.length ? <MGText variant="bodySmall" color="secondary">Nenhum tipo de atuação disponível no momento. Tente novamente mais tarde.</MGText> : (
+          // D-04: escolhido = fundo branco, borda 2 px `text.primary` e texto 800; nada de rosa claro.
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>{types.data.map(type => {
+            const selected = value.professional_type_ids.includes(type.id)
+            return <OptionCard key={type.id} testID={`professional-type-${type.id}`} accessibilityRole="checkbox" label={type.name} icon={selected ? 'check' : undefined} selected={selected} disabled={!!busy} onPress={() => update('professional_type_ids', selected ? value.professional_type_ids.filter(id => id !== type.id) : [...value.professional_type_ids, type.id])} style={{ flexBasis: '40%' }} />
+          })}</View>
+        )}
+        <MGText variant="caption" color="secondary">Selecione um ou mais tipos em que você atua.</MGText>
+        {inactiveSelection ? <MGText variant="bodySmall" color="warning">Um tipo salvo ficou indisponível. Escolha entre os tipos ativos; os indisponíveis serão retirados ao salvar.</MGText> : null}
+        {fieldError('professional_type_ids') ? <MGText variant="caption" color="error">{fieldError('professional_type_ids')}</MGText> : null}
+      </View>
+      <View style={{ padding: space[4], gap: space[3], borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border.control, borderRadius: radius.md, backgroundColor: colors.surface.default }}>
+        <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}><FileUp size={space[8]} color={colors.text.primary} /><View style={{ flex: 1, gap: space[1] }}><MGText variant="title">Anexar evidências</MGText><MGText variant="bodySmall" >Envie certificados, diplomas ou outros comprovantes da sua experiência.</MGText><MGText variant="caption" color="secondary">JPG, PNG ou PDF · até 10 MB por arquivo · máximo de 5 arquivos</MGText></View></View>
+        <MGButton label="Selecionar arquivos" variant="secondary" disabled={!!busy || readingFiles || value.attachments.length >= MAX_FILES} loading={readingFiles} onPress={() => { void selectFiles() }} />
+        {readingFiles ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Lendo os arquivos selecionados…</MGText> : null}
+        {value.attachments.map((attachment, index) => <View key={attachment.id ?? `${index}-${attachment.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><View style={{ flex: 1 }}><MGText variant="bodySmall" style={{ flexShrink: 1 }}>{attachment.name}</MGText><MGText variant="caption" color="secondary">{(attachment.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MB</MGText></View><MGIconButton accessibilityLabel={`Remover ${attachment.name}`} disabled={!!busy || readingFiles} onPress={() => update('attachments', value.attachments.filter((_, itemIndex) => itemIndex !== index))} icon={<Trash2 color={colors.feedback.error} size={space[5]} />} /></View>)}
+        {fileError ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{fileError}</MGText> : null}
+      </View>
+      {!authenticated ? <View style={{ marginTop: space[5] }}><PasswordField required label="Senha" value={password} autoComplete={registeredEmail ? 'current-password' : 'new-password'} textContentType={registeredEmail ? 'password' : 'newPassword'} editable={!busy} toggleDisabled={!!busy} onChangeText={setPassword} onBlur={() => touch('password')} error={fieldError('password')} helperText={registeredEmail ? 'Use a senha definida ao criar esta conta. Ela não é salva no rascunho.' : '8 ou mais caracteres, com maiúscula, minúscula, número e símbolo. A senha não é salva no rascunho.'} compact /></View> : null}
+    </>
+  )
+  const notices = (
+    <>
+      {restored ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Rascunho recuperado. Continue de onde parou.</MGText> : null}
+      {registeredEmail ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Sua conta já foi criada para {registeredEmail}. Use a senha cadastrada e toque em Continuar para salvar os dados atuais e abrir os serviços.</MGText> : null}
+      {draftError ? <MGText accessibilityRole="alert" variant="bodySmall" color="error">{draftError}</MGText> : null}
+    </>
+  )
+  const humanReview = <View style={{ flexDirection: 'row', gap: space[3], padding: space[4], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.default }}><ShieldCheck size={space[8]} color={colors.text.primary} /><View style={{ flex: 1, gap: space[1] }}><MGText variant="title">Validação feita por pessoas reais</MGText><MGText variant="bodySmall" >Seus dados e certificações serão analisados pela nossa equipe. Continuar não torna seu perfil verificado.</MGText></View></View>
+  const statusMessages = (
+    <>
+      {error ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{error}</MGText> : null}
+      {busy ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="secondary">{busy === 'draft' ? 'Salvando seu rascunho…' : 'Salvando seus dados…'}</MGText> : null}
+      {formShown && types.isLoading ? <View accessibilityLabel="Carregando tipos de atuação" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><ActivityIndicator color={colors.action.link} /><MGText variant="bodySmall" color="secondary">Carregando tipos de atuação…</MGText></View> : null}
+      {formShown && types.isError ? <View style={{ gap: space[2] }}><MGText accessibilityRole="alert" color="error" variant="bodySmall">Não foi possível carregar os tipos de atuação.</MGText><MGButton label="Tentar novamente" variant="secondary" loading={types.isFetching} onPress={() => { void types.refetch() }} /></View> : null}
+      {formShown && !availableSelection.length ? <MGText variant="caption" color="secondary">Selecione pelo menos um tipo de atuação para continuar.</MGText> : null}
+    </>
+  )
+
+  if (!authenticated) {
+    // Plano 055, quadro A-Register-pro: passo 1 de 5 em `BandSheet`, com `StepProgress` e `StepFooter` sem voltar.
+    return (
+      <AuthTaskLayout
+        testID="professional-register"
+        title="Vamos conhecer você"
+        subtitle="Seus dados ajudam a validar seu perfil."
+        onBack={busy ? undefined : onBack}
+        illustration={<MGArtwork name="professional" width={96} height={112} />}
+        footer={(
+          <View style={{ borderTopWidth: 1, borderTopColor: colors.border.subtle, backgroundColor: colors.surface.default }}>
+            <View style={{ paddingHorizontal: space[4], paddingTop: space[2], gap: space[2] }}>{statusMessages}</View>
+            <StepFooter
+              testID="professional-register-footer"
+              primaryLabel="Continuar"
+              primaryDisabled={unavailable}
+              loading={busy === 'continue'}
+              primaryIcon={<ArrowRight size={space[5]} color={unavailable ? colors.state.disabledText : colors.text.inverse} />}
+              onPrimary={() => { void save('continue') }}
+              linkLabel="Salvar e terminar depois"
+              onLink={saveDraft}
+            />
+          </View>
+        )}
+      >
+        <StepProgress testID="professional-register-progress" current={1} total={5} label="Cadastro" nextLabel="Serviços a seguir" accessibilityLabel="Passo 1 de 5: Cadastro" />
+        {initializing ? (
+          <View accessibilityLabel="Carregando" style={{ paddingVertical: space[8], alignItems: 'center' }}><ActivityIndicator size="large" color={colors.action.primary} /></View>
+        ) : (
+          <>
+            {notices}
+            <View>{fields}</View>
+            {humanReview}
+            <MGText variant="caption" color="secondary">* Campos obrigatórios. Você pode salvar um rascunho e terminar depois.</MGText>
+            {onLogin ? <MGButton label="Já tem uma conta? Entrar" variant="tertiary" fullWidth={false} disabled={!!busy} onPress={onLogin} style={{ alignSelf: 'center' }} /> : null}
+          </>
+        )}
+      </AuthTaskLayout>
+    )
+  }
+
+  // Retomada autenticada (tela 26, hub do profissional): mantém a faixa do hub; o progresso segue o mesmo "Passo 1 de 5" dos passos 2 a 5 (057).
   const titleRow = (
-    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-      <MGIconButton accessibilityLabel="Voltar" disabled={!!busy} icon={<ArrowLeft color={colors.text.primary} size={spacing.xl} />} onPress={onBack} style={{ minWidth: spacing.huge, minHeight: spacing.huge }} />
-      <MGText variant={compact ? 'heading3' : 'heading1'} style={{ flex: 1 }}>Cadastro profissional</MGText>
+    <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+      <MGIconButton accessibilityLabel="Voltar" disabled={!!busy} icon={<ArrowLeft color={colors.text.primary} size={space[6]} />} onPress={onBack} style={{ minWidth: space[12], minHeight: space[12] }} />
+      <MGText variant={compact ? 'subheading' : 'display'} style={{ flex: 1 }}>Cadastro profissional</MGText>
     </View>
   )
   const footer = (
-    <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: spacing.sm }}>
-      {error ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{error}</MGText> : null}
-      {busy ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="secondary">{busy === 'draft' ? 'Salvando seu rascunho…' : 'Salvando seus dados…'}</MGText> : null}
-      {formShown && types.isLoading ? <View accessibilityLabel="Carregando tipos de atuação" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><ActivityIndicator color={colors.action.secondary} /><MGText variant="bodySmall" color="secondary">Carregando tipos de atuação…</MGText></View> : null}
-      {formShown && types.isError ? <View style={{ gap: spacing.sm }}><MGText accessibilityRole="alert" color="error" variant="bodySmall">Não foi possível carregar os tipos de atuação.</MGText><MGButton label="Tentar novamente" variant="secondary" loading={types.isFetching} onPress={() => { void types.refetch() }} /></View> : null}
-      {formShown && !availableSelection.length ? <MGText variant="caption" color="secondary">Selecione pelo menos um tipo de atuação para continuar.</MGText> : null}
-      <View style={{ flexDirection: stackedActions ? 'column' : 'row', gap: spacing.sm }}>
-        <View style={stackedActions ? { width: '100%' } : { flex: 1 }}><MGButton label="Salvar e sair" variant="secondary" disabled={!!busy || readingFiles || initializing || awaitingAccount || (authenticated && registration.isError)} loading={busy === 'draft'} onPress={() => { void save('draft') }} /></View>
-        <View style={stackedActions ? { width: '100%' } : { flex: 1 }}><MGButton label="Continuar" disabled={unavailable} loading={busy === 'continue'} iconRight={<ArrowRight size={spacing.lg} color={colors.onAction.primary} />} onPress={() => { void save('continue') }} /></View>
+    <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: space[2] }}>
+      {statusMessages}
+      <View style={{ flexDirection: stackedActions ? 'column' : 'row', gap: space[2] }}>
+        <View style={stackedActions ? { width: '100%' } : { flex: 1 }}><MGButton label="Salvar e sair" variant="secondary" disabled={draftBlocked} loading={busy === 'draft'} onPress={saveDraft} /></View>
+        <View style={stackedActions ? { width: '100%' } : { flex: 1 }}><MGButton label="Continuar" disabled={unavailable} loading={busy === 'continue'} iconRight={<ArrowRight size={space[5]} color={colors.text.inverse} />} onPress={() => { void save('continue') }} /></View>
       </View>
     </View>
   )
 
   return (
-    <SafeAreaView style={{ flex: 1, minHeight: 0, backgroundColor: colors.surface.canvas }} edges={authenticated ? ['bottom', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView style={{ flex: 1, minHeight: 0, backgroundColor: colors.surface.canvas }} edges={['bottom', 'left', 'right']}>
       <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
-        <MGScreen safeArea={false} scrollable header={tealHeader ? 'teal' : 'plain'} headerSlot={tealHeader ? titleRow : undefined} loading={initializing || awaitingAccount} error={authenticated && registration.isError ? getErrorMessage(registration.error) : null} onRetry={() => { void registration.refetch() }} footer={footer} contentStyle={{ paddingHorizontal: compact ? spacing.base : spacing.xl }}>
-          <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: spacing.xl, paddingTop: spacing.base }}>
+        <MGScreen safeArea={false} scrollable header={tealHeader ? 'teal' : 'plain'} headerSlot={tealHeader ? titleRow : undefined} loading={initializing || awaitingAccount} error={registration.isError ? getErrorMessage(registration.error) : null} onRetry={() => { void registration.refetch() }} footer={footer} contentStyle={{ paddingHorizontal: compact ? space[4] : space[6] }}>
+          <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: space[6], paddingTop: space[4] }}>
             {tealHeader ? null : titleRow}
-            <RegistrationProgress />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <View style={{ flex: 1, gap: spacing.sm }}>
-                <MGText variant={compact ? 'heading2' : 'display'}>Vamos conhecer você melhor!</MGText>
+            <StepProgress testID="professional-register-progress" current={1} total={5} label="Cadastro" nextLabel="Serviços a seguir" accessibilityLabel="Passo 1 de 5: Cadastro" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+              <View style={{ flex: 1, gap: space[2] }}>
+                <MGText variant={compact ? 'heading' : 'display'}>Vamos conhecer você melhor!</MGText>
                 <MGText color="secondary" variant={compact ? 'bodySmall' : 'body'}>Preencha seus dados profissionais para que possamos validar seu perfil.</MGText>
               </View>
-              <View style={{ padding: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default }}><MGArtwork name="professional" width={compact ? 92 : 144} height={compact ? 120 : 160} /></View>
+              <View style={{ padding: space[2], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.default }}><MGArtwork name="professional" width={compact ? 92 : 144} height={compact ? 120 : 160} /></View>
             </View>
-            {restored ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Rascunho recuperado. Continue de onde parou.</MGText> : null}
-            {registeredEmail ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Sua conta já foi criada para {registeredEmail}. Use a senha cadastrada e toque em Continuar para salvar os dados atuais e abrir os serviços.</MGText> : null}
-            {draftError ? <MGText accessibilityRole="alert" variant="bodySmall" color="error">{draftError}</MGText> : null}
-            <View style={{ padding: compact ? spacing.base : spacing.xl, gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default, ...elevation.low }}>
-              <FieldRow icon={<UserRound {...iconProps} />}><MGTextField required label="Nome completo" value={value.name} maxLength={150} autoComplete="name" autoCapitalize="words" editable={!busy} onChangeText={next => update('name', next)} onBlur={() => touch('name')} error={fieldError('name')} /></FieldRow>
-              <FieldRow icon={<IdCard {...iconProps} />}><ProfessionalDocumentField value={value.document} editable={!busy} onChange={next => update('document', next)} onBlur={() => touch('document')} error={fieldError('document')} /></FieldRow>
-              <FieldRow icon={<Phone {...iconProps} />}><MGTextField required label="Telefone" placeholder="(11) 91234-5678" value={value.phone_number} maxLength={20} autoComplete="tel" keyboardType="phone-pad" editable={!busy} onChangeText={next => update('phone_number', next)} onBlur={() => touch('phone_number')} error={fieldError('phone_number')} /></FieldRow>
-              <FieldRow icon={<Mail {...iconProps} />}><MGTextField required label="E-mail" placeholder="seuemail@exemplo.com" value={value.email} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} editable={!authenticated && !registeredEmail && !busy} onChangeText={next => update('email', next)} onBlur={() => touch('email')} error={fieldError('email')} helperText={authenticated || registeredEmail ? 'E-mail de acesso da sua conta.' : undefined} /></FieldRow>
-              <FieldRow icon={<PawPrint {...iconProps} />}><View><MGTextField required label="Experiência" placeholder="Conte há quanto tempo trabalha na área, seus principais serviços e diferenciais." value={value.experience} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: spacing.md }} editable={!busy} onChangeText={next => update('experience', next)} onBlur={() => touch('experience')} error={fieldError('experience')} compact /><MGText variant="caption" color="secondary" style={{ alignSelf: 'flex-end', marginTop: spacing.xs, marginBottom: spacing.base }}>{value.experience.length}/500</MGText></View></FieldRow>
-              <FieldRow icon={<Award {...iconProps} />}><View><MGTextField required label="Certificações" placeholder="Liste seus cursos, formações ou certificações relevantes." value={value.certifications} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: spacing.md }} editable={!busy} onChangeText={next => update('certifications', next)} onBlur={() => touch('certifications')} error={fieldError('certifications')} compact /><MGText variant="caption" color="secondary" style={{ alignSelf: 'flex-end', marginTop: spacing.xs, marginBottom: spacing.base }}>{value.certifications.length}/500</MGText></View></FieldRow>
-              <View style={{ gap: spacing.md, marginBottom: spacing.base }}>
-                <MGText variant="title">Tipos de atuação *</MGText>
-                <MGText variant="bodySmall" color="secondary">Selecione um ou mais tipos em que você atua.</MGText>
-                {types.isLoading || types.isError ? null : !types.data?.length ? <MGText variant="bodySmall" color="secondary">Nenhum tipo de atuação disponível no momento. Tente novamente mais tarde.</MGText> : (
-                  <View style={{ gap: spacing.sm }}>{types.data.map(type => {
-                    const selected = value.professional_type_ids.includes(type.id)
-                    return <Pressable key={type.id} accessibilityRole="checkbox" accessibilityLabel={type.name} aria-checked={selected} aria-disabled={!!busy} accessibilityState={{ checked: selected, disabled: !!busy }} disabled={!!busy} onPress={() => update('professional_type_ids', selected ? value.professional_type_ids.filter(id => id !== type.id) : [...value.professional_type_ids, type.id])} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: spacing.huge, padding: spacing.md, borderWidth: selected ? 2 : 1, borderColor: selected ? colors.action.primary : colors.border.default, borderRadius: radius.md, backgroundColor: pressed ? colors.surface.canvas : colors.surface.default })}><View style={{ width: spacing.xl, height: spacing.xl, borderWidth: 1, borderColor: selected ? colors.action.primary : colors.border.strong, borderRadius: radius.xs, backgroundColor: selected ? colors.action.primary : colors.surface.default, alignItems: 'center', justifyContent: 'center' }}>{selected ? <Check color={colors.onAction.primary} size={spacing.base} /> : null}</View><MGText variant="label" style={{ flex: 1 }}>{type.name}</MGText></Pressable>
-                  })}</View>
-                )}
-                {inactiveSelection ? <MGText variant="bodySmall" color="warning">Um tipo salvo ficou indisponível. Escolha entre os tipos ativos; os indisponíveis serão retirados ao salvar.</MGText> : null}
-                {fieldError('professional_type_ids') ? <MGText variant="caption" color="error">{fieldError('professional_type_ids')}</MGText> : null}
-              </View>
-              <View style={{ padding: spacing.base, gap: spacing.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border.strong, borderRadius: radius.md, backgroundColor: colors.surface.default }}>
-                <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}><FileUp size={spacing.xxl} color={colors.text.primary} /><View style={{ flex: 1, gap: spacing.xs }}><MGText variant="title">Anexar evidências</MGText><MGText variant="bodySmall" >Envie certificados, diplomas ou outros comprovantes da sua experiência.</MGText><MGText variant="caption" >JPG, PNG ou PDF · até 10 MB por arquivo · máximo de 5 arquivos</MGText></View></View>
-                <MGButton label="Selecionar arquivos" variant="secondary" disabled={!!busy || readingFiles || value.attachments.length >= MAX_FILES} loading={readingFiles} onPress={() => { void selectFiles() }} />
-                {readingFiles ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Lendo os arquivos selecionados…</MGText> : null}
-                {value.attachments.map((attachment, index) => <View key={attachment.id ?? `${index}-${attachment.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><View style={{ flex: 1 }}><MGText variant="bodySmall" style={{ flexShrink: 1 }}>{attachment.name}</MGText><MGText variant="caption" color="secondary">{(attachment.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MB</MGText></View><MGIconButton accessibilityLabel={`Remover ${attachment.name}`} disabled={!!busy || readingFiles} onPress={() => update('attachments', value.attachments.filter((_, itemIndex) => itemIndex !== index))} icon={<Trash2 color={colors.feedback.error} size={spacing.lg} />} style={{ minWidth: spacing.huge, minHeight: spacing.huge }} /></View>)}
-                {fileError ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{fileError}</MGText> : null}
-              </View>
-              {!authenticated ? <View style={{ marginTop: spacing.lg }}><FieldRow icon={<LockKeyhole {...iconProps} />}><View><MGTextField required label="Senha" value={password} autoCapitalize="none" autoCorrect={false} autoComplete={registeredEmail ? 'current-password' : 'new-password'} textContentType={registeredEmail ? 'password' : 'newPassword'} secureTextEntry={!visiblePassword} editable={!busy} onChangeText={setPassword} onBlur={() => touch('password')} error={fieldError('password')} helperText={registeredEmail ? 'Use a senha definida ao criar esta conta. Ela não é salva no rascunho.' : '8 ou mais caracteres, com maiúscula, minúscula, número e símbolo. A senha não é salva no rascunho.'} /><MGButton label={visiblePassword ? 'Ocultar senha' : 'Mostrar senha'} variant="tertiary" fullWidth={false} disabled={!!busy} onPress={() => setVisiblePassword(previous => !previous)} /></View></FieldRow></View> : null}
+            {notices}
+            <View style={{ padding: compact ? space[4] : space[6], gap: space[2], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.default, ...elevation.low }}>
+              {fields}
             </View>
-            <View style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.base, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default }}><ShieldCheck size={spacing.xxl} color={colors.text.primary} /><View style={{ flex: 1, gap: spacing.xs }}><MGText variant="title">Validação feita por pessoas reais</MGText><MGText variant="bodySmall" >Seus dados e certificações serão analisados pela nossa equipe. Continuar não torna seu perfil verificado.</MGText></View></View>
+            {humanReview}
             <MGText variant="caption" color="secondary">* Campos obrigatórios. Você pode salvar um rascunho e terminar depois.</MGText>
-            {onLogin ? <MGButton label="Já tem uma conta? Entrar" variant="tertiary" fullWidth={false} disabled={!!busy} onPress={onLogin} style={{ alignSelf: 'center' }} /> : null}
           </View>
         </MGScreen>
       </KeyboardAvoidingView>
     </SafeAreaView>
   )
 }
-

@@ -1,4 +1,4 @@
-import { evidenceFile, fixtures, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, fixtures, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun, apiUrl } from './harness.mjs'
 
 const plan = '027-mistura-acolhedora-editorial'
 const run = startRun({
@@ -6,15 +6,14 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-31-agenda.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
-const base = 'http://127.0.0.1:3000/api/v1'
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
+const base = `${apiUrl}/api/v1`
 
-// Cores vêm dos tokens (CMP-06, R1, R3, R5). Valores RGB medidos no navegador.
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary: filtro selecionado (R1)
-const OUTLINE_PINK = 'rgb(198, 38, 105)' // action.primaryOutline: contorno de filtro não selecionado
-const TEAL = 'rgb(22, 125, 131)' // brand.teal: faixa, KPI de ícone e horário (R3)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle: KPIs
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary: texto sobre tealSubtle (R5)
+// v1.1 (plano 057): cores dos tokens medidas no navegador.
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary #492F35: seleção D-04 e horário
+const SUPPORT_SUBTLE = 'rgb(207, 234, 232)' // surface.supportSubtle #CFEAE8: resumo do dia
+const SUPPORT_STRONG = 'rgb(0, 98, 95)' // support.strong #00625F: números do resumo
+const LINK = 'rgb(176, 18, 86)' // action.link #B01256: Filtrar e Bloquear horário
 const WHITE = 'rgb(255, 255, 255)'
 
 let tutorToken, providerToken, pet, offer, location, savedRoutine
@@ -105,6 +104,21 @@ const ratio = (foreground, background) => {
   return (values[0] + 0.05) / (values[1] + 0.05)
 }
 
+async function selectionOf(locator) {
+  return locator.evaluate(element => {
+    const box = element.firstElementChild ?? element
+    const label = box.querySelector('div[dir], div:not(:has(*))') ?? box.lastElementChild ?? box
+    const cs = getComputedStyle(box)
+    return {
+      selected: element.getAttribute('aria-selected'),
+      background: cs.backgroundColor,
+      border: cs.borderTopColor,
+      borderWidth: cs.borderTopWidth,
+      family: getComputedStyle(label).fontFamily,
+    }
+  })
+}
+
 async function styleOf(locator) {
   return locator.evaluate(element => {
     const cs = getComputedStyle(element)
@@ -135,49 +149,56 @@ try {
   await loginProfessional(page)
   const title = page.getByText('Agenda do profissional', { exact: true })
   await title.waitFor({ timeout: 20000 })
-  await page.getByText(/^atendimentos?$/).first().waitFor({ timeout: 20000 })
+  await page.getByText(/^atendimentos? hoje$/).first().waitFor({ timeout: 20000 })
 
-  // Faixa teal de cabeçalho (CMP-05, Q1) com título em texto inverso.
-  const band = await surfaceOf(title)
-  check('AC-03 faixa de cabeçalho da agenda em teal (Q1)', band === TEAL, band)
-  const titleColor = await styleOf(title)
-  check('AC-03 título sobre a faixa usa texto inverso', titleColor.color === WHITE, titleColor.color)
+  // v1.1: título Nunito 800 sobre o canvas, sem faixa colorida.
+  const titleStyle = await title.evaluate(element => ({ family: getComputedStyle(element).fontFamily, color: getComputedStyle(element).color }))
+  check('AC-ui título da agenda em Nunito 800 e text.primary', /Nunito-ExtraBold/.test(titleStyle.family) && titleStyle.color === TEXT_PRIMARY, JSON.stringify(titleStyle))
 
-  // Filtros de período: selecionado em rosa com texto branco (R1); não selecionado com contorno rosa.
-  const hoje = await styleOf(page.getByRole('button', { name: 'Hoje', exact: true }))
-  check('AC-02 filtro Hoje selecionado usa action.primary (R1)', hoje.selected === 'true' && hoje.background === CTA_PINK, JSON.stringify(hoje))
-  check('AC-02 texto do filtro selecionado é branco', (await styleOf(page.getByText('Hoje', { exact: true }))).color === WHITE)
-  const semana = await styleOf(page.getByRole('button', { name: 'Semana', exact: true }))
-  check('AC-02 filtro não selecionado usa contorno rosa e fundo branco (R1)', semana.selected === 'false' && semana.border === OUTLINE_PINK && semana.background === WHITE, JSON.stringify(semana))
+  // Período: seleção D-04 (fundo branco, borda 2 px text.primary, texto 800).
+  const hoje = await selectionOf(page.getByRole('button', { name: 'Hoje', exact: true }))
+  check('AC-ui filtro Hoje selecionado segue a D-04', hoje.selected === 'true' && hoje.background === WHITE && hoje.borderWidth === '2px' && hoje.border === TEXT_PRIMARY && /ExtraBold/.test(hoje.family), JSON.stringify(hoje))
+  const semana = await selectionOf(page.getByRole('button', { name: 'Semana', exact: true }))
+  check('AC-ui filtro não selecionado: borda 1 px border.subtle e texto 600', semana.selected === 'false' && semana.borderWidth === '1px' && semana.background === WHITE && /SemiBold/.test(semana.family), JSON.stringify(semana))
 
-  // KPIs em tealSubtle com texto primário (R3, R5).
-  const kpiCaption = page.getByText(/^atendimentos?$/).first()
-  const kpi = await styleOf(kpiCaption)
+  // Resumo do dia em supportSubtle com números em support.strong (canvas G-ProviderBookings).
+  const kpiCaption = page.getByText(/^atendimentos? hoje$/).first()
   const kpiSurface = await surfaceOf(kpiCaption)
-  check('AC-03 KPI de atendimentos em tealSubtle', kpiSurface === TEAL_SUBTLE, kpiSurface)
-  check('AC-04 texto do KPI usa text.primary sobre tealSubtle (R5)', kpi.color === TEXT_PRIMARY, kpi.color)
-  const pendingCaption = page.getByText(/^solicitações? pendentes?$/).first()
-  check('AC-03 KPI de solicitações pendentes em tealSubtle', (await surfaceOf(pendingCaption)) === TEAL_SUBTLE)
+  check('AC-ui resumo do dia em surface.supportSubtle', kpiSurface === SUPPORT_SUBTLE, kpiSurface)
+  const kpi = await styleOf(kpiCaption)
+  check('AC-ui legenda do resumo em text.primary', kpi.color === TEXT_PRIMARY, kpi.color)
+  const kpiNumber = kpiCaption.locator('xpath=preceding-sibling::*[1]')
+  const kpiNumberStyle = await styleOf(kpiNumber)
+  check('AC-ui número do resumo em support.strong', kpiNumberStyle.color === SUPPORT_STRONG, kpiNumberStyle.color)
+  check('AC-ui número do resumo mantém 4,5:1 sobre supportSubtle', ratio(kpiNumberStyle.color, SUPPORT_SUBTLE) >= 4.5, ratio(kpiNumberStyle.color, SUPPORT_SUBTLE).toFixed(2))
+  check('AC-08 resumo mostra solicitações pendentes', await page.getByText(/^solicitaç(ão|ões) pendentes? hoje$/).first().isVisible())
+  const filterColor = await styleOf(page.getByRole('button', { name: 'Filtrar', exact: true }).getByText('Filtrar', { exact: true }))
+  check('AC-ui Filtrar é botão terciário em action.link', filterColor.color === LINK, filterColor.color)
+  const blockColor = await styleOf(page.getByRole('button', { name: 'Bloquear horário', exact: true }).getByText('Bloquear horário', { exact: true }))
+  check('AC-ui Bloquear horário é botão secundário em action.link', blockColor.color === LINK, blockColor.color)
   await shot(page, 'agenda-hoje')
 
-  // Filtro de status: selecionado em rosa (R1).
+  // Filtro de status: seleção D-04.
   await page.getByRole('button', { name: 'Filtrar', exact: true }).click()
   await page.getByRole('button', { name: 'Pendente', exact: true }).click()
-  const pendente = await styleOf(page.getByRole('button', { name: 'Pendente', exact: true }))
-  check('AC-02 filtro de status selecionado usa action.primary (R1)', pendente.selected === 'true' && pendente.background === CTA_PINK, JSON.stringify(pendente))
+  const pendente = await selectionOf(page.getByRole('button', { name: 'Pendente', exact: true }))
+  check('AC-08 filtro de status selecionado segue a D-04', pendente.selected === 'true' && pendente.borderWidth === '2px' && pendente.border === TEXT_PRIMARY, JSON.stringify(pendente))
   await page.getByRole('button', { name: 'Todos', exact: true }).click()
 
-  // --- Mês: cartão de agendamento com horário em teal (CMP-13) e nome do pet sem truncar (AC-12) ---
+  // --- Mês: cartão com horário em Nunito 800 text.primary e "Pet · Serviço" sem truncar (AC-12) ---
   await page.getByRole('button', { name: 'Mês', exact: true }).click()
   const card = page.getByRole('button', { name: new RegExp(`^${escape(time)}, ${escape(petName)}`) }).first()
   await card.waitFor({ timeout: 15000 })
+  check('AC-08 resumo do dia fica só na visão Hoje', await page.getByText(/^solicitaç(ão|ões) pendentes? hoje$/).count() === 0)
   const timeText = card.getByText(time, { exact: true }).first()
   const timeStyle = await styleOf(timeText)
-  check('AC-03 coluna de horário do atendimento em teal (CMP-13)', timeStyle.color === TEAL, timeStyle.color)
+  check('AC-ui coluna de horário em text.primary', timeStyle.color === TEXT_PRIMARY, timeStyle.color)
   const timeRatio = ratio(timeStyle.color, await surfaceOf(timeText))
-  check('AC-04 horário em teal sobre branco mantém 4,5:1 ou mais', timeRatio >= 4.5, `${timeRatio.toFixed(2)}:1`)
-  const petStyle = await styleOf(card.getByText(petName, { exact: true }).first())
-  check('AC-12 nome do pet cabe inteiro sem reticências em 390 pt', petStyle.scrollWidth <= petStyle.clientWidth + 1 && petStyle.scrollHeight <= petStyle.clientHeight + 1 && petStyle.textOverflow !== 'ellipsis', JSON.stringify(petStyle))
+  check('AC-09 horário sobre branco mantém 4,5:1 ou mais', timeRatio >= 4.5, `${timeRatio.toFixed(2)}:1`)
+  const petStyle = await styleOf(card.getByText(new RegExp(`^${escape(petName)} · `)).first())
+  check('AC-09 "Pet · Serviço" cabe inteiro sem reticências em 390 pt', petStyle.scrollWidth <= petStyle.clientWidth + 1 && petStyle.scrollHeight <= petStyle.clientHeight + 1 && petStyle.textOverflow !== 'ellipsis', JSON.stringify(petStyle))
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  check('AC-09 agenda sem rolagem horizontal em 390 px', overflow <= 0, String(overflow))
   await shot(page, 'agenda-mes')
 
   // --- Carregando (AC-08): indicador com nome acessível ---

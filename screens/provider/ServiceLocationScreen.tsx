@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import ProviderSetupIntro from './ProviderSetupIntro'
 import { Pressable, ScrollView, StyleSheet, View, ActivityIndicator } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
-import { MGButton, MGChip, MGEnter, MGScreen, MGText, MGTextField } from '../../design-system/components'
-import { AddressMapPlaceholder, AddressPlaceCard, OnboardingStepper } from '../../design-system/patterns'
+import { MGChip, MGEnter, MGIcon, MGText, MGTextField } from '../../design-system/components'
+import { AddressMapPlaceholder, AddressPlaceCard, OptionCard, StepFooter } from '../../design-system/patterns'
+import ProviderSetupShell from './ProviderSetupShell'
+import { moneyDisplay, moneyDraftFromEdit } from './inputMasks'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { motion } from '../../design-system/tokens'
 import { useGetServiceLocation, usePreviewServiceLocation, useSaveServiceLocation } from '../../hooks/useProviders'
@@ -27,7 +28,7 @@ import {
   feeInput,
   formatCep,
 } from './serviceLocationModel'
-import { providerOnboardingSteps } from './providerOnboardingSteps'
+import { parseMoney } from './serviceMenuModel'
 
 type Props = {
   navigation: StackNavigationProp<ProviderServicesStackParamList, 'ServiceLocation'>
@@ -40,7 +41,7 @@ function mapLabel(point: LocatedPoint, radiusKm: RadiusKm | null) {
 }
 
 export default function ServiceLocationScreen({ navigation, route }: Props) {
-  const { colors, elevation, radius, spacing } = useMGTheme()
+  const { colors, elevation, radius, space } = useMGTheme()
   const fromProfile = route.params?.origin === 'profile'
   const location = useGetServiceLocation()
   const save = useSaveServiceLocation()
@@ -118,6 +119,8 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     located: point != null,
     picked: pickedPoint != null,
   })
+  const perKmParsed = parseMoney(travelFeePerKm)
+  const perKmInvalid = travelFeeMode === 'per_km' && travelFeePerKm.trim() !== '' && (!perKmParsed.ok || perKmParsed.value == null)
   const waiting = location.isLoading || (location.isFetching && !location.data) || (!!location.data && !hydrated && !location.isError)
 
   const changeAddress = (value: string) => {
@@ -261,34 +264,28 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   }
 
   return (
-    <MGScreen
-      safeArea={false}
-      scrollable
+    <ProviderSetupShell
+      testID="service-location"
+      title={fromProfile ? 'Área de atendimento' : 'Onde você atende'}
+      subtitle="O endereço-base não aparece para o tutor."
+      onBack={() => navigation.goBack()}
+      step={fromProfile ? undefined : 'location'}
       loading={waiting}
       error={!waiting && location.isError ? getErrorMessage(location.error) : null}
       onRetry={() => { void location.refetch() }}
       footer={(
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <View style={{ flex: 1 }}>
-            <MGButton label="Voltar" variant="secondary" onPress={() => navigation.goBack()} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <MGButton
-              label={fromProfile ? 'Salvar' : 'Continuar'}
-              onPress={() => { void publish() }}
-              disabled={!ready || save.isPending}
-              loading={save.isPending}
-            />
-          </View>
-        </View>
+        <StepFooter
+          testID="service-location-footer"
+          primaryLabel={fromProfile ? 'Salvar' : 'Continuar'}
+          primaryIcon={fromProfile ? undefined : <MGIcon name="arrow-right" size={18} color={colors.text.inverse} />}
+          onPrimary={() => { void publish() }}
+          primaryDisabled={!ready || save.isPending}
+          loading={save.isPending}
+          backLabel="Voltar ao passo anterior"
+          onBack={() => navigation.goBack()}
+        />
       )}
     >
-      <View style={{ gap: spacing.lg, paddingTop: spacing.md, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        {fromProfile ? null : <OnboardingStepper steps={providerOnboardingSteps} currentStepId="location" />}
-        <ProviderSetupIntro
-          title={fromProfile ? 'Área de atendimento' : 'Local de atendimento'}
-          description="Defina onde você atende. Informe seu endereço-base, o raio de atendimento e como cobra o deslocamento."
-        />
         <AddressPlaceCard>
         <MGTextField
           compact
@@ -322,7 +319,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
                   backgroundColor: colors.surface.default,
                   borderRadius: radius.md,
                   borderWidth: 1,
-                  borderColor: colors.border.default,
+                  borderColor: colors.border.subtle,
                   overflow: 'hidden',
                   zIndex: 1,
                   ...elevation.overlay,
@@ -347,11 +344,11 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
                     style={({ pressed }) => ({
                       minHeight: 48,
                       justifyContent: 'center',
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.sm,
-                      backgroundColor: pressed ? colors.surface.pinkSubtle : colors.surface.default,
+                      paddingHorizontal: space[3],
+                      paddingVertical: space[2],
+                      backgroundColor: pressed ? colors.surface.band : colors.surface.default,
                       borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                      borderTopColor: colors.border.default,
+                      borderTopColor: colors.border.subtle,
                     })}
                   >
                     <MGText variant="body">{item.label}</MGText>
@@ -395,7 +392,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
           helperText="Opcional"
         />
         {point ? (
-          <View style={{ gap: spacing.sm }}>
+          <View style={{ gap: space[2] }}>
             {tileUrl ? (
               <ServiceLocationMap
                 latitude={point.latitude}
@@ -426,21 +423,27 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
         ) : (
           <AddressMapPlaceholder label={locateError ?? 'Informe um endereço e um CEP localizáveis para ver o ponto e o círculo.'} />
         )}
-        <View style={{ gap: spacing.sm }}>
-          <MGText variant="label">Raio de atendimento</MGText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        <View style={{ gap: space[2] }}>
+          <View style={{ gap: space[0.5] }}>
+            <MGText variant="label">Até onde você vai<MGText variant="label" color="error"> *</MGText></MGText>
+            <MGText variant="caption" color="secondary">Tutores fora do raio não veem seu perfil.</MGText>
+          </View>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Raio de atendimento" style={{ flexDirection: 'row', gap: space[2] }}>
             {RADIUS_OPTIONS.map(option => (
-              <MGChip
-                key={option}
-                label={`${option} km`}
-                accessibilityLabel={radiusKm === option ? `${option} km, selecionado` : `${option} km`}
-                variant="choice"
-                selected={radiusKm === option}
-                onPress={() => {
-                  setRadiusKm(current => current === option ? null : option)
-                  setSavedNotice(false)
-                }}
-              />
+              <View key={option} style={{ flex: 1, minWidth: 0 }}>
+                <MGChip
+                  label={`${option} km`}
+                  accessibilityLabel={radiusKm === option ? `${option} km, selecionado` : `${option} km`}
+                  accessibilityRole="radio"
+                  variant="choice"
+                  fill
+                  selected={radiusKm === option}
+                  onPress={() => {
+                    setRadiusKm(current => current === option ? null : option)
+                    setSavedNotice(false)
+                  }}
+                />
+              </View>
             ))}
           </View>
         </View>
@@ -448,15 +451,14 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
         {locateError && point ? (
           <MGText variant="bodySmall" color="error" accessibilityRole="alert">{locateError}</MGText>
         ) : null}
-        <View style={{ gap: spacing.sm }}>
-          <MGText variant="label">Taxa de deslocamento</MGText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        <View style={{ gap: space[2] }}>
+          <MGText variant="label">Taxa de deslocamento<MGText variant="label" color="error"> *</MGText></MGText>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Taxa de deslocamento" style={{ flexDirection: 'row', gap: space[2] }}>
             {FEE_OPTIONS.map(option => (
-              <MGChip
+              <OptionCard
                 key={option.id}
+                testID={`fee-${option.id}`}
                 label={option.label}
-                accessibilityLabel={travelFeeMode === option.id ? `${option.label}, selecionada` : option.label}
-                variant="choice"
                 selected={travelFeeMode === option.id}
                 onPress={() => {
                   setTravelFeeMode(option.id)
@@ -468,15 +470,18 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
           </View>
           {travelFeeMode === 'per_km' ? (
             <MGTextField
-              label="Valor por quilômetro"
+              compact
+              label="Valor por km"
               required
-              value={travelFeePerKm}
+              value={moneyDisplay(travelFeePerKm)}
               onChangeText={value => {
-                setTravelFeePerKm(value)
+                setTravelFeePerKm(previous => moneyDraftFromEdit(previous, value))
                 setSavedNotice(false)
               }}
-              keyboardType="decimal-pad"
-              helperText="Em reais, com até duas casas"
+              keyboardType="number-pad"
+              placeholder="R$ 0,00"
+              error={perKmInvalid ? 'Informe um valor maior que zero, até R$ 100.000,00.' : undefined}
+              helperText={perKmInvalid ? undefined : 'Cobrado por quilômetro de deslocamento'}
             />
           ) : null}
         </View>
@@ -488,8 +493,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
             <MGText variant="body" color="success" accessibilityRole="alert">Local de atendimento salvo.</MGText>
           </MGEnter>
         ) : null}
-      </View>
-    </MGScreen>
+    </ProviderSetupShell>
   )
 }
 
@@ -499,7 +503,7 @@ function pointFrom(location: ServiceLocation | undefined): LocatedPoint | null {
 }
 
 function FieldWait({ label }: { label: string }) {
-  const { colors, radius, spacing, elevation } = useMGTheme()
+  const { colors, radius, space, elevation } = useMGTheme()
   return (
     <View
       accessibilityRole="progressbar"
@@ -508,12 +512,12 @@ function FieldWait({ label }: { label: string }) {
         minHeight: 48,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.sm,
-        paddingHorizontal: spacing.md,
+        gap: space[2],
+        paddingHorizontal: space[3],
         backgroundColor: colors.surface.default,
         borderRadius: radius.md,
         borderWidth: 1,
-        borderColor: colors.border.default,
+        borderColor: colors.border.subtle,
         ...elevation.low,
       }}
     >

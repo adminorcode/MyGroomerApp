@@ -3,13 +3,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+// Plano 057 parte B: área de atendimento (passo 3) no padrão v1.1.
+const plan = '057-telas-profissional-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-29-endereco-base.mjs',
   evidence: evidenceFile(plan, 'mix-29-endereco-base.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/b-${name}.png`))
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -21,14 +22,14 @@ let snapshot
 
 const SERVICE_LOCATION = '**/api/v1/providers/service-location'
 const MAP_TILES = '**/providers/service-location/map-tiles**'
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (CMP-03, R1)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline / rosa-texto (R5)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal / action.secondary (R3, CMP-16)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary #C42D6F
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary (seleção D-04)
+const BORDER = 'rgb(230, 222, 218)' // border.subtle
+const BAND = 'rgb(251, 241, 236)' // surface.band
 const WHITE = 'rgb(255, 255, 255)'
-const SUCCESS = 'rgb(23, 107, 84)' // feedback.success
-const DISABLED_SURFACE = 'rgb(228, 232, 232)' // state.disabledSurface
-const DISABLED_TEXT = 'rgb(96, 118, 122)' // state.disabledText
+const ERROR = 'rgb(140, 58, 34)' // feedback.error
+const DISABLED_SURFACE = 'rgb(239, 232, 228)' // state.disabledSurface
+const DISABLED_TEXT = 'rgb(119, 111, 113)' // state.disabledText
 const MAP_FRAME = 'iframe[title*="Mapa do atendimento"]'
 
 async function capture() {
@@ -39,10 +40,21 @@ async function capture() {
     [providerId],
   )
   snapshot = current.rows[0]
+  // Sem dia ligado, a aba Serviços abre a configuração em passos (setupReady falso).
+  weekdayRows = (await pool.query('SELECT weekday, start_minute, end_minute, break_start_minute, break_end_minute FROM provider_weekdays WHERE provider_id = $1', [providerId])).rows
+  await pool.query('DELETE FROM provider_weekdays WHERE provider_id = $1', [providerId])
 }
+let weekdayRows = []
 
 async function restore() {
   if (!snapshot) return
+  await pool.query('DELETE FROM provider_weekdays WHERE provider_id = $1', [providerId])
+  for (const day of weekdayRows) {
+    await pool.query(
+      'INSERT INTO provider_weekdays (provider_id, weekday, start_minute, end_minute, break_start_minute, break_end_minute) VALUES ($1, $2, $3, $4, $5, $6)',
+      [providerId, day.weekday, day.start_minute, day.end_minute, day.break_start_minute, day.break_end_minute],
+    )
+  }
   await pool.query(
     `UPDATE providers SET
         base_address = $2,
@@ -95,15 +107,21 @@ async function waitEnabled(page) {
 // Abre a tela Local de atendimento a partir da aba Serviços (fluxo do groomer).
 async function openLocation(page) {
   await openServices(page)
-  await page.getByText('Dados do serviço', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).waitFor({ timeout: 20000 })
   await waitEnabled(page)
   await button(page, 'Continuar').click()
 }
 
-async function boxOf(locator) {
-  return locator.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, radius: cs.borderRadius, minHeight: cs.minHeight }
+// Botões, chips e opções têm uma área tocável transparente por fora (D-03): mede a caixa visível.
+async function boxOf(control) {
+  return control.evaluate(el => {
+    const nodes = [el, ...el.querySelectorAll('*')]
+    const visual = nodes.find(node => {
+      const cs = getComputedStyle(node)
+      return cs.borderTopWidth !== '0px' || cs.backgroundColor !== 'rgba(0, 0, 0, 0)'
+    }) ?? el
+    const cs = getComputedStyle(visual)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, radius: cs.borderRadius, minHeight: cs.minHeight, height: `${Math.round(visual.getBoundingClientRect().height)}px` }
   })
 }
 
@@ -112,13 +130,13 @@ async function textColorOf(locator, text) {
 }
 
 async function selectRadius(page, km) {
-  if (await page.getByRole('button', { name: `${km} km, selecionado`, exact: true }).count()) return
-  await button(page, `${km} km`).click()
+  if (await page.getByRole('radio', { name: `${km} km, selecionado`, exact: true }).count()) return
+  await page.getByRole('radio', { name: `${km} km`, exact: true }).click()
 }
 
 async function fillLocation(page) {
   await page.getByRole('combobox', { name: 'Endereço-base' }).fill('Avenida Paulista, São Paulo')
-  await page.getByRole('textbox', { name: 'CEP' }).fill('01310-100')
+  await page.getByRole('textbox', { name: 'CEP' }).pressSequentially('01310100')
 }
 
 async function runMainFlow(browser) {
@@ -127,53 +145,65 @@ async function runMainFlow(browser) {
   await openLocation(page)
   await page.getByRole('combobox', { name: 'Endereço-base' }).waitFor({ timeout: 20000 })
 
-  // Passos: concluídos em teal, atual em rosa-texto (CMP-19, via OnboardingStepper).
-  const stepper = page.getByLabel('Passo 3 de 3: Local')
-  check('CMP-19 passo atual Local usa rosa-texto', await textColorOf(stepper, 'Local') === TEXT_PINK, await textColorOf(stepper, 'Local'))
-  check('CMP-19 passos concluídos usam teal', await textColorOf(stepper, 'Cadastro') === TEAL && await textColorOf(stepper, 'Serviços') === TEAL)
+  check('057 AC-01 passo 3 mostra "Passo 3 de 5 · Local"', await page.getByRole('progressbar', { name: 'Passo 3 de 5: Local' }).count() === 1)
+  check('057 AC-01 tarefa em BandSheet com faixa surface.band', await page.getByTestId('service-location-band').evaluate(el => getComputedStyle(el).backgroundColor) === BAND)
 
   await fillLocation(page)
+  check('057 AC-mascara CEP digitado vira 01310-100', await page.getByRole('textbox', { name: 'CEP' }).inputValue() === '01310-100')
   await page.locator(MAP_FRAME).waitFor({ timeout: 20000 })
   const frame = page.frameLocator(MAP_FRAME)
   await frame.locator('.mg-pin path').first().waitFor({ timeout: 20000 })
 
-  // Raio: chips selecionados em action.primary com texto branco; não selecionados em contorno rosa-texto.
+  // Raio (D-02): 3, 5, 8 e 10 km, seleção D-04.
+  const radii = await Promise.all([3, 5, 8, 10].map(km => page.getByRole('radio', { name: new RegExp(`^${km} km`) }).count()))
+  check('057 AC-03 raios 3, 5, 8 e 10 km', radii.every(count => count === 1), radii.join(','))
   await selectRadius(page, 5)
-  const selectedChip = page.getByRole('button', { name: '5 km, selecionado', exact: true })
+  const selectedChip = page.getByRole('radio', { name: '5 km, selecionado', exact: true })
   const selectedChipBox = await boxOf(selectedChip)
-  check('R1 chip de raio selecionado usa action.primary', selectedChipBox.background === CTA_PINK, JSON.stringify(selectedChipBox))
-  check('R1 texto do chip selecionado é branco', await textColorOf(selectedChip, '5 km') === WHITE)
-  const unselectedChip = button(page, '3 km')
-  const unselectedChipBox = await boxOf(unselectedChip)
-  check('R1 chip de raio não selecionado usa contorno rosa-texto sobre branco', unselectedChipBox.border === TEXT_PINK && unselectedChipBox.background === WHITE, JSON.stringify(unselectedChipBox))
+  check('057 AC-ui raio escolhido: fundo branco, borda 2 px text.primary', selectedChipBox.background === WHITE && selectedChipBox.borderWidth === '2px' && selectedChipBox.border === TEXT_PRIMARY, JSON.stringify(selectedChipBox))
+  const unselectedChipBox = await boxOf(page.getByRole('radio', { name: '3 km', exact: true }))
+  check('057 AC-ui raio não escolhido: borda 1 px border.subtle', unselectedChipBox.borderWidth === '1px' && unselectedChipBox.border === BORDER, JSON.stringify(unselectedChipBox))
 
-  // Mapa: pino rosa de ação, cobertura teal, miolo e fundo vindos de tokens (CMP-16, CMP-21).
+  // Mapa: pino em action.primary, cobertura em link (tokens v1.1).
   await frame.locator('.mg-radius').first().waitFor({ timeout: 20000 })
   const pinFill = await frame.locator('.mg-pin path').first().getAttribute('fill')
-  check('CMP-16 pino usa action.primary', (pinFill ?? '').toLowerCase() === '#c64878', pinFill ?? 'sem fill')
-  const haloFill = await frame.locator('.mg-pin circle').first().getAttribute('fill')
-  check('CMP-21 miolo do pino usa surface.default', (haloFill ?? '').toLowerCase() === '#ffffff', haloFill ?? 'sem fill')
+  check('CMP-16 pino usa action.primary', (pinFill ?? '').toLowerCase() === '#c42d6f', pinFill ?? 'sem fill')
   const coverageStroke = await frame.locator('.mg-radius').first().getAttribute('stroke')
-  check('CMP-16 cobertura do raio usa teal', (coverageStroke ?? '').toLowerCase() === '#167d83', coverageStroke ?? 'sem stroke')
-  const ground = await frame.locator('.leaflet-container').first().evaluate(el => getComputedStyle(el).backgroundColor)
-  check('CMP-21 fundo do mapa usa surface.tealSubtle', ground === TEAL_SUBTLE, ground)
+  check('CMP-16 cobertura do raio usa action.link', (coverageStroke ?? '').toLowerCase() === '#b01256', coverageStroke ?? 'sem stroke')
 
-  // Taxa: CTA Continuar em action.primary, texto branco, altura 40 e raio 16.
-  await page.getByRole('button', { name: /^Inclusa/ }).click()
+  // Taxa (D-02): Inclusa, Sob consulta e Por km; o valor por km só em Por km, com máscara.
+  const fees = await Promise.all(['Inclusa', 'Sob consulta', 'Por km'].map(label => page.getByRole('radio', { name: label, exact: true }).count()))
+  check('057 AC-03 taxas Inclusa, Sob consulta e Por km', fees.every(count => count === 1))
+  check('057 AC-03 valor por km escondido antes de Por km', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0)
+  await page.getByRole('radio', { name: 'Sob consulta', exact: true }).click()
+  check('057 AC-03 Sob consulta não pede valor', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0)
+  await page.getByRole('radio', { name: 'Por km', exact: true }).click()
+  const perKm = page.getByRole('textbox', { name: 'Valor por km' })
+  await perKm.pressSequentially('350')
+  check('057 AC-mascara valor por km vira R$ 3,50', await perKm.inputValue() === 'R$ 3,50', await perKm.inputValue())
+  await perKm.fill('')
+  await perKm.pressSequentially('20000000')
+  const perKmError = page.getByText('Informe um valor maior que zero, até R$ 100.000,00.', { exact: true })
+  check('057 AC-mascara valor acima do teto mostra erro no campo e bloqueia Continuar', await perKmError.isVisible() && await button(page, 'Continuar').isDisabled())
+  await perKm.fill('')
+  await perKm.pressSequentially('350')
+  await shot(page, 'endereco-base-por-km')
+
+  await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
+  check('057 AC-03 Inclusa esconde o valor por km', await perKm.count() === 0)
   const continueButton = button(page, 'Continuar')
   await waitEnabled(page)
   const continueBox = await boxOf(continueButton)
-  check('AC-02 Continuar usa action.primary', continueBox.background === CTA_PINK, JSON.stringify(continueBox))
-  check('AC-02 texto do Continuar é branco', await textColorOf(continueButton, 'Continuar') === WHITE)
-  check('AC-07 botão Continuar mantém altura 40 e raio 16', continueBox.minHeight === '40px' && continueBox.radius === '16px', `${continueBox.minHeight} ${continueBox.radius}`)
+  check('AC-02 Continuar usa action.primary com texto branco', continueBox.background === CTA_PINK && await textColorOf(continueButton, 'Continuar') === WHITE, JSON.stringify(continueBox))
+  check('057 AC-01 StepFooter com voltar só com ícone', await button(page, 'Voltar ao passo anterior').count() === 1)
   await shot(page, 'endereco-base')
 
-  // Sucesso: aviso de salvo com semântica de feedback e texto.
   await continueButton.click()
-  const next = page.getByRole('heading', { name: 'Disponibilidade', exact: true })
+  const next = page.getByText('Passo 4 de 5 · Horários', { exact: true })
   await next.waitFor({ timeout: 25000 })
-  check('R6 Continuar abre a disponibilidade', await next.isVisible())
-  await shot(page, 'endereco-base-salvo')
+  check('R6 Continuar abre os horários (passo 4)', await next.isVisible())
+  const saved = await pool.query('SELECT radius_km, travel_fee_mode, travel_fee_per_km, base_postal_code FROM providers WHERE id = $1', [providerId])
+  check('057 AC-03 grava raio 5, taxa inclusa e CEP só com dígitos', Number(saved.rows[0].radius_km) === 5 && saved.rows[0].travel_fee_mode === 'included' && saved.rows[0].travel_fee_per_km === null && saved.rows[0].base_postal_code === '01310100', JSON.stringify(saved.rows[0]))
   await page.context().close()
 }
 
@@ -182,7 +212,7 @@ async function runErrorFlow(browser) {
   await gateRoute(page, SERVICE_LOCATION, { fail: true })
   await loginProfessional(page)
   await openServices(page)
-  await page.getByText('Dados do serviço', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).waitFor({ timeout: 20000 })
   await waitEnabled(page)
   await button(page, 'Continuar').click()
   await page.getByText('Não foi possível conectar. Verifique sua internet e tente novamente.').waitFor({ timeout: 15000 })
@@ -193,7 +223,7 @@ async function runErrorFlow(browser) {
   await page.unroute(SERVICE_LOCATION)
   await gateRoute(page, SERVICE_LOCATION, { delayMs: 2500 })
   await button(page, 'Tentar novamente').click()
-  await page.getByLabel('Carregando').waitFor({ timeout: 5000 })
+  await page.getByTestId('service-location-sheet').getByLabel('Carregando').waitFor({ timeout: 5000 })
   check('AC-08 carregamento do local mostra indicador', true)
   await shot(page, 'endereco-base-carregando')
   await page.unroute(SERVICE_LOCATION)
@@ -223,7 +253,7 @@ async function runMapFlows(browser) {
   await openLocation(failing)
   await fillLocation(failing)
   await selectRadius(failing, 5)
-  await failing.getByRole('button', { name: /^Inclusa/ }).click()
+  await failing.getByRole('radio', { name: 'Inclusa', exact: true }).click()
   const unavailable = failing.getByLabel('Mapa indisponível')
   await unavailable.waitFor({ timeout: 20000 })
   check('AC-08 erro do mapa explica com texto e mantém o ponto', await failing.getByText('O mapa não carregou. O ponto continua no endereço escolhido.', { exact: true }).count() > 0)
@@ -262,7 +292,7 @@ async function runEmptyFlow(browser) {
   check('AC-08 vazio do mapa explica o próximo passo com texto', await page.getByText('Informe um endereço e um CEP localizáveis para ver o ponto e o círculo.', { exact: true }).count() > 0)
   const continueBox = await boxOf(button(page, 'Continuar'))
   const continueText = await textColorOf(button(page, 'Continuar'), 'Continuar')
-  check('AC-08 Continuar desabilitado no vazio usa superfície e texto de desabilitado', continueBox.background === DISABLED_SURFACE && continueText === DISABLED_TEXT, JSON.stringify(continueBox))
+  check('AC-08 Continuar desabilitado no vazio usa superfície e texto de desabilitado', continueBox.background === DISABLED_SURFACE && continueText === DISABLED_TEXT, `${JSON.stringify(continueBox)} ${continueText}`)
   await shot(page, 'endereco-base-vazio')
   await page.context().close()
 }

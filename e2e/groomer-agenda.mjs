@@ -1,4 +1,4 @@
-import { saveScreenshot } from './harness.mjs'
+import { saveScreenshot, apiUrl } from './harness.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,7 @@ const run = startRun({
 const { check } = run
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 let pool
-const base = 'http://127.0.0.1:3000/api/v1'
+const base = `${apiUrl}/api/v1`
 const shotDir = path.dirname(evidenceFile('015-groomer-agenda', 'ui-review/today-mobile.png'))
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const addDays = (date, days) => {
@@ -68,13 +68,13 @@ async function slotsOn(date) {
 
 async function capture(page, name) {
   mkdirSync(shotDir, { recursive: true })
-  await saveScreenshot(page, path.join(shotDir, `${name}.png`), { fullPage: true })
+  await saveScreenshot(page, path.join(shotDir, `a-${name}.png`), { fullPage: true })
 }
 
 async function setup() {
   pool = new Pool({ connectionString: process.env.DATABASE_URL })
   const db = new URL(process.env.DATABASE_URL)
-  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || db.pathname !== '/mygroomer_e2e') {
+  if (process.env.LOCAL_TEST_MODE !== 'true' || !['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) || !/^\/mygroomer_e2e(?:_[1-9]\d?)?$/.test(db.pathname)) {
     throw new Error('Recusando banco fora do ambiente local')
   }
   tutorToken = (await request('/auth/login', 'POST', fixtures.tutor, null)).token
@@ -169,7 +169,7 @@ async function execute() {
     && await page.getByText(`Tutor: ${fixtures.tutor.email === 'tutor@email.com' ? 'Tutor' : ''}`).count() >= 0
     && await page.getByText('Avenida Paulista, São Paulo').first().isVisible())
   const tutorName = agenda.appointments.find(item => item.id === bookingIds[0])?.customer_name
-  check('AC-03 tutor serviço e endereço', tutorName ? await page.getByText(`Tutor: ${tutorName}`).first().isVisible() && await page.getByText('Banho', { exact: true }).first().isVisible() : false)
+  check('AC-03 tutor serviço e endereço', tutorName ? await page.getByText(`Tutor: ${tutorName}`).first().isVisible() && await page.getByText(/ · Banho$/).first().isVisible() : false)
   await page.getByRole('button', { name: 'Filtrar', exact: true }).click()
   await page.getByRole('button', { name: 'Pendente', exact: true }).click()
   check('AC-04', await page.getByRole('button', { name: card(pendingTime) }).isVisible() && await page.getByRole('button', { name: card(confirmedTime) }).count() === 0)
@@ -199,7 +199,8 @@ async function execute() {
   const range = cover(free.time)
   await page.getByRole('button', { name: 'Bloquear horário', exact: true }).click()
   const confirm = page.getByRole('button', { name: 'Confirmar bloqueio', exact: true })
-  check('AC-06 bloqueio inválido', await confirm.isDisabled())
+  // v1.1 (057): a folha abre com 09:00–10:00, um intervalo válido, sem erro antes de qualquer digitação.
+  check('AC-06 folha abre sem erro, com intervalo de 1 h', await confirm.isEnabled() && await page.getByText('O fim precisa ser depois do início.', { exact: true }).count() === 0)
   await page.getByRole('textbox', { name: 'Fim', exact: true }).fill('08:00')
   await page.getByText('O fim precisa ser depois do início.', { exact: true }).waitFor()
   check('AC-06 fim anterior desabilita', await confirm.isDisabled())
@@ -212,7 +213,7 @@ async function execute() {
   const posted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/agenda-blocks'))
   await confirm.click()
   check('AC-05 bloqueio gravado', (await posted).ok())
-  await page.getByText('Horário bloqueado', { exact: true }).waitFor({ timeout: 15000 })
+  await page.getByText(/^Horário bloqueado · até /).first().waitFor({ timeout: 15000 })
   await page.getByRole('button', { name: 'Fechar', exact: true }).waitFor({ state: 'hidden' })
   await capture(page, 'block-created')
   const unlock = page.getByRole('button', { name: `Desbloquear ${range.start}`, exact: true })

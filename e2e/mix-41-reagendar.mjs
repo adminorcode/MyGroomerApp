@@ -9,7 +9,7 @@ const run = startRun({
   evidence: evidenceFile(plan, 'mix-41-reagendar.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -23,11 +23,10 @@ const reschedulePetId = '10000000-0000-4000-8000-000000000060'
 let snapshot = null
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
-const PINK_CTA = 'rgb(198, 72, 120)' // action.primary (R1)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (CMP-05, Q1)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle (data atual, CMP-15)
-const TEXT_PRIMARY = 'rgb(37, 61, 66)' // text.primary (R5 sobre tealSubtle)
-const ERROR = 'rgb(179, 38, 30)' // feedback.error (R6, com texto)
+// v1.1 (plano 057).
+const PINK_CTA = 'rgb(196, 45, 111)' // action.primary #C42D6F
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary #492F35 (seleção D-04)
+const LINK = 'rgb(176, 18, 86)' // action.link #B01256 (Cancelar)
 const WHITE = 'rgb(255, 255, 255)'
 
 const DATE_CHIP = /^[^,]+, \d{1,2} de \S+$/ // ex.: "sáb., 7 de nov."
@@ -51,6 +50,13 @@ const computed = locator => locator.evaluate(el => {
     busy: el.getAttribute('aria-busy'),
     disabled: el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('disabled'),
   }
+})
+
+// Seleção D-04: a caixa visível é o primeiro filho do botão.
+const selection = locator => locator.evaluate(el => {
+  const box = el.firstElementChild ?? el
+  const cs = getComputedStyle(box)
+  return { selected: el.getAttribute('aria-selected'), background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth }
 })
 
 const backgroundAbove = locator => locator.evaluate(el => {
@@ -125,11 +131,11 @@ async function openReschedule(page) {
   const request = page.getByRole('button', { name: /^Abrir ficha de / }).first()
   await request.waitFor({ timeout: 20000 })
   await request.click()
-  await page.getByRole('group', { name: 'Dados do pet', exact: true }).waitFor({ timeout: 20000 })
-  await button(page, 'Ver agendamento').click()
-  await page.getByText('Serviço solicitado', { exact: true }).waitFor({ timeout: 20000 })
-  await button(page, 'Reagendar').click()
-  await button(page, 'Confirmar novo horário').waitFor({ timeout: 20000 })
+  await page.getByRole('group', { name: 'Pet', exact: true }).last().waitFor({ timeout: 20000 })
+  await button(page, 'Ver agendamento').last().click()
+  await page.getByText('Serviço solicitado', { exact: true }).last().waitFor({ timeout: 20000 })
+  await button(page, 'Propor outro horário').last().click()
+  await button(page, 'Enviar novo horário').waitFor({ timeout: 20000 })
 }
 
 async function settleSheet(locator) {
@@ -168,33 +174,42 @@ try {
 
   const title = page.getByRole('heading', { name: 'Reagendar atendimento', exact: true })
   const band = await backgroundAbove(title)
-  check('CMP-05 cabeçalho da folha em teal', band === TEAL, band)
+  check('AC-ui folha de reagendamento branca (surface.default)', band === WHITE, band)
   const titleStyle = await computed(title)
-  check('AC-04 título inverso sobre teal atende 4,5:1', titleStyle.color === WHITE && ratio(titleStyle.color, band) >= 4.5, `${titleStyle.color} sobre ${band}`)
+  check('AC-ui título em text.primary atende 4,5:1', titleStyle.color === TEXT_PRIMARY && ratio(titleStyle.color, band) >= 4.5, `${titleStyle.color} sobre ${band}`)
+  check('AC-ui texto do canvas: o tutor precisa aceitar', await page.getByText('Escolha uma nova data e um horário livre. O tutor precisa aceitar.', { exact: true }).isVisible())
 
   const dates = page.getByRole('button', { name: DATE_CHIP })
   check('AC-08 lista com 14 datas', await dates.count() === 14, String(await dates.count()))
-  const today = await computed(dates.nth(0))
-  const todayText = await computed(dateLabel(dates.nth(0)))
-  check('AC-02 data selecionada por padrão em action.primary com texto branco', today.background === PINK_CTA && today.selected === 'true' && todayText.color === WHITE, JSON.stringify({ ...today, text: todayText.color }))
-
-  // Data atual fora da seleção: tealSubtle com texto text.primary (CMP-15)
+  const today = await selection(dates.nth(0))
+  check('AC-ui data selecionada por padrão segue a D-04', today.selected === 'true' && today.background === WHITE && today.borderWidth === '2px' && today.border === TEXT_PRIMARY, JSON.stringify(today))
   await dates.nth(1).click()
-  const todayIdle = await computed(dates.nth(0))
-  const todayIdleText = await computed(dateLabel(dates.nth(0)))
-  check('CMP-15 data atual sem seleção em tealSubtle com text.primary', todayIdle.background === TEAL_SUBTLE && todayIdleText.color === TEXT_PRIMARY && todayIdle.selected === 'false', JSON.stringify({ ...todayIdle, text: todayIdleText.color }))
+  const todayIdle = await selection(dates.nth(0))
+  check('AC-ui data sem seleção: borda 1 px', todayIdle.selected === 'false' && todayIdle.borderWidth === '1px', JSON.stringify(todayIdle))
   await shot(page, 'mix-41-data-atual')
 
-  // Horário válido selecionado em rosa (R1, CMP-15)
   const slot = await pickSlot(page)
   await slot.click()
-  const picked = await computed(slot)
-  const pickedText = await computed(slot.getByText(SLOT).first())
-  check('CMP-15 horário válido selecionado em action.primary', picked.background === PINK_CTA && pickedText.color === WHITE && picked.selected === 'true', JSON.stringify({ ...picked, text: pickedText.color }))
-  const confirm = button(page, 'Confirmar novo horário')
-  const cta = await computed(confirm)
-  check('AC-02 CTA Confirmar novo horário em action.primary', cta.background === PINK_CTA && !cta.disabled, JSON.stringify(cta))
+  const picked = await selection(slot)
+  check('AC-ui horário selecionado segue a D-04', picked.selected === 'true' && picked.borderWidth === '2px' && picked.border === TEXT_PRIMARY && picked.background === WHITE, JSON.stringify(picked))
+  const confirm = button(page, 'Enviar novo horário')
+  const ctaBg = await backgroundAbove(confirm.getByText('Enviar novo horário', { exact: true }))
+  check('AC-08 CTA Enviar novo horário em action.primary e habilitado', ctaBg === PINK_CTA && !(await computed(confirm)).disabled, ctaBg)
+  check('AC-ui Cancelar terciário em action.link', (await computed(button(page, 'Cancelar').getByText('Cancelar', { exact: true }))).color === LINK)
+  const slotTops = await page.getByRole('button', { name: SLOT }).evaluateAll(nodes => nodes.slice(0, 4).map(node => Math.round(node.getBoundingClientRect().top)))
+  check('AC-09 quatro horários por linha em 390 px', slotTops.length < 4 || new Set(slotTops).size === 1, slotTops.join(','))
   await shot(page, 'mix-41-horario-valido')
+
+  // Conflito 409: outra reserva ocupou o horário; a folha mostra a mensagem da API e continua aberta.
+  await page.route('**/api/v1/bookings/*/schedule', route => route.request().method() === 'PATCH'
+    ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'Este horário não está mais disponível.' }) })
+    : route.continue())
+  await confirm.click()
+  await page.getByRole('alert').filter({ hasText: 'Este horário não está mais disponível.' }).waitFor({ timeout: 15000 })
+  check('AC-08 conflito 409 mostra a mensagem da API em alerta', await page.getByRole('alert').filter({ hasText: 'Este horário não está mais disponível.' }).count() === 1)
+  check('AC-08 conflito mantém a folha aberta para escolher outro horário', await confirm.isVisible())
+  await shot(page, 'mix-41-conflito')
+  await page.unroute('**/api/v1/bookings/*/schedule')
 
   // Cancelar fecha a folha sem reagendar
   await button(page, 'Cancelar').click()
@@ -208,8 +223,7 @@ try {
   await openReschedule(failing)
   await failing.getByText('Não foi possível carregar os horários.', { exact: true }).waitFor({ timeout: 40000 })
   check('AC-08 erro de horários com texto e alerta', await failing.getByRole('alert').filter({ hasText: 'Não foi possível carregar os horários.' }).count() === 1)
-  const errorText = await computed(failing.getByText('Não foi possível carregar os horários.', { exact: true }))
-  check('R6 erro com semântica de feedback', errorText.color === ERROR, errorText.color)
+  check('AC-08 erro oferece tentar novamente', await button(failing, 'Tentar novamente').isVisible())
   await shot(failing, 'mix-41-erro')
   gate.fail = false
   gate.delayMs = 1200
@@ -231,7 +245,7 @@ try {
   await openReschedule(empty)
   await empty.getByText(EMPTY, { exact: true }).waitFor({ timeout: 20000 })
   check('AC-08 vazio orienta com texto', await empty.getByText(EMPTY, { exact: true }).isVisible())
-  check('AC-08 confirmar desabilitado sem horário escolhido', (await computed(button(empty, 'Confirmar novo horário'))).disabled)
+  check('AC-08 confirmar desabilitado sem horário escolhido', (await computed(button(empty, 'Enviar novo horário'))).disabled)
   // A folha desliza ao abrir: espera a posição parar para a captura não mostrar a animação.
   await settleSheet(empty.getByRole('heading', { name: 'Reagendar atendimento', exact: true }))
   await shot(empty, 'mix-41-vazio')
@@ -246,14 +260,14 @@ try {
   await openReschedule(submitting)
   const submitSlot = await pickSlot(submitting)
   await submitSlot.click()
-  await button(submitting, 'Confirmar novo horário').click()
+  await button(submitting, 'Enviar novo horário').click()
   await submitting.waitForTimeout(400)
-  const busy = await computed(button(submitting, 'Confirmar novo horário'))
+  const busy = await computed(button(submitting, 'Enviar novo horário'))
   check('AC-08 envio sinaliza carregamento com aria-busy', busy.busy === 'true' && busy.disabled, JSON.stringify(busy))
   await shot(submitting, 'mix-41-enviando')
   await submitting.getByRole('alert').first().waitFor({ timeout: 20000 }).catch(() => {})
   check('AC-08 falha ao enviar mostra alerta com texto', await submitting.getByRole('alert').filter({ hasText: /\S/ }).count() >= 1)
-  check('AC-13 folha permanece aberta após falha de envio', await button(submitting, 'Confirmar novo horário').isVisible())
+  check('AC-13 folha permanece aberta após falha de envio', await button(submitting, 'Enviar novo horário').isVisible())
   await shot(submitting, 'mix-41-envio-falhou')
 } catch (error) {
   run.fail(error)

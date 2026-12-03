@@ -55,8 +55,8 @@ export default function ServiceLocationMap({ latitude, longitude, radiusKm, labe
   // CMP-16 / DS §12: pino em action.primary, cobertura em teal; sem HEX literal (CMP-21).
   const palette: MapPalette = {
     pin: colors.action.primary,
-    area: colors.action.secondary,
-    ground: colors.surface.tealSubtle,
+    area: colors.action.link,
+    ground: colors.surface.band,
     halo: colors.surface.default,
   }
   const pick = useRef(onPick)

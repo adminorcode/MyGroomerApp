@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  apiUrl,
   checkContrast,
   evidenceFile,
   fillServiceAddress,
@@ -21,7 +22,7 @@ const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.
 require(path.join(apiRoot, 'node_modules/dotenv')).config({ path: path.join(apiRoot, '.env'), quiet: true })
 const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
 
-const api = 'http://127.0.0.1:3000/api/v1'
+const api = `${apiUrl}/api/v1`
 const providerId = '10000000-0000-4000-8000-000000000003'
 const rules = 'Atendimento em domicílio. O tutor precisa estar presente durante o serviço.'
 const newRules = 'Atendimento em domicílio com hora marcada. Levo secador e produtos próprios.'
@@ -153,7 +154,7 @@ async function pickFile(page, buttonName) {
 async function openOwnProfile(page) {
   await page.getByRole('button', { name: 'Abrir perfil' }).click()
   await page.getByRole('button', { name: 'Perfil público' }).click()
-  await page.getByText('Descrição profissional', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
 }
 
 async function openSearchProfile(page) {
@@ -174,15 +175,15 @@ async function run(browser) {
   await page.getByRole('button', { name: 'Perfil público' }).click()
   await page.getByText('Não foi possível conectar. Verifique sua internet e tente novamente.').waitFor({ timeout: 20000 })
   check('AC-01 erro do perfil', true)
-  await saveScreenshot(page, path.join(shots, '00-mobile-erro.png'))
+  await saveScreenshot(page, path.join(shots, 'b-gppe-00-mobile-erro.png'))
   gate.fail = false
   gate.delayMs = 1200
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await page.getByText('Carregando perfil', { exact: true }).waitFor({ timeout: 5000 })
   check('AC-01 carregando', true)
-  await saveScreenshot(page, path.join(shots, '00b-mobile-carregando.png'))
+  await saveScreenshot(page, path.join(shots, 'b-gppe-00b-mobile-carregando.png'))
   gate.delayMs = 0
-  await page.getByText('Descrição profissional', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
 
   const header = page.getByLabel('Profissional Groomer de Teste')
   await header.waitFor()
@@ -219,32 +220,32 @@ async function run(browser) {
       && await page.getByRole('button', { name: 'Adicionar fotos' }).count() > 0
       && await page.getByRole('button', { name: 'Editar área' }).isVisible(),
   )
-  await saveScreenshot(page, path.join(shots, '01-mobile-perfil.png'), { fullPage: true })
+  await saveScreenshot(page, path.join(shots, 'b-gppe-01-mobile-perfil.png'), { fullPage: true })
   await page.getByText('Fotos / Galeria', { exact: true }).scrollIntoViewIfNeeded()
-  await saveScreenshot(page, path.join(shots, '01d-mobile-vazio.png'))
+  await saveScreenshot(page, path.join(shots, 'b-gppe-01d-mobile-vazio.png'))
 
   await page.getByRole('button', { name: 'Editar horários' }).click()
-  await page.getByText('Dias de trabalho', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Dias de trabalho').filter({ visible: true }).first().waitFor({ timeout: 20000 })
   check(
     'AC-03 horários abre a rotina pelo perfil',
     await page.getByRole('button', { name: 'Ir para revisão' }).count() === 0
-      && await page.getByRole('button', { name: 'Salvar' }).count() > 0,
+      && await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).count() > 0,
   )
   await page.getByRole('button', { name: 'sábado, desligado' }).click()
   await page.getByRole('textbox', { name: 'Início de sábado' }).fill('08:00')
   await page.getByRole('textbox', { name: 'Fim de sábado' }).fill('12:00')
-  await page.getByRole('button', { name: 'Salvar' }).click()
+  await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).click()
   await page.getByLabel('Sáb, 08:00 às 12:00').waitFor({ timeout: 20000 })
   check('AC-03 horários', true)
-  await saveScreenshot(page, path.join(shots, '01b-mobile-horarios.png'), { fullPage: true })
+  await saveScreenshot(page, path.join(shots, 'b-gppe-01b-mobile-horarios.png'), { fullPage: true })
 
   await page.getByRole('button', { name: 'Editar descrição' }).click()
   const descriptionField = page.getByRole('textbox', { name: 'Sua descrição' })
   await descriptionField.waitFor()
   await descriptionField.fill(newRules)
-  await saveScreenshot(page, path.join(shots, '01c-mobile-descricao.png'), { fullPage: true })
+  await saveScreenshot(page, path.join(shots, 'b-gppe-01c-mobile-descricao.png'), { fullPage: true })
   await page.route('**/api/v1/providers/me/description', route => route.abort())
-  await page.getByRole('button', { name: 'Salvar' }).click()
+  await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).click()
   await page.getByText('Não foi possível conectar. Verifique sua internet e tente novamente.').waitFor({ timeout: 15000 })
   check(
     'AC-03 falha ao salvar a descrição mantém o texto',
@@ -252,34 +253,34 @@ async function run(browser) {
       && await page.getByText(rules, { exact: true }).count() === 0,
   )
   await page.unroute('**/api/v1/providers/me/description')
-  await page.getByRole('button', { name: 'Salvar' }).click()
+  await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).click()
   await page.getByText(newRules, { exact: true }).waitFor({ timeout: 20000 })
   check('AC-03 descrição', true)
 
   await page.getByRole('button', { name: 'Editar área' }).click()
-  await page.getByRole('button', { name: '5 km' }).click()
-  await page.getByRole('button', { name: 'Salvar' }).click()
+  await page.getByRole('radio', { name: '5 km', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).click()
   await page.getByText('Raio de até 5 km', { exact: true }).waitFor({ timeout: 25000 })
   check('AC-03 área', true)
 
   await page.getByRole('button', { name: 'Editar serviços' }).click()
   await page.getByRole('button', { name: 'Editar Banho', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Preço pequeno' }).fill('95,00')
-  await page.getByRole('textbox', { name: 'Preço médio' }).fill('105,00')
-  await page.getByRole('textbox', { name: 'Preço grande' }).fill('115,00')
-  await page.getByRole('button', { name: 'Concluir' }).click()
-  await page.getByRole('button', { name: 'Salvar' }).click()
+  await page.getByRole('textbox', { name: 'Preço pequeno' }).fill('9500')
+  await page.getByRole('textbox', { name: 'Preço médio' }).fill('10500')
+  await page.getByRole('textbox', { name: 'Preço grande' }).fill('11500')
+  await page.getByRole('button', { name: 'Salvar serviço' }).click()
+  await page.getByRole('button', { name: 'Salvar', exact: true }).filter({ visible: true }).click()
   await page.getByText(/A partir de R\$\s?95,00/).waitFor({ timeout: 25000 })
   check('AC-03 serviços', true)
 
   await page.getByRole('button', { name: 'Editar foto' }).click()
   await page.getByRole('button', { name: 'Escolher foto' }).waitFor()
-  await saveScreenshot(page, path.join(shots, '02b-mobile-foto.png'), { fullPage: true })
+  await saveScreenshot(page, path.join(shots, 'b-gppe-02b-mobile-foto.png'), { fullPage: true })
   await pickFile(page, 'Escolher foto')
   await page.locator('img[src^="blob:"]:visible').first().waitFor({ timeout: 20000 })
   check('AC-03 foto do cabeçalho', await page.locator('img[src^="blob:"]:visible').count() >= 1)
 
-  await page.getByRole('button', { name: 'Voltar' }).click()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).filter({ visible: true }).click()
   await openOwnProfile(page)
   await page.locator('img[src^="blob:"]:visible').first().waitFor({ timeout: 20000 })
   check('AC-03 foto permanece ao reabrir', await page.locator('img[src^="blob:"]:visible').count() >= 1)
@@ -288,7 +289,7 @@ async function run(browser) {
   await page.getByRole('button', { name: 'Remover foto da galeria 1' }).waitFor({ timeout: 20000 })
   await page.locator('img[src^="blob:"]:visible').nth(1).waitFor({ timeout: 20000 })
   check('AC-05 foto incluída na galeria', await page.locator('img[src^="blob:"]:visible').count() === 2)
-  await saveScreenshot(page, path.join(shots, '02-mobile-galeria.png'), { fullPage: true })
+  await saveScreenshot(page, path.join(shots, 'b-gppe-02-mobile-galeria.png'), { fullPage: true })
 
   await checkContrast(page, page.getByText('Perfil público', { exact: true }).last(), 'tema claro em 390', check)
 
@@ -307,9 +308,9 @@ async function run(browser) {
   await page.locator('img[src^="blob:"]:visible').nth(1).waitFor({ timeout: 20000 })
   check('AC-04 prévia mostra a galeria publicada', await page.locator('img[src^="blob:"]:visible').count() === 2)
   check('AC-03 prévia mostra a descrição nova', await page.getByText(newRules, { exact: true }).count() > 0)
-  await saveScreenshot(page, path.join(shots, '03-mobile-previa.png'), { fullPage: true })
+  await saveScreenshot(page, path.join(shots, 'b-gppe-03-mobile-previa.png'), { fullPage: true })
 
-  await page.getByRole('button', { name: 'Voltar' }).click()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).filter({ visible: true }).click()
   await page.getByRole('button', { name: 'Remover foto da galeria 1' }).click()
   await page.getByText('Nenhuma foto na galeria.', { exact: true }).waitFor({ timeout: 20000 })
   check('AC-05 foto removida do perfil', true)
@@ -317,7 +318,7 @@ async function run(browser) {
   await page.getByText('A prévia não inicia um agendamento.', { exact: true }).waitFor({ timeout: 20000 })
   await page.getByText('Nenhuma foto publicada.', { exact: true }).waitFor({ timeout: 20000 })
   check('AC-05 foto removida sai da prévia', await page.locator('img[src^="blob:"]:visible').count() === 1)
-  await page.getByRole('button', { name: 'Voltar' }).click()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).filter({ visible: true }).click()
 
   const tutor = await openPage(browser, { viewport: 'mobile' })
   await loginTutor(tutor)
@@ -338,7 +339,7 @@ async function run(browser) {
   check('AC-04 busca começa sem serviço selecionado', await book.isDisabled())
   await tutor.getByRole('radio', { name: /^Banho, A partir de/ }).click()
   check('AC-04 busca agenda depois da seleção', await book.isEnabled())
-  await saveScreenshot(tutor, path.join(shots, '05-mobile-busca.png'), { fullPage: true })
+  await saveScreenshot(tutor, path.join(shots, 'b-gppe-05-mobile-busca.png'), { fullPage: true })
   await tutor.context().close()
 
   const emptyPage = await openPage(browser, { viewport: 'mobile' })
@@ -359,7 +360,7 @@ async function run(browser) {
       && await emptyPage.getByText('Nenhuma foto na galeria.', { exact: true }).count() > 0,
   )
   await emptyPage.getByText('Fotos / Galeria', { exact: true }).scrollIntoViewIfNeeded()
-  await saveScreenshot(emptyPage, path.join(shots, '01e-mobile-vazios.png'))
+  await saveScreenshot(emptyPage, path.join(shots, 'b-gppe-01e-mobile-vazios.png'))
   await emptyPage.getByRole('button', { name: 'Visualizar como tutor' }).click()
   await emptyPage.getByText('A prévia não inicia um agendamento.', { exact: true }).waitFor({ timeout: 20000 })
   await emptyPage.getByText('Nenhum serviço disponível', { exact: true }).waitFor({ timeout: 20000 })
@@ -374,10 +375,10 @@ async function run(browser) {
   await loginProfessional(wide)
   await openOwnProfile(wide)
   await checkContrast(wide, wide.getByText('Perfil público', { exact: true }).last(), 'tema claro em 1440', check)
-  await saveScreenshot(wide, path.join(shots, '04-desktop-perfil.png'), { fullPage: true })
+  await saveScreenshot(wide, path.join(shots, 'b-gppe-04-desktop-perfil.png'), { fullPage: true })
   await wide.getByText('Fotos / Galeria', { exact: true }).scrollIntoViewIfNeeded()
   check('AC-01 galeria alcançável em 1440', await wide.getByRole('button', { name: 'Adicionar fotos' }).isVisible())
-  await saveScreenshot(wide, path.join(shots, '04b-desktop-galeria.png'))
+  await saveScreenshot(wide, path.join(shots, 'b-gppe-04b-desktop-galeria.png'))
   await wide.context().close()
   await page.context().close()
 }

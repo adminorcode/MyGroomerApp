@@ -19,7 +19,7 @@ type Props = {
 }
 
 export default function GroomerPublicProfileView({ profile, mode, selectedServiceId, onSelectService }: Props) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius, fonts } = useMGTheme()
   const uploadedPhoto = useAuthorizedImage(profile.photo_id ? `/providers/public-photo/${profile.provider_id}` : null)
   const photoUrl = uploadedPhoto ?? profile.photo_url ?? null
   const days = scheduleDays(profile.schedule)
@@ -28,9 +28,9 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
   const reviews = useProviderReviews(profile.user_id)
 
   return (
-    <View style={{ gap: spacing.lg }}>
+    <View style={{ gap: space[5] }}>
       {!photoUrl && !profile.photo_id && mode === 'booking' ? (
-        <View style={{ backgroundColor: colors.surface.tealSubtle, borderRadius: radius.xl, alignItems: 'center', padding: spacing.base }}>
+        <View style={{ backgroundColor: colors.surface.band, borderRadius: radius.lg, alignItems: 'center', padding: space[4] }}>
           <MGArtwork name="poodle" width={192} height={160} />
         </View>
       ) : null}
@@ -49,10 +49,17 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
         ) : reviews.isError ? (
           <MGText variant="bodySmall" color="secondary">Não foi possível carregar as avaliações.</MGText>
         ) : reviews.data && reviews.data.length > 0 ? (
-          <View style={{ gap: spacing.sm }}>
+          <View style={{ gap: space[2] }}>
             {reviews.data.map(review => (
-              <View key={review.id} style={{ gap: spacing.xxs }}>
-                <MGText variant="label">{review.author_name?.trim() || 'Tutor'}</MGText>
+              <View key={review.id} style={{ gap: space[1], paddingTop: space[2], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                  <MGText variant="label" style={{ flex: 1 }}>{review.author_name?.trim() || 'Tutor'}</MGText>
+                  <View accessible accessibilityLabel={`Nota ${review.rating} de 5`} style={{ flexDirection: 'row', gap: 2 }}>
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <MGIcon key={star} name="star" size={14} color={star <= review.rating ? colors.text.primary : colors.border.control} fill={star <= review.rating ? colors.text.primary : 'none'} />
+                    ))}
+                  </View>
+                </View>
                 <MGText variant="bodySmall" color="secondary">{`Nota ${review.rating} de 5`}</MGText>
                 {review.comment?.trim() ? <MGText variant="body">{review.comment}</MGText> : null}
               </View>
@@ -71,7 +78,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
 
       <Section icon="map-pin" title="Área de atendimento">
         {profile.area ? (
-          <View style={{ gap: spacing.xxs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface.tealSubtle }}>
+          <View style={{ gap: space[1], padding: space[3], borderRadius: radius.md, backgroundColor: colors.surface.band }}>
             <MGText variant="title">{areaRadiusLabel(profile.area.radius_km)}</MGText>
             <MGText variant="body">{profile.area.address}</MGText>
           </View>
@@ -99,13 +106,13 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
               ))}
             </View>
             {!selectedServiceId ? (
-              <MGText variant="caption" color="secondary" style={{ marginTop: spacing.xs }}>
+              <MGText variant="caption" color="secondary" style={{ marginTop: space[1] }}>
                 Selecione um serviço para continuar.
               </MGText>
             ) : null}
           </>
         ) : (
-          <View style={{ gap: spacing.sm }}>
+          <View style={{ gap: space[2] }}>
             {services.map(service => (
               <View
                 key={service.id}
@@ -113,19 +120,18 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: spacing.sm,
+                  gap: space[2],
                   minHeight: 48,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
+                  paddingHorizontal: space[3],
+                  paddingVertical: space[2],
                   borderRadius: radius.lg,
                   borderWidth: 1,
-                  borderColor: colors.border.default,
+                  borderColor: colors.border.subtle,
                   backgroundColor: colors.surface.default,
                 }}
               >
                 <MGText variant="title" style={{ flex: 1 }}>{service.name}</MGText>
-                {/* R3: valor do atendimento em teal, sobre branco (R5). */}
-                <MGText variant="body" color="money" style={{ fontWeight: '700' }}>
+                <MGText variant="body" color="support" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>
                   A partir de {formatMoney(service.price)}
                 </MGText>
               </View>
@@ -138,7 +144,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
         {days.length === 0 ? (
           <MGText variant="body" color="secondary">Nenhum dia de atendimento publicado.</MGText>
         ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
             {days.map(day => (
               <ScheduleDay key={day.weekday} day={day} />
             ))}
@@ -154,7 +160,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
       </Section>
       {mode === 'preview' ? (
         <MGCard>
-          <View style={{ gap: spacing.sm }}>
+          <View style={{ gap: space[2] }}>
             <MGText variant="title">Seu perfil na busca</MGText>
             <MGText variant="bodySmall" color="secondary">Confira como seus serviços, horários e fotos aparecem para o tutor.</MGText>
           </View>
@@ -169,14 +175,14 @@ function Section({ icon, title, children }: {
   title: string
   children: ReactNode
 }) {
-  const { colors, spacing } = useMGTheme()
+  const { colors, space } = useMGTheme()
   return (
     <MGCard>
-    <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        {/* R3: seções de operação e atendimento do profissional em teal. */}
-        <MGIcon name={icon} size={20} color={colors.brand.teal} />
-        <MGText variant="heading3" accessibilityRole="header" style={{ flex: 1 }}>{title}</MGText>
+    <View style={{ gap: space[2] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        {/* v1.1 (D-05): ícone de seção em text.primary; o rosa fica no CTA. */}
+        <MGIcon name={icon} size={20} color={colors.text.primary} />
+        <MGText variant="subheading" accessibilityRole="header" style={{ flex: 1 }}>{title}</MGText>
       </View>
       {children}
     </View>
@@ -185,17 +191,17 @@ function Section({ icon, title, children }: {
 }
 
 function ScheduleDay({ day }: { day: PublicProfileScheduleDay }) {
-  const { colors, spacing, radius } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   return (
     <View
       accessible
       accessibilityLabel={`${weekdayLabel(day.weekday)}, ${scheduleText(day)}`}
       style={{
         minWidth: 84,
-        paddingHorizontal: spacing.sm,
-        paddingVertical: spacing.xs,
+        paddingHorizontal: space[2],
+        paddingVertical: space[1],
         borderRadius: radius.md,
-        backgroundColor: colors.surface.tealSubtle,
+        backgroundColor: colors.surface.band,
         gap: 2,
       }}
     >
@@ -210,10 +216,12 @@ function ServiceOption({ service, selected, onSelect }: {
   selected: boolean
   onSelect?: (id: string) => void
 }) {
-  const { colors, spacing, radius, fonts } = useMGTheme()
+  const { colors, space, radius, fonts } = useMGTheme()
   const price = `A partir de ${formatMoney(service.price)}`
   const label = selected ? `${service.name}, selecionado, ${price}` : `${service.name}, ${price}`
 
+  const border = selected ? 2 : 1
+  // v1.1 (D-04): serviço escolhido com fundo branco, borda 2 px text.primary e texto 800; preço em teal.
   return (
     <Pressable
       accessibilityRole="radio"
@@ -221,25 +229,24 @@ function ServiceOption({ service, selected, onSelect }: {
       aria-checked={selected}
       accessibilityLabel={label}
       onPress={() => onSelect?.(service.id)}
-      style={{
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        minHeight: 40,
-        paddingHorizontal: spacing.md,
-        paddingVertical: 0,
-        marginBottom: spacing.sm,
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: selected ? colors.action.primary : colors.border.default,
-        // R1: seleção é ação rosa, com texto branco (mesma regra do chip selecionado, CMP-06).
-        backgroundColor: selected ? colors.action.primary : colors.surface.default,
-        gap: spacing.sm,
-      }}
+        minHeight: 48,
+        paddingHorizontal: space[3] - (border - 1),
+        paddingVertical: space[2] - (border - 1),
+        marginBottom: space[2],
+        borderRadius: radius.md,
+        borderWidth: border,
+        borderColor: selected ? colors.text.primary : colors.border.subtle,
+        backgroundColor: pressed && !selected ? colors.surface.canvas : colors.surface.default,
+        gap: space[2],
+      })}
     >
-      <MGText variant="title" color={selected ? 'inverse' : 'primary'} style={{ flex: 1 }}>{service.name}</MGText>
-      {/* R3 teal sobre branco; sobre a seleção rosa o preço vai em branco (R1/R5). */}
-      <MGText variant="body" color={selected ? 'inverse' : 'teal'} style={{ fontFamily: fonts.bold }}>{price}</MGText>
+      {selected ? <MGIcon name="check" size={16} strokeWidth={3} color={colors.text.primary} /> : null}
+      <MGText variant="title" style={{ flex: 1, fontFamily: selected ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{service.name}</MGText>
+      <MGText variant="bodySmall" color="support" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>{price}</MGText>
     </Pressable>
   )
 }

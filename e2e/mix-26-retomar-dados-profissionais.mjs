@@ -1,19 +1,41 @@
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
 
-const plan = '027-mistura-acolhedora-editorial'
+const require = createRequire(import.meta.url)
+const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
+require(path.join(apiRoot, 'node_modules/dotenv')).config({ path: path.join(apiRoot, '.env'), quiet: true })
+const { Pool } = require(path.join(apiRoot, 'node_modules/pg'))
+const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+const providerId = '10000000-0000-4000-8000-000000000003'
+// Plano 057: o groomer do seed já configurou. Sem dia ligado, a aba Serviços volta aos passos e o passo 2 leva ao passo 1.
+const weekdayRows = (await pool.query('SELECT weekday, start_minute, end_minute, break_start_minute, break_end_minute FROM provider_weekdays WHERE provider_id = $1', [providerId])).rows
+await pool.query('DELETE FROM provider_weekdays WHERE provider_id = $1', [providerId])
+async function restoreWeekdays() {
+  await pool.query('DELETE FROM provider_weekdays WHERE provider_id = $1', [providerId])
+  for (const day of weekdayRows) {
+    await pool.query(
+      'INSERT INTO provider_weekdays (provider_id, weekday, start_minute, end_minute, break_start_minute, break_end_minute) VALUES ($1, $2, $3, $4, $5, $6)',
+      [providerId, day.weekday, day.start_minute, day.end_minute, day.break_start_minute, day.break_end_minute],
+    )
+  }
+}
+
+const plan = process.env.E2E_EVIDENCE_PLAN || '057-telas-profissional-v11'
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/mix-26-retomar-dados-profissionais.mjs',
   evidence: evidenceFile(plan, 'mix-26-retomar-dados-profissionais.log'),
 })
 const { check } = run
-const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/b-mix26-${name}.png`))
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
-const CTA_PINK = 'rgb(198, 72, 120)' // action.primary (AC-02, R1)
-const TEXT_PINK = 'rgb(198, 38, 105)' // action.primaryOutline (contorno secundário, R1)
-const TEAL = 'rgb(22, 125, 131)' // brand.teal (faixa de cabeçalho, R3/R4)
-const TEAL_SUBTLE = 'rgb(233, 243, 242)' // surface.tealSubtle (bloco da ilustração)
-const BORDER_STRONG = 'rgb(96, 118, 122)' // border.strong (contorno do passo pendente)
+// Plano 057 (v1.1): tokens em vigor. O formulário do passo 1 é do plano 055.
+const CTA_PINK = 'rgb(196, 45, 111)' // action.primary
+const LINK = 'rgb(176, 18, 86)' // action.link (contorno e texto da ação secundária)
+const TEXT_PRIMARY = 'rgb(73, 47, 53)' // text.primary
+const CANVAS = 'rgb(247, 243, 241)' // surface.canvas
 const WHITE = 'rgb(255, 255, 255)'
 
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
@@ -32,10 +54,16 @@ async function visible(locator) {
   return locator.first()
 }
 
+// Botões têm uma área tocável transparente por fora (D-03): mede a caixa visível.
 async function boxOf(control) {
   return control.evaluate(el => {
-    const cs = getComputedStyle(el)
-    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, shadow: cs.boxShadow, radius: cs.borderRadius, minHeight: cs.minHeight }
+    const nodes = [el, ...el.querySelectorAll('*')]
+    const visual = nodes.find(node => {
+      const cs = getComputedStyle(node)
+      return cs.borderTopWidth !== '0px' || cs.backgroundColor !== 'rgba(0, 0, 0, 0)'
+    }) ?? el
+    const cs = getComputedStyle(visual)
+    return { background: cs.backgroundColor, border: cs.borderTopColor, borderWidth: cs.borderTopWidth, radius: cs.borderRadius, height: Math.round(visual.getBoundingClientRect().height) }
   })
 }
 
@@ -52,8 +80,8 @@ async function openRetomada(page) {
   await loginProfessional(page)
   const tab = page.getByRole('tab', { name: 'Serviços', exact: true }).or(page.getByRole('button', { name: 'Serviços', exact: true }))
   await tab.first().click()
-  await (await visible(page.getByText('Dados do serviço', { exact: true }))).waitFor({ timeout: 20000 })
-  await (await visible(button(page, 'Voltar'))).click()
+  await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).filter({ visible: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Voltar ao passo anterior' }).filter({ visible: true }).click()
   await (await visible(page.getByText('Cadastro profissional', { exact: true }))).waitFor({ timeout: 20000 })
 }
 
@@ -66,29 +94,17 @@ try {
   await openRetomada(page)
   await page.getByRole('checkbox').first().waitFor({ timeout: 20000 })
   const title = await visible(page.getByText('Cadastro profissional', { exact: true }))
-  const band = await title.evaluate(el => {
-    let node = el
-    while (node) {
-      if (getComputedStyle(node).backgroundColor === 'rgb(22, 125, 131)') return { found: true, top: node.getBoundingClientRect().top }
-      node = node.parentElement
-    }
-    return { found: false, top: -1 }
-  })
-  check('CMP-05 faixa teal de cabeçalho com brand.teal na retomada', band.found && band.top < 160, JSON.stringify(band))
   const titleColor = (await title.evaluate(el => getComputedStyle(el).color))
-  check('CMP-05 título sobre a faixa em texto inverso (branco)', titleColor === WHITE, titleColor)
-  check('CMP-05 título inverso mantém contraste 4,5:1 sobre a faixa', ratio(titleColor, TEAL) >= 4.5, `${ratio(titleColor, TEAL).toFixed(2)}:1`)
-  check('CMP-05 Voltar visível na faixa', await (await visible(button(page, 'Voltar'))).isVisible())
+  check('057 AC-ui título da retomada em text.primary', titleColor === TEXT_PRIMARY, titleColor)
+  check('057 AC-ui título mantém contraste 4,5:1 sobre surface.canvas', ratio(titleColor, CANVAS) >= 4.5, `${ratio(titleColor, CANVAS).toFixed(2)}:1`)
+  check('CMP-05 Voltar visível na retomada', await (await visible(button(page, 'Voltar'))).isVisible())
 
-  const stepper = page.getByLabel('Passo 1 de 4: Cadastro profissional')
-  const currentStep = await stepper.locator(':scope > div').nth(0).locator(':scope > div').nth(0).locator(':scope > div').nth(1).evaluate(el => getComputedStyle(el).backgroundColor)
-  const pendingStep = await stepper.locator(':scope > div').nth(1).locator(':scope > div').nth(0).locator(':scope > div').nth(1).evaluate(el => ({ bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor }))
-  check('CMP-19 passo atual do stepper em action.primary', currentStep === CTA_PINK, currentStep)
-  check('CMP-19 passo pendente em contorno, sem preenchimento rosa', pendingStep.bg === WHITE && pendingStep.border === BORDER_STRONG, JSON.stringify(pendingStep))
+  // 055/057: a retomada mostra o mesmo StepProgress "Passo 1 de 5 · Cadastro" dos passos 2 a 5.
+  const stepper = page.getByRole('progressbar', { name: 'Passo 1 de 5: Cadastro' })
+  check('CMP-19 retomada com StepProgress Passo 1 de 5 · Cadastro', await stepper.count() === 1 && await page.getByText('Passo 1 de 5 · Cadastro', { exact: true }).first().isVisible())
 
   const illustration = (await visible(page.getByTestId('artwork-professional'))).locator('xpath=..')
-  const illustrationBox = await illustration.evaluate(el => ({ radius: getComputedStyle(el).borderRadius, bg: getComputedStyle(el).backgroundColor }))
-  check('CMP-01 ilustração da retomada em bloco tealSubtle com raio 20', illustrationBox.bg === TEAL_SUBTLE && illustrationBox.radius === '20px', JSON.stringify(illustrationBox))
+  check('CMP-01 ilustração da retomada visível', await illustration.isVisible())
 
   // Ícone IdCard da linha do campo CPF / CNPJ: sobe pelo DOM até o bloco da linha (FieldRow) que contém o SVG.
   // XPath com "svg" não casa no DOM HTML, por isso não usa ancestor::div[.//svg].
@@ -98,29 +114,29 @@ try {
     const svg = node?.querySelector('svg')
     return svg ? getComputedStyle(svg).stroke : null
   })
-  check('R3 ícone de identidade da retomada em teal', identityStroke === TEAL, String(identityStroke))
+  check('057 AC-ui ícone de identidade da retomada em text.primary', identityStroke === TEXT_PRIMARY, String(identityStroke))
 
   const continuar = button(page, 'Continuar')
   const continuarBox = await boxOf(continuar)
   const continuarText = await styleOf(continuar, 'Continuar')
   check('AC-02 CTA Continuar usa action.primary com texto branco', continuarBox.background === CTA_PINK && continuarText.color === WHITE, `${continuarBox.background} ${continuarText.color}`)
-  check('AC-07 CTA Continuar com altura 40 e raio 16', continuarBox.minHeight === '40px' && continuarBox.radius === '16px', `${continuarBox.minHeight} ${continuarBox.radius}`)
+  check('057 AC-ui CTA Continuar com altura mínima 44 e raio md ou lg', continuarBox.height >= 44 && ['10px', '12px'].includes(continuarBox.radius), `${continuarBox.height} ${continuarBox.radius}`)
 
   const salvar = button(page, 'Salvar e sair')
   const salvarBox = await boxOf(salvar)
   const salvarText = await styleOf(salvar, 'Salvar e sair')
-  check('R1 ação secundária Salvar e sair em contorno rosa-texto', salvarBox.border === TEXT_PINK && salvarText.color === TEXT_PINK && salvarBox.background === 'rgba(0, 0, 0, 0)', JSON.stringify(salvarBox))
+  check('057 AC-ui ação secundária Salvar e sair com contorno e texto action.link', salvarBox.border === LINK && salvarText.color === LINK && salvarBox.background === WHITE, JSON.stringify(salvarBox))
 
   const anexar = button(page, 'Selecionar arquivos')
   const anexarBox = await boxOf(anexar)
-  check('R1 Selecionar arquivos em contorno rosa, sem variante teal', anexarBox.border === TEXT_PINK && anexarBox.background === 'rgba(0, 0, 0, 0)', JSON.stringify(anexarBox))
+  check('057 AC-ui Selecionar arquivos é ação secundária com contorno action.link', anexarBox.border === LINK && anexarBox.background === WHITE, JSON.stringify(anexarBox))
   await shot(page, '26-retomada-dados')
 
   // --- Carregando: dados do profissional em busca (tela 26) ---
   const slow = await openPage(browser)
   await gateRoute(slow, '**/providers/registration', { delayMs: 3000 })
   await openRetomada(slow)
-  check('AC-08 carregamento mantém título e Voltar na faixa', await (await visible(slow.getByText('Cadastro profissional', { exact: true }))).isVisible() && await (await visible(button(slow, 'Voltar'))).isVisible())
+  check('AC-08 carregamento mantém título e Voltar', await (await visible(slow.getByText('Cadastro profissional', { exact: true }))).isVisible() && await (await visible(button(slow, 'Voltar'))).isVisible())
   check('AC-08 carregamento exibe indicador acessível', await (await visible(slow.getByLabel('Carregando', { exact: true }))).isVisible())
   check('AC-08 Salvar e sair desabilitado enquanto carrega', await (await visible(button(slow, 'Salvar e sair'))).isDisabled())
   await shot(slow, '26-retomada-carregando')
@@ -135,12 +151,14 @@ try {
   const retry = await visible(button(failing, 'Tentar novamente'))
   check('AC-08 erro mantém a ação Tentar novamente', await retry.isVisible())
   const retryBox = await boxOf(retry)
-  check('R1 Tentar novamente em contorno rosa-texto', retryBox.border === TEXT_PINK && retryBox.background === 'rgba(0, 0, 0, 0)', JSON.stringify(retryBox))
+  check('057 AC-ui Tentar novamente é ação secundária com contorno action.link', retryBox.border === LINK && retryBox.background === WHITE, JSON.stringify(retryBox))
   check('AC-08 Continuar desabilitado no erro', await (await visible(button(failing, 'Continuar'))).isDisabled())
-  check('CMP-05 faixa teal permanece no erro', await (await visible(failing.getByText('Cadastro profissional', { exact: true }))).isVisible())
+  check('CMP-05 título permanece no erro', await (await visible(failing.getByText('Cadastro profissional', { exact: true }))).isVisible())
   await shot(failing, '26-retomada-erro')
 } catch (error) {
   run.fail(error)
 } finally {
+  await restoreWeekdays().catch(error => run.fail(error))
+  await pool.end()
   await run.finish(browser)
 }
