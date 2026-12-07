@@ -117,6 +117,7 @@ export default function ProviderRequestsScreen({ navigation }: Props) {
             scheduledAtLabel={requestDateLabel(item.scheduled_at)}
             location={item.customer_location}
             price={item.price}
+            tutorProducts={item.tutor_products}
             blocked={respond.isPending}
             responding={respond.isPending && respond.variables?.bookingId === item.id ? respond.variables.response : null}
             onAccept={() => { void answer(item.id, 'accept') }}

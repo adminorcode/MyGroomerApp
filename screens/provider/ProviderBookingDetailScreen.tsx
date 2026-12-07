@@ -293,6 +293,19 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
             </MGCard>
           </InfoSection>
 
+          {data.tutor_products?.trim() ? (
+            <InfoSection title="Produtos do tutor">
+              <MGCard padding={space[4]}>
+                <View testID="booking-detail-tutor-products" style={{ gap: space[2] }}>
+                  <IconLine icon="package">{data.tutor_products.trim()}</IconLine>
+                  <MGText variant="caption" color="secondary">
+                    O tutor vai levar estes produtos. Se não puder usá-los, recuse o atendimento.
+                  </MGText>
+                </View>
+              </MGCard>
+            </InfoSection>
+          ) : null}
+
           <InfoSection title="Pet">
             <MGCard padding={space[4]}>
               <FactGrid facts={[

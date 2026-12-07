@@ -9,8 +9,8 @@ import { useGetProviderServiceById } from '../../hooks/useProviders'
 import { usePets } from '../../hooks/usePets'
 import { createBooking, getBookingSlots, BookingSlots } from '../../services/booking.service'
 import { Booking, BookingStatus, CreateBookingResponse } from '../../types/booking.types'
-import { BookingStatusBadge, BookingSummary, BookingSummaryRow, StepFooter, SuccessHero } from '../../design-system/patterns'
-import { MGButton, MGEnter, MGErrorState, MGIcon, MGText } from '../../design-system/components'
+import { BookingStatusBadge, BookingSummary, BookingSummaryRow, CheckboxRow, StepFooter, SuccessHero } from '../../design-system/patterns'
+import { MGButton, MGCard, MGEnter, MGErrorState, MGIcon, MGText, MGTextField } from '../../design-system/components'
 import BookingFlowScaffold from '../../components/customer/BookingFlowScaffold'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { motion } from '../../design-system/tokens'
@@ -51,6 +51,10 @@ const detailsRows = (
   ]
 }
 
+// Plano 040: mesmo limite da API (createBookingSchema).
+const TUTOR_PRODUCTS_MAX_LENGTH = 500
+const tutorProductsRequired = 'Informe os produtos que você vai levar'
+
 const paymentFootnote = 'Sujeito ao porte do pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação.'
 
 function AvailabilityNote() {
@@ -86,6 +90,10 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
   const [requestError, setRequestError] = useState('')
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
+  // AC-01: a opção começa desligada. Desligada, o texto digitado não é enviado (AC-04).
+  const [bringsProducts, setBringsProducts] = useState(false)
+  const [tutorProducts, setTutorProducts] = useState('')
+  const [productsError, setProductsError] = useState('')
 
   const loading = service.isLoading || pets.isLoading || slots.isLoading
   const failed = service.isError || pets.isError || slots.isError
@@ -101,6 +109,12 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
 
   const sendRequest = async () => {
     if (sendingRef.current || !ready) return
+    const products = tutorProducts.trim()
+    // AC-02: com a opção ligada, texto vazio não sai do aparelho.
+    if (bringsProducts && !products) {
+      setProductsError(tutorProductsRequired)
+      return
+    }
     sendingRef.current = true
     setSending(true)
     setRequestError('')
@@ -113,6 +127,7 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
         ...(route.params.customerLatitude != null && route.params.customerLongitude != null
           ? { customer_latitude: route.params.customerLatitude, customer_longitude: route.params.customerLongitude }
           : {}),
+        ...(bringsProducts ? { brings_own_products: true, tutor_products: products } : {}),
       })
       setSent({ created: response.data.created, message: response.message, booking: response.data.booking })
       void queryClient.invalidateQueries({ queryKey: ['bookings'] })
@@ -205,6 +220,39 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
       )} {...(shownPrice != null
         ? { totalLabel: 'Valor estimado', totalValue: formatMoney(shownPrice), footnote: paymentFootnote }
         : {})} />
+      <MGCard padding={space[4]} testID="tutor-products">
+        <CheckboxRow
+          testID="tutor-products-option"
+          // O cartão já dá 16 px; a linha do CheckboxRow soma mais 12 em cima.
+          style={{ marginTop: -space[2] }}
+          label="Vou levar os produtos"
+          description="O profissional usa o que você levar e pode recusar se não puder trabalhar com eles."
+          checked={bringsProducts}
+          disabled={sending}
+          onChange={next => {
+            setBringsProducts(next)
+            setProductsError('')
+          }}
+        >
+          <MGTextField
+            testID="tutor-products-text"
+            label="O que você vai levar"
+            placeholder="Ex.: shampoo hipoalergênico e condicionador"
+            required
+            multiline
+            numberOfLines={3}
+            maxLength={TUTOR_PRODUCTS_MAX_LENGTH}
+            value={tutorProducts}
+            editable={!sending}
+            onChangeText={text => {
+              setTutorProducts(text)
+              if (productsError && text.trim()) setProductsError('')
+            }}
+            error={productsError || undefined}
+            helperText={productsError ? undefined : `${tutorProducts.length}/${TUTOR_PRODUCTS_MAX_LENGTH} caracteres`}
+          />
+        </CheckboxRow>
+      </MGCard>
       {alertMessage ? (
         <View accessibilityRole="alert" accessibilityLiveRegion="assertive"
           style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start', padding: space[3], borderRadius: radius.lg, backgroundColor: colors.feedback.errorSurface }}>
@@ -280,6 +328,9 @@ function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Prop
               <View>
                 <SentRow icon="calendar-days" label="Data e horário" value={when} />
                 <SentRow icon="map-pin" label="Local" value={booking.customer_location} />
+                {booking.tutor_products?.trim() ? (
+                  <SentRow icon="package" label="Você vai levar" value={booking.tutor_products.trim()} />
+                ) : null}
                 <View accessible accessibilityLabel={`Valor estimado: ${formatMoney(booking.price)}`}
                   style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
                   <MGText variant="bodySmall" color="secondary">Valor estimado</MGText>
@@ -302,7 +353,7 @@ function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Prop
   )
 }
 
-function SentRow({ icon, label, value }: { icon: 'calendar-days' | 'map-pin', label: string, value: string }) {
+function SentRow({ icon, label, value }: { icon: 'calendar-days' | 'map-pin' | 'package', label: string, value: string }) {
   const { colors, space, radius } = useMGTheme()
   return (
     <View accessible accessibilityLabel={`${label}: ${value}`}

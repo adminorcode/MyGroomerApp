@@ -34,6 +34,8 @@ export interface Booking {
     customer_location: string
     customer_latitude?: number
     customer_longitude?: number
+    /** Plano 040: produtos que o tutor vai levar; nulo quando a opção ficou desligada. */
+    tutor_products?: string | null
     created_at: Date
     updated_at: Date
 }
@@ -45,6 +47,8 @@ export type CreateBookingInput = {
     customer_location: string
     customer_latitude?: number
     customer_longitude?: number
+    brings_own_products?: boolean
+    tutor_products?: string
 }
 
 export type CreateBookingResponse = {

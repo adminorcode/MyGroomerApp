@@ -51,6 +51,7 @@ import {
   House,
   ShowerHead,
   Zap,
+  Package,
   LayoutGrid,
   Star,
   LocateFixed,
@@ -126,6 +127,7 @@ export type MGIconName =
   | 'house'
   | 'shower-head'
   | 'zap'
+  | 'package'
 
 const ICONS: Record<MGIconName, LucideIcon> = {
   'paw-print': PawPrint,
@@ -188,6 +190,7 @@ const ICONS: Record<MGIconName, LucideIcon> = {
   house: House,
   'shower-head': ShowerHead,
   zap: Zap,
+  package: Package,
 }
 
 type Props = {

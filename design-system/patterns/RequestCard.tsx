@@ -32,6 +32,8 @@ export type RequestCardProps = {
   scheduledAtLabel: string
   location?: string | null
   price?: number | null
+  /** Plano 040: produtos que o tutor vai levar. */
+  tutorProducts?: string | null
   group: RequestGroup
   /** Qual resposta está em envio. Os dois botões ficam bloqueados enquanto houver uma. */
   responding?: 'accept' | 'reject' | null
@@ -52,6 +54,7 @@ export default function RequestCard({
   scheduledAtLabel,
   location,
   price,
+  tutorProducts,
   group,
   responding = null,
   blocked = false,
@@ -95,6 +98,12 @@ export default function RequestCard({
               <MGIcon name="map-pin" size={16} color={colors.text.secondary} />
               <MGText variant="bodySmall" color="secondary" style={styles.lineText}>{address}</MGText>
             </View>
+            {tutorProducts?.trim() ? (
+              <View testID="request-card-tutor-products" style={[styles.line, { gap: space[2] }]}>
+                <MGIcon name="package" size={16} color={colors.text.secondary} />
+                <MGText variant="bodySmall" numberOfLines={2} style={styles.lineText}>Tutor leva: {tutorProducts.trim()}</MGText>
+              </View>
+            ) : null}
           </View>
         </View>
   )
