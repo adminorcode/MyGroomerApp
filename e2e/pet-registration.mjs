@@ -1,4 +1,4 @@
-import { evidenceFile, fillServiceAddress, launchBrowser, openCoverageFilters, openPage, openLogin, openRegistrationWelcome, startRun } from './harness.mjs'
+import { evidenceFile, fillServiceAddress, launchBrowser, openCoverageFilters, openPage, openLogin, openRegistrationWelcome, startRun, openAccount } from './harness.mjs'
 import { attachPetPhoto, fillPetWeight } from './pet-form.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -39,7 +39,7 @@ async function registerAndLogin(page, email) {
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(password)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
 }
 
 async function login(page, email) {
@@ -47,11 +47,11 @@ async function login(page, email) {
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(password)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
 }
 
 async function openPets(page) {
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Meus pets' }).click()
 }
 

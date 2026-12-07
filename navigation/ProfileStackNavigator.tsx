@@ -11,6 +11,7 @@ import ServiceMenuScreen from "../screens/provider/ServiceMenuScreen";
 import ServiceOfferEditorScreen from "../screens/provider/ServiceOfferEditorScreen";
 import ServiceLocationScreen from "../screens/provider/ServiceLocationScreen";
 import WeeklyAvailabilityScreen from "../screens/provider/WeeklyAvailabilityScreen";
+import Earnings from "../screens/provider/Earnings";
 import { ServiceMenuDraftProvider } from "../screens/provider/ServiceMenuDraft";
 import { ProfileStackParamList } from "./types";
 
@@ -32,6 +33,7 @@ export function ProfileStackNavigator (){
                 <Stack.Screen name="PetForm" component={PetFormScreen} />
                 <Stack.Screen name="Addresses" component={AddressesScreen} />
                 <Stack.Screen name="AddressForm" component={AddressFormScreen} />
+                <Stack.Screen name="Earnings" component={Earnings} />
                 <Stack.Screen name="DesignSystemShowcase" component={DesignSystemShowcaseScreen} />
             </Stack.Navigator>
         </ServiceMenuDraftProvider>

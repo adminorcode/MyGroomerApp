@@ -1,4 +1,4 @@
-import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
@@ -41,7 +41,7 @@ async function styleOf(locator) {
 }
 
 async function openPets(page) {
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Meus pets', exact: true }).click()
 }
 

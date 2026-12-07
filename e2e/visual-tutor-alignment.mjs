@@ -1,4 +1,4 @@
-import { appUrl, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { appUrl, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openAccount, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
 import { assertLayoutInWindow, captureScroll } from './visual-helpers.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '022-screen-reference-alignment'
@@ -27,7 +27,7 @@ try {
   // Plano 028: a busca precisa de endereço escolhido. Define o padrão e volta à Home para o fluxo abaixo.
   await fillServiceAddress(page, 'Avenida Paulista, São Paulo')
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Início', exact: true }).first().waitFor({ timeout: 20000 })
   await page.getByLabel('Carregando categorias').waitFor()
   check('VIS-07 categorias carregam sem esconder a busca', await page.getByRole('button', { name: 'Buscar um serviço' }).isEnabled())
   await page.getByRole('button', { name: 'Banho e Tosa', exact: true }).waitFor({ timeout: 15000 })
@@ -63,7 +63,9 @@ try {
   // A conta sem endereço padrão requer um local; quando houver padrão, a busca usa esse local real.
   check('VIS-07 busca mantém seleção utilizável', await page.getByRole('radio', { name: 'Banho, selecionado', exact: true }).isEnabled())
 
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  // Plano 056: a folha "Filtros" é modal; fecha antes de ir à conta (aba "Conta", D-NAV).
+  await page.getByTestId('search-filter-sheet').getByRole('button', { name: 'Fechar filtros', exact: true }).click()
+  await openAccount(page)
   const petsGate = { fail: true, delayMs: 0 }
   await gateRoute(page, '**/api/v1/pets', petsGate)
   await page.getByRole('button', { name: 'Meus pets', exact: true }).click()
@@ -111,7 +113,7 @@ try {
     await route.fulfill({ response, json })
   })
   await loginTutor(missingPhoto)
-  await missingPhoto.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(missingPhoto)
   await missingPhoto.getByRole('button', { name: 'Meus pets', exact: true }).click()
   await missingPhoto.getByTestId('artwork-pet-placeholder').and(missingPhoto.locator(':not([aria-hidden="true"] *)')).waitFor()
   check('VIS-08 falha da foto real preserva placeholder e edição', await missingPhoto.getByRole('button', { name: 'Editar Josefino', exact: true }).isEnabled())

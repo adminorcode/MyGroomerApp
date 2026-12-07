@@ -1,4 +1,4 @@
-import { evidenceFile, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, launchBrowser, loginTutor, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '027-mistura-acolhedora-editorial'
 const run = startRun({
@@ -59,7 +59,7 @@ try {
   browser = await launchBrowser()
   const page = await openPage(browser)
   await loginTutor(page)
-  await button(page, 'Abrir perfil').click()
+  await openAccount(page)
   await button(page, 'Design System').click()
   await page.getByText('Showcase de desenvolvimento', { exact: false }).waitFor({ timeout: 15000 })
   // Topo da vitrine (botão Voltar e título), antes de qualquer rolagem.

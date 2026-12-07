@@ -6,6 +6,7 @@ import MGErrorState from './MGErrorState'
 import { useMGTheme } from '../theme/useMGTheme'
 import { layout } from '../../constants/theme'
 import { useAuthenticatedChrome } from '../../navigation/authenticatedChrome'
+import BrandBar from '../../components/shared/AppHeader'
 
 type Props = {
   children?: ReactNode
@@ -24,6 +25,11 @@ type Props = {
   onRetry?: () => void
   contentStyle?: ViewStyle
   scrollRef?: Ref<ScrollView>
+  /**
+   * Barra de marca no topo. Só nas telas raiz das abas (Início, Agendamentos, Conversas, Conta,
+   * Agenda, Solicitações, Serviços). Some sozinha a partir de 768 px, onde a marca fica na coluna lateral.
+   */
+  brandBar?: boolean
 }
 
 export default function MGScreen({
@@ -39,6 +45,7 @@ export default function MGScreen({
   onRetry,
   contentStyle,
   scrollRef,
+  brandBar = false,
 }: Props) {
   const { colors, space } = useMGTheme()
   const chrome = useAuthenticatedChrome()
@@ -89,6 +96,7 @@ export default function MGScreen({
 
   const content = (
     <View style={[styles.root, { backgroundColor: bg }]}>
+      {brandBar ? <BrandBar /> : null}
       {tealBand}
       {body}
       {footer ? (

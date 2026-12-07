@@ -96,7 +96,7 @@ export async function loginTutor(page, account = fixtures.tutor) {
   await page.getByRole('textbox', { name: 'E-mail' }).fill(account.email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(account.password)
   await page.getByRole('button', { name: 'Entrar' }).click()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Início', exact: true }).first().waitFor({ timeout: 20000 })
 }
 
 export async function loginProfessional(page, account = fixtures.groomer) {
@@ -170,7 +170,7 @@ export async function fillServiceAddress(page, address) {
   }
   // Volta à Home do início (o reload preservaria a tela atual, que pode não ser a Home).
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Início', exact: true }).first().waitFor({ timeout: 20000 })
   await page.getByRole('button', { name: 'Buscar um serviço' }).click()
   try {
     await page.getByText(suggestion.label, { exact: false }).waitFor({ timeout: 15000 })
@@ -182,11 +182,43 @@ export async function fillServiceAddress(page, address) {
   return suggestion.label
 }
 
-/** Abre o painel de filtros da busca, se ainda estiver fechado. */
+/**
+ * Abre a conta (pilha de perfil) pela aba "Conta" (D-NAV-01/02). Na barra inferior e na
+ * coluna lateral a aba tem papel tab e o mesmo nome. O avatar do topo saiu (D-NAV-03).
+ */
+export async function openAccount(page) {
+  const tab = page.getByRole('tab', { name: 'Conta', exact: true }).first()
+  await tab.waitFor({ timeout: 20000 })
+  await tab.click()
+}
+
+/** Abre a folha "Filtros" da busca (plano 056, SRCH-04), se ainda estiver fechada. */
+export async function openSearchFilters(page) {
+  const sheet = page.getByTestId('search-filter-sheet')
+  if (!(await sheet.isVisible().catch(() => false))) {
+    await page.getByRole('button', { name: /^Filtros/ }).first().click()
+  }
+  await sheet.waitFor({ timeout: 15000 })
+  return sheet
+}
+
+/** Aplica o rascunho da folha pelo botão "Ver N profissionais" e espera a folha fechar. */
+export async function applySearchFilters(page) {
+  const sheet = page.getByTestId('search-filter-sheet')
+  const apply = sheet.getByRole('button', { name: /^Ver (\d+ profissiona(l|is)|profissionais)$/ })
+  await apply.waitFor({ timeout: 15000 })
+  // A contagem do rascunho pode estar buscando (modalidade/serviço novos): espera o número.
+  await sheet.getByRole('button', { name: /^Ver \d+ profissiona(l|is)$/ }).waitFor({ timeout: 15000 }).catch(() => {})
+  await apply.click()
+  await sheet.waitFor({ state: 'hidden', timeout: 15000 })
+}
+
+/** Abre a folha "Filtros" com a linha "Serviço" expandida (lista de opções em radiogroup "Serviço"). */
 export async function openCoverageFilters(page) {
-  const services = page.getByRole('radiogroup', { name: 'Serviço' })
+  const sheet = await openSearchFilters(page)
+  const services = sheet.getByRole('radiogroup', { name: 'Serviço' })
   if (await services.count() === 0) {
-    await page.getByRole('button', { name: /^Filtros/ }).click()
+    await sheet.getByRole('button', { name: /^Serviço:/ }).click()
   }
   await services.waitFor({ timeout: 15000 })
 }

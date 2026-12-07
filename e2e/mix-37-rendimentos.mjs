@@ -1,4 +1,5 @@
-import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openAccount, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { color } from './tokens.mjs'
 
 const plan = '027-mistura-acolhedora-editorial'
 const run = startRun({
@@ -9,18 +10,21 @@ const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
 
 const EARNINGS = '**/api/v1/providers/earnings'
-// v1.1 (plano 057): dinheiro e ganhos em support.default (#007A77).
-const SUPPORT = 'rgb(0, 122, 119)'
-const WHITE = 'rgb(255, 255, 255)'
+// v1.1 (plano 057): dinheiro e ganhos em support.default, texto branco (text.inverse) no destaque.
+const SUPPORT = color.support.default
+const WHITE = color.text.inverse
 const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number)
 const luminance = values => values.map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
 const ratio = (a, b) => { const v = [luminance(rgb(a)), luminance(rgb(b))].sort((x, y) => y - x); return (v[0] + 0.05) / (v[1] + 0.05) }
 
 // Telas empilhadas permanecem no DOM: só interessa o que está visível.
 const visible = locator => locator.filter({ visible: true })
-const tab = page => page.getByRole('tab', { name: 'Rendimentos', exact: true })
-  .or(page.getByRole('button', { name: 'Rendimentos', exact: true }))
-  .first()
+// D-NAV-02: Rendimentos saiu das abas. Abre pela linha no topo da Conta (pilha de perfil).
+const earningsRow = page => visible(page.getByTestId('profile-earnings-row')).first()
+async function openEarnings(page) {
+  await openAccount(page)
+  await earningsRow(page).click()
+}
 
 async function styleOf(locator) {
   return locator.evaluate(el => {
@@ -44,7 +48,17 @@ try {
   // --- Carregado (tela 37) ---
   const page = await openPage(browser)
   await loginProfessional(page)
-  await tab(page).click()
+  // EARN-01: a Conta tem a linha Rendimentos no topo da lista, com o total recebido ao lado.
+  check('EARN-01 Rendimentos não é mais aba', await page.getByRole('tab', { name: 'Rendimentos', exact: true }).count() === 0)
+  await openAccount(page)
+  const row = earningsRow(page)
+  await row.waitFor({ timeout: 20000 })
+  await visible(page.getByRole('button', { name: /^Rendimentos, total recebido R\$/ })).first().waitFor({ timeout: 20000 })
+  const rowLabel = await row.getAttribute('aria-label')
+  const firstMenuRow = await visible(page.getByRole('button', { name: /^(Rendimentos|Perfil público)/ })).first().getAttribute('aria-label')
+  check('EARN-01 linha Rendimentos no topo da lista da Conta, com o total recebido', /^Rendimentos, total recebido R\$\s?\d/.test(rowLabel ?? '') && firstMenuRow === rowLabel, `${rowLabel} | ${firstMenuRow}`)
+  await shot(page, 'conta-linha-rendimentos')
+  await row.click()
   const totalLabel = visible(page.getByText('Total recebido', { exact: true }))
   await totalLabel.waitFor({ timeout: 20000 })
 
@@ -71,6 +85,11 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   check('AC-09 rendimentos sem rolagem horizontal em 390 px', overflow <= 0, String(overflow))
   await shot(page, 'rendimentos')
+  // EARN-01: tela empilhada com voltar; o voltar retorna à Conta.
+  check('EARN-01 Rendimentos tem cabeçalho com Voltar', await visible(page.getByRole('button', { name: 'Voltar', exact: true })).count() === 1)
+  await visible(page.getByRole('button', { name: 'Voltar', exact: true })).first().click()
+  await earningsRow(page).waitFor({ timeout: 15000 })
+  check('EARN-01 voltar retorna à Conta', await earningsRow(page).isVisible() && await page.getByRole('tab', { name: 'Conta', exact: true, selected: true }).count() === 1)
 
   // Status a receber: a resposta real ganha um repasse pendente (só nesta página).
   const pendingPage = await openPage(browser)
@@ -83,7 +102,7 @@ try {
     await route.fulfill({ response, json: body })
   })
   await loginProfessional(pendingPage)
-  await tab(pendingPage).click()
+  await openEarnings(pendingPage)
   await visible(pendingPage.getByText('Tosa', { exact: true })).waitFor({ timeout: 20000 })
   check('AC-07 repasse pendente mostra o status "A receber" com texto', await visible(pendingPage.getByText('A receber', { exact: true })).count() === 2)
   await shot(pendingPage, 'rendimentos-a-receber')
@@ -94,7 +113,7 @@ try {
   const slow = { fail: false, delayMs: 2500 }
   await gateRoute(loading, EARNINGS, slow)
   await loginProfessional(loading)
-  await tab(loading).click()
+  await openEarnings(loading)
   const spinner = visible(loading.getByLabel('Carregando rendimentos', { exact: true }))
   await spinner.waitFor({ timeout: 10000 })
   check('AC-08 carregamento mostra indicador com rótulo', await spinner.count() === 1)
@@ -106,7 +125,7 @@ try {
   const gate = { fail: true, delayMs: 0 }
   await gateRoute(failing, EARNINGS, gate)
   await loginProfessional(failing)
-  await tab(failing).click()
+  await openEarnings(failing)
   const errorText = visible(failing.getByText('Não foi possível carregar os rendimentos.', { exact: true }))
   await errorText.waitFor({ timeout: 40000 })
   check('AC-08 erro mostra mensagem com texto', await errorText.count() === 1)
@@ -128,7 +147,7 @@ try {
     await route.fulfill({ response, json: body })
   })
   await loginProfessional(empty)
-  await tab(empty).click()
+  await openEarnings(empty)
   const emptyTitle = visible(empty.getByText('Nenhum repasse', { exact: true }))
   await emptyTitle.waitFor({ timeout: 20000 })
   check('AC-08 vazio explica que ainda não há repasses', await emptyTitle.count() === 1

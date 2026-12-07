@@ -50,7 +50,7 @@ export default function HomeScreen({navigation}: Props) {
     ?.navigate('BookingsTab', { screen: 'BookingDetail', params: { bookingId } })
 
   return (
-    <MGScreen scrollable contentStyle={{ paddingTop: space[2], gap: space[4] }}>
+    <MGScreen brandBar scrollable contentStyle={{ paddingTop: space[2], gap: space[4] }}>
       <View style={{ gap: space[1] }}>
         {firstName ? <MGText variant="bodySmall" color="secondary">{`Olá, ${firstName}`}</MGText> : null}
         <MGText variant="display" accessibilityRole="header">Cuidado para o seu pet, sem sair de&nbsp;casa</MGText>

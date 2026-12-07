@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { evidenceFile, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, startRun, openAccount } from './harness.mjs'
 import { activeText, assertLayoutInWindow, capture, captureScroll, fit, plan } from './visual-helpers.mjs'
 
 const run = startRun({ command: 'node --import ./e2e/preload.mjs e2e/visual-secondary-screens.mjs', evidence: evidenceFile(plan, 'visual-secondary-screens.log') })
@@ -14,7 +14,7 @@ try {
   browser = await launchBrowser()
   const tutor = await openPage(browser)
   await loginTutor(tutor)
-  await tutor.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(tutor)
   await tutor.getByRole('button', { name: 'Meus pets', exact: true }).waitFor()
   check('VIS-06 perfil tutor mantém ações reais', await tutor.getByRole('button', { name: 'Endereços', exact: true }).isVisible())
   check('VIS-06 perfil tutor não oferece conversão de papel', await tutor.getByRole('button', { name: 'Quero ser groomer', exact: true }).count() === 0)
@@ -47,7 +47,7 @@ try {
 
   const professional = await openPage(browser)
   await loginProfessional(professional)
-  await professional.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(professional)
   await professional.getByRole('button', { name: 'Perfil público', exact: true }).waitFor()
   check('VIS-06 perfil profissional preserva identidade e permissões', await activeText(professional, 'Profissional').isVisible() && await professional.getByRole('button', { name: 'Meus pets', exact: true }).count() === 0)
   await fit(professional, check, 'secondary-profile-professional')
@@ -83,7 +83,7 @@ try {
   const largeText = await openPage(browser)
   await largeText.setViewportSize({ width: 320, height: 844 })
   await loginTutor(largeText)
-  await largeText.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(largeText)
   await largeText.getByRole('button', { name: 'Sair', exact: true }).waitFor()
   await largeText.evaluate(() => {
     for (const node of document.querySelectorAll('div')) {

@@ -1,4 +1,4 @@
-import { evidenceFile, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, fillServiceAddress, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 import { navigateRegistered } from './visual-helpers.mjs'
 
 const plan = '031-fluxo-profissional'
@@ -81,12 +81,14 @@ try {
 
   const tutor = await openPage(browser, { viewport: 'mobile' })
   await loginTutor(tutor)
-  await tutor.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await tutor.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
+  await openAccount(tutor)
   await tutor.getByRole('button', { name: 'Meus pets', exact: true }).waitFor({ timeout: 20000 })
   check('AC-05 o perfil do tutor não oferece Quero ser groomer', await tutor.getByRole('button', { name: 'Quero ser groomer', exact: true }).count() === 0)
   await shot(tutor, 'perfil-tutor')
-  await tutor.getByRole('tab', { name: 'Início', exact: true }).click()
-  await tutor.getByRole('button', { name: 'Buscar um serviço', exact: true }).click()
+  // A busca só mostra o segmentado Profissionais | Serviços com resultados: o helper grava um endereço
+  // padrão para o tutor, volta ao Início e abre a busca.
+  await fillServiceAddress(tutor, 'Avenida Paulista, São Paulo')
   await tutor.getByRole('tab', { name: 'Profissionais', exact: true }).waitFor({ timeout: 20000 })
   check('AC-06 a busca nomeia a aba como Profissionais', await tutor.getByRole('tab', { name: 'Groomers', exact: true }).count() === 0)
   await shot(tutor, 'busca-profissionais')

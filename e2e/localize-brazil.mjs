@@ -1,4 +1,4 @@
-import { appUrl as base, evidenceFile, fixtures, launchBrowser, openPage, startRun } from './harness.mjs'
+import { appUrl as base, evidenceFile, fixtures, launchBrowser, openPage, startRun, openAccount } from './harness.mjs'
 
 const tutor = fixtures.tutor
 const groomer = fixtures.groomer
@@ -36,7 +36,7 @@ async function signIn(page, account) {
   await page.getByRole('textbox', { name: 'E-mail' }).fill(account.email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(account.password)
   await page.getByText('Entrar', { exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
 }
 
 async function run() {
@@ -123,13 +123,15 @@ async function run() {
     check('AC-01 confirmação de saída', dialog.message().includes('Tem certeza de que quer sair?'))
     await dialog.accept()
   })
-  await page.getByLabel('Abrir perfil').click()
+  await openAccount(page)
   await page.getByText('Sair', { exact: true }).click()
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor({ timeout: 15000 })
 
   await signIn(page, groomer)
-  await page.getByText('Rendimentos', { exact: true }).click()
-  await page.getByText('Total recebido').waitFor({ timeout: 15000 })
+  // D-NAV-02: Rendimentos abre pela linha no topo da Conta.
+  await openAccount(page)
+  await page.getByTestId('profile-earnings-row').filter({ visible: true }).first().click()
+  await page.getByText('Total recebido', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
   body = await textOf(page)
   check('AC-01 rendimentos em português', body.includes('Histórico de repasses') || body.includes('Nenhum repasse ainda'))
   check('AC-02 rendimentos em real', moneyOk(body))

@@ -10,9 +10,11 @@ export const TAB_BAR_HEIGHT = 68
  * v1.1 (plano 056): barra de abas branca com borda superior `border.subtle`, sem raio.
  * Aba ativa em `action.link` (700) com pílula `surface.band`; inativa em `text.secondary` (600).
  */
-export function tabBarScreenOptions(bottomInset: number): BottomTabNavigationOptions {
+export function tabBarScreenOptions(bottomInset: number, wide = false): BottomTabNavigationOptions {
     return {
         headerShown: false,
+        // D-NAV-04: a partir de 768 px as abas viram coluna lateral (AppTabBar).
+        tabBarPosition: wide ? 'left' : 'bottom',
         tabBarActiveTintColor: palette.action.link,
         tabBarInactiveTintColor: palette.text.secondary,
         tabBarStyle: {
@@ -30,16 +32,20 @@ export function tabBarScreenOptions(bottomInset: number): BottomTabNavigationOpt
     }
 }
 
-/** Rótulo da aba: 12/16, 700 quando ativa e 600 quando não. */
-export function tabLabel(text: string) {
+/**
+ * Rótulo da aba: 12/16, 700 quando ativa e 600 quando não.
+ * `compact` (abaixo de 360 pt) desce para 10/16, como na barra do profissional, para "Agendamentos" caber inteiro.
+ */
+export function tabLabel(text: string, compact = false) {
     return function TabLabel({ focused, color }: { focused: boolean, color: string }) {
         return (
             <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={1}
                 style={{
                     color,
                     fontFamily: focused ? fonts.bold : fonts.semibold,
-                    fontSize: textStyles.caption.fontSize,
+                    fontSize: compact ? 10 : textStyles.caption.fontSize,
                     lineHeight: textStyles.caption.lineHeight,
                     textAlign: 'center',
                 }}

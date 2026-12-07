@@ -2,7 +2,6 @@ import { space as tokSpace } from '../tokens'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
 import MGAvatar from '../components/MGAvatar'
-import MGButton from '../components/MGButton'
 import MGIcon from '../components/MGIcon'
 import MGText from '../components/MGText'
 import { useMGTheme } from '../theme/useMGTheme'
@@ -55,24 +54,10 @@ export default function GroomerSearchCard({
     const ratingA11y = ratingLabel
       ? `Nota ${ratingLabel}${reviewCount > 0 ? `, ${reviewCount} ${reviewCount === 1 ? 'avaliação' : 'avaliações'}` : ''}`
       : 'Sem avaliações'
-    // v1.1 (plano 056, quadro T-TutorSearch): avatar 44, nome e serviços, "a partir de" e preço à direita;
-    // nota, distância e favorito abaixo. Selos e "Ver perfil" continuam.
-    return (
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface.default,
-            borderColor: colors.border.subtle,
-            borderRadius: radius.lg,
-            padding: space[3],
-            marginBottom: space[3],
-            flexDirection: 'column',
-            alignItems: 'stretch',
-            gap: space[2],
-          },
-        ]}
-      >
+    // v1.1 (plano 056, SRCH-06): o cartão inteiro abre o perfil ("<nome>, ver perfil"), sem botão "Ver perfil".
+    // Linha 1: avatar, nome + verificado, serviços e "a partir de" + preço. Linha 2: nota, distância, selos e favorito.
+    const body = (
+      <>
         <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
           <MGAvatar name={name} uri={photoUrl} kind="person" size={44} tone="teal" />
           <View style={[styles.content, { gap: space[0.5], minWidth: 0 }]}>
@@ -91,49 +76,63 @@ export default function GroomerSearchCard({
             </View>
           ) : null}
         </View>
-        <View style={[styles.metaRow, { alignItems: 'center', gap: space[4] }]}>
-          <View style={styles.inline} accessible accessibilityLabel={ratingA11y}>
-            <MGIcon name="star" size={14} color={colors.text.primary} fill={colors.text.primary} />
-            <MGText variant="bodySmall" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>{ratingText}</MGText>
-          </View>
-          {distanceLabel ? (
-            <View style={styles.inline}>
-              <MGIcon name="map-pin" size={14} color={colors.text.secondary} />
-              <MGText variant="bodySmall" color="secondary">{distanceLabel}</MGText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <View style={[styles.meta, { columnGap: space[3], rowGap: space[2] }]}>
+            <View style={styles.inline} accessible accessibilityLabel={ratingA11y}>
+              <MGIcon name="star" size={14} color={colors.text.primary} fill={colors.text.primary} />
+              <MGText variant="bodySmall" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>{ratingText}</MGText>
             </View>
-          ) : null}
-          <View style={{ flex: 1 }} />
-          {onFavorite ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={favorite ? 'Remover dos favoritos' : 'Favoritar'}
-              accessibilityState={{ selected: favorite }}
-              onPress={onFavorite}
-              style={({ pressed }) => [styles.iconHit, { borderRadius: radius.md, backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
-            >
-              <MGIcon name="heart" size={20} color={colors.action.link} fill={favorite ? colors.action.link : 'none'} />
-            </Pressable>
-          ) : null}
-        </View>
-        {availabilityLabel || homeLabel || onPress ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[2] }}>
-            <View style={[styles.badges, { flex: 1, minWidth: 120 }]}>
-              {availabilityLabel ? <Badge label={availabilityLabel} icon={availabilityLabel === 'Disponível hoje' ? 'zap' : 'calendar-days'} tone="availability" /> : null}
-              {homeLabel ? <Badge label={homeLabel} icon="house" tone="neutral" /> : null}
-            </View>
-            {onPress ? (
-              <MGButton
-                label="Ver perfil"
-                accessibilityLabel={`Ver perfil de ${name}`}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                iconRight={<MGIcon name="chevron-right" size={16} color={colors.action.link} />}
-                onPress={onPress}
-              />
+            {distanceLabel ? (
+              <View style={styles.inline}>
+                <MGIcon name="map-pin" size={14} color={colors.text.secondary} />
+                <MGText variant="bodySmall" color="secondary">{distanceLabel}</MGText>
+              </View>
             ) : null}
+            {availabilityLabel ? <Badge label={availabilityLabel} icon={availabilityLabel === 'Disponível hoje' ? 'zap' : 'calendar-days'} tone="availability" /> : null}
+            {homeLabel ? <Badge label={homeLabel} icon="house" tone="neutral" /> : null}
           </View>
+          {onFavorite ? <View style={styles.iconHit} /> : null}
+        </View>
+      </>
+    )
+    const favoriteButton = onFavorite ? (
+      <Pressable
+        testID="groomer-card-favorite"
+        accessibilityRole="button"
+        accessibilityLabel={favorite ? 'Remover dos favoritos' : 'Favoritar'}
+        accessibilityState={{ selected: favorite }}
+        aria-pressed={favorite}
+        onPress={onFavorite}
+        style={({ pressed }) => [styles.iconHit, styles.favorite, { right: space[3], bottom: space[3], borderRadius: radius.md, backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
+      >
+        <MGIcon name="heart" size={20} color={colors.action.link} fill={favorite ? colors.action.link : 'none'} />
+      </Pressable>
+    ) : null
+    const frame = {
+      borderColor: colors.border.subtle,
+      borderRadius: radius.lg,
+      padding: space[3],
+      marginBottom: space[3],
+      flexDirection: 'column' as const,
+      alignItems: 'stretch' as const,
+      gap: space[2],
+      backgroundColor: colors.surface.default,
+    }
+    // O cartão é um botão de fundo ("<nome>, ver perfil"); o conteúdo não captura toque e o favorito fica por cima,
+    // irmão do botão, para o toque no coração não abrir o perfil e não haver botão dentro de botão.
+    return (
+      <View style={[styles.card, frame]}>
+        {onPress ? (
+          <Pressable
+            testID="groomer-search-card"
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, ver perfil`}
+            onPress={onPress}
+            style={({ pressed }) => [StyleSheet.absoluteFill, { borderRadius: radius.lg, backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
+          />
         ) : null}
+        <View pointerEvents="none" style={{ gap: space[2] }}>{body}</View>
+        {favoriteButton}
       </View>
     )
   }
@@ -224,10 +223,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: tokSpace[1],
   },
-  metaRow: {
+  meta: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: tokSpace[2],
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   inline: {
     flexDirection: 'row',
@@ -242,6 +243,9 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  favorite: {
+    position: 'absolute',
   },
   iconHit: {
     minWidth: 44,

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const LIST = '**/api/v1/customer-addresses**'
@@ -56,8 +56,7 @@ async function visibleLast(locator, { timeout = 15000 } = {}) {
 }
 
 async function openNewAddressForm(page) {
-  const profile = await visibleLast(page.getByRole('button', { name: 'Abrir perfil', exact: true }))
-  await profile.click()
+  await openAccount(page)
   const addresses = await visibleLast(page.getByRole('button', { name: 'Endereços', exact: true }))
   await addresses.click()
   const create = await visibleLast(page.getByRole('button', { name: 'Cadastrar endereço', exact: true }))

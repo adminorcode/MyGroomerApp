@@ -10,6 +10,8 @@ import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { radius, space } from '../../design-system/tokens'
 import { fonts } from '../../constants/theme'
 import VerificationStatusCard from '../../components/provider/VerificationStatusCard'
+import { useGetProviderEarnings } from '../../hooks/useProviders'
+import { formatMoney } from '../../utils/formatMoney'
 
 type ProfileScreenNavigationProps = StackNavigationProp<ProfileStackParamList, 'Profile'>
 
@@ -21,17 +23,23 @@ type MenuItemProps = {
   label: string
   description?: string
   icon?: MGIconName
+  /** Valor curto à direita, antes da seta (ex.: total recebido). */
+  value?: string
+  /** Rótulo acessível quando o valor muda o que a linha anuncia. */
+  accessibilityLabel?: string
+  testID?: string
   onPress: () => void
 }
 
 /** v1.1 (plano 056, quadro T-Profile): linha do menu com ícone em quadrado `surface.canvas`, texto e seta. */
-function MenuItem({ label, description, icon, onPress }: MenuItemProps) {
+function MenuItem({ label, description, icon, value, accessibilityLabel, testID, onPress }: MenuItemProps) {
   const { colors } = useMGTheme()
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       style={({ pressed }) => [styles.menuRow, { backgroundColor: pressed ? colors.surface.canvas : 'transparent' }]}
     >
@@ -46,8 +54,33 @@ function MenuItem({ label, description, icon, onPress }: MenuItemProps) {
           </MGText>
         ) : null}
       </View>
+      {value ? (
+        <MGText variant="title" color="link" numberOfLines={1} style={styles.menuValue}>
+          {value}
+        </MGText>
+      ) : null}
       <MGIcon name="chevron-right" size={20} color={colors.text.primary} />
     </Pressable>
+  )
+}
+
+/**
+ * D-NAV-02: Rendimentos saiu das abas do profissional. A linha abre a tela na pilha da Conta
+ * e mostra o total recebido (mesma consulta da tela). Enquanto carrega ou se falhar, fica só o rótulo.
+ */
+function EarningsMenuItem({ onPress }: { onPress: () => void }) {
+  const { data } = useGetProviderEarnings()
+  const total = data ? formatMoney(data.totalEarned ?? 0) : undefined
+  return (
+    <MenuItem
+      testID="profile-earnings-row"
+      label="Rendimentos"
+      description="Total recebido e repasses"
+      icon="wallet"
+      value={total}
+      accessibilityLabel={total ? `Rendimentos, total recebido ${total}` : 'Rendimentos'}
+      onPress={onPress}
+    />
   )
 }
 
@@ -88,7 +121,7 @@ export default function ProfileScreen({ navigation }: Props) {
   }
 
   return (
-    <MGScreen scrollable contentStyle={{ paddingBottom: space[5] }}>
+    <MGScreen brandBar scrollable contentStyle={{ paddingBottom: space[5] }}>
       <View style={styles.header}>
         <MGText variant="heading" accessibilityRole="header">
           Perfil
@@ -131,6 +164,7 @@ export default function ProfileScreen({ navigation }: Props) {
       ) : null}
 
       <MenuGroup>
+        {isProvider ? <EarningsMenuItem onPress={() => navigation.navigate('Earnings')} /> : null}
         {isProvider ? (
           <MenuItem
             label="Perfil público"
@@ -250,7 +284,12 @@ const styles = StyleSheet.create({
   },
   menuText: {
     flex: 1,
+    minWidth: 0,
     gap: space[0.5],
+  },
+  menuValue: {
+    flexShrink: 0,
+    fontVariant: ['tabular-nums'],
   },
   spacer: {
     flex: 1,

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { View, ActivityIndicator, SectionList, StyleSheet, Pressable } from 'react-native'
 import ScreenContainer from '../../components/shared/ScreenContainer'
 import ScreenHeader from '../../components/shared/ScreenHeader'
+import BrandBar from '../../components/shared/AppHeader'
 import { BookingsStackParamList } from '../../navigation/types'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useGetBookings } from '../../hooks/useBooking'
@@ -47,6 +48,9 @@ export default function MyBookingsScreen({navigation}: Props) {
         ?.navigate('HomeTab', { screen: 'TutorSearch' })
 
   return (
+    // Raiz da aba Agendamentos: barra de marca acima do conteúdo (some a partir de 768 px).
+    <View style={[styles.root, { backgroundColor: colors.surface.canvas }]}>
+    <BrandBar />
     <ScreenContainer>
         <ScreenHeader
         title='Meus agendamentos'
@@ -110,6 +114,7 @@ export default function MyBookingsScreen({navigation}: Props) {
             />
         )}
     </ScreenContainer>
+    </View>
   )
 }
 
@@ -168,6 +173,7 @@ function BookingListCard({ booking, onPress, onReview }: { booking: Booking, onP
 }
 
 const styles = StyleSheet.create({
+    root: { flex: 1, minHeight: 0 },
     list: {
       flex: 1,
     },

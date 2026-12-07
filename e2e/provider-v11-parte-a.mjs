@@ -1,4 +1,4 @@
-import { apiUrl, evidenceFile, fixtures, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { apiUrl, evidenceFile, fixtures, launchBrowser, loginProfessional, openAccount, openPage, saveScreenshot, startRun } from './harness.mjs'
 
 // Plano 057, parte A: capturas atuais de cada quadro do canvas (390 × 844 e 1440 × 900) e AC-09
 // (sem rolagem horizontal, sem texto cortado e a barra de cinco abas sem cortar rótulos).
@@ -9,7 +9,8 @@ const run = startRun({
 })
 const { check } = run
 const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/a-${name}.png`))
-const TABS = ['Agenda', 'Solicitações', 'Serviços', 'Rendimentos', 'Mensagens']
+// D-NAV-02: Rendimentos saiu das abas (linha na Conta); a Conta virou aba visível.
+const TABS = ['Agenda', 'Solicitações', 'Serviços', 'Mensagens', 'Conta']
 
 // Espera a folha parar de deslizar antes de capturar.
 async function settle(locator) {
@@ -107,7 +108,8 @@ async function frames(browser, viewport) {
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
   await rescheduleTitle.waitFor({ state: 'hidden' })
 
-  await page.getByRole('tab', { name: 'Rendimentos', exact: true }).first().click()
+  await openAccount(page)
+  await page.getByTestId('profile-earnings-row').filter({ visible: true }).first().click()
   await page.getByTestId('earnings-summary').filter({ visible: true }).waitFor({ timeout: 20000 })
   await layout(page, 'rendimentos', size)
   await shot(page, `rendimentos-${size}`)

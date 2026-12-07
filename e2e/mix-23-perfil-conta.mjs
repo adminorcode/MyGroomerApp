@@ -1,4 +1,5 @@
-import { evidenceFile, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
+import { color } from './tokens.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const run = startRun({
@@ -11,11 +12,11 @@ const shot = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/
 // Tokens resolvidos em rgb (R2, R3, R8, AC-02, AC-07, CMP-21).
 // v1.1 (plano 056, quadro T-Profile): avatar em surface.band com inicial em action.link,
 // papel em pílula neutra, ícones do menu em text.primary e "Sair" em action.link.
-const BAND = 'rgb(251, 241, 236)' // surface.band
-const LINK = 'rgb(176, 18, 86)' // action.link
-const NEUTRAL_PILL = 'rgb(239, 232, 228)' // state.disabledSurface (pílula do papel)
-const TEXT = 'rgb(73, 47, 53)' // text.primary
-const WHITE = 'rgb(255, 255, 255)' // text.inverse
+const BAND = color.surface.band
+const LINK = color.action.link
+const NEUTRAL_PILL = color.state.disabledSurface // pílula do papel
+const TEXT = color.text.primary
+const WHITE = color.text.inverse
 
 // Telas empilhadas permanecem no DOM: usa o primeiro elemento visível.
 async function firstVisible(locator) {
@@ -56,8 +57,10 @@ try {
   // --- Tutor (papel rosa, R8) ---
   const tutor = await openPage(browser)
   await loginTutor(tutor)
-  await (await firstVisible(tutor.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
+  check('D-NAV-03 tutor sem avatar "Abrir perfil" no topo', await tutor.getByRole('button', { name: 'Abrir perfil', exact: true }).count() === 0)
+  await openAccount(tutor)
   await tutor.getByText('Gerencie sua conta', { exact: true }).waitFor({ timeout: 15000 })
+  check('D-NAV-01 a aba Conta do tutor fica selecionada e abre a pilha de perfil', await tutor.getByRole('tab', { name: 'Conta', exact: true, selected: true }).count() === 1 && await tutor.getByRole('button', { name: 'Meus pets', exact: true }).filter({ visible: true }).count() === 1)
 
   const tutorAvatar = await firstVisible(tutor.getByLabel('Tutor de Teste', { exact: true }))
   check('v1.1 avatar do tutor em surface.band', await backgroundOf(tutorAvatar) === BAND, await backgroundOf(tutorAvatar))
@@ -81,8 +84,10 @@ try {
   // --- Profissional (papel teal, R8) ---
   const professional = await openPage(browser)
   await loginProfessional(professional)
-  await (await firstVisible(professional.getByRole('button', { name: 'Abrir perfil', exact: true }))).click()
+  check('D-NAV-03 profissional sem avatar "Abrir perfil" no topo', await professional.getByRole('button', { name: 'Abrir perfil', exact: true }).count() === 0)
+  await openAccount(professional)
   await professional.getByText('Gerencie sua conta', { exact: true }).waitFor({ timeout: 15000 })
+  check('D-NAV-02 a aba Conta do profissional fica selecionada e mostra Rendimentos no topo da lista', await professional.getByRole('tab', { name: 'Conta', exact: true, selected: true }).count() === 1 && await professional.getByTestId('profile-earnings-row').filter({ visible: true }).count() === 1)
 
   const proAvatar = await firstVisible(professional.getByLabel('Groomer de Teste', { exact: true }))
   check('v1.1 avatar do profissional em surface.band', await backgroundOf(proAvatar) === BAND, await backgroundOf(proAvatar))

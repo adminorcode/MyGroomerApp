@@ -1,4 +1,4 @@
-import { saveScreenshot } from './harness.mjs'
+import { saveScreenshot, openAccount } from './harness.mjs'
 import { createRequire } from 'node:module'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -152,7 +152,7 @@ async function pickFile(page, buttonName) {
 }
 
 async function openOwnProfile(page) {
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Perfil público' }).click()
   await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
 }
@@ -169,7 +169,7 @@ async function run(browser) {
   await gateRoute(page, '**/api/v1/providers/me/public-profile', gate)
 
   await loginProfessional(page)
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
 
   gate.fail = true
   await page.getByRole('button', { name: 'Perfil público' }).click()
@@ -350,7 +350,7 @@ async function run(browser) {
     await route.fulfill({ response, json: body })
   })
   await loginProfessional(emptyPage)
-  await emptyPage.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(emptyPage)
   await emptyPage.getByRole('button', { name: 'Perfil público' }).click()
   await emptyPage.getByText('Ainda não há descrição profissional.', { exact: true }).waitFor({ timeout: 20000 })
   check(

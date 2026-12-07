@@ -174,6 +174,8 @@ try {
   await named(page, 'button', 'Banho e Tosa').first().click()
   await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).waitFor({ timeout: 15000 })
   await openCoverageFilters(page)
+  // Plano 056 (SRCH-04): a modalidade fica numa linha da folha que abre as opções.
+  await page.getByTestId('search-filter-sheet').getByRole('button', { name: /^Modalidade:/ }).click()
   await page.getByRole('radio', { name: 'Banho e Tosa, selecionado', exact: true }).first().waitFor({ timeout: 15000 })
   check('AC-13 categoria abre a busca já filtrada pela modalidade', (await visible(page.getByRole('radio', { name: 'Banho e Tosa, selecionado', exact: true }))) !== null)
 

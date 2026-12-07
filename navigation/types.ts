@@ -64,6 +64,8 @@ export type ProfileStackParamList = ProviderEditionStackParamList & {
     Addresses: undefined
     AddressForm: { addressId?: string }
     DesignSystemShowcase: undefined
+    /** D-NAV-02: Rendimentos do profissional, aberto pela linha no topo da Conta. */
+    Earnings: undefined
 }
 
 export type MessagesStackParamList = {
@@ -81,7 +83,6 @@ export type ProviderTabParamList = {
     BookingsTab: undefined
     RequestsTab: undefined
     ServicesTab: undefined
-    EarningsTab: undefined
     MessagesTab: undefined
     ProfileTab: NavigatorScreenParams<ProfileStackParamList> | undefined
 }

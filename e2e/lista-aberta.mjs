@@ -1,4 +1,4 @@
-import { evidenceFile, fillServiceAddress, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, fillServiceAddress, launchBrowser, loginProfessional, loginTutor, openPage, openSearchFilters, saveScreenshot, startRun } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '033-lista-aberta'
 const run = startRun({
@@ -51,13 +51,16 @@ try {
   await shot(tutor, 'categoria-inicio')
   await tutor.getByRole('button', { name: 'Buscar um serviço' }).click()
   await fillServiceAddress(tutor, 'Avenida Paulista, São Paulo')
-  await tutor.getByRole('button', { name: 'Ver perfil de Groomer de Teste', exact: true }).waitFor({ timeout: 20000 })
+  // Plano 056 (SRCH-06): o cartão inteiro abre o perfil.
+  await tutor.getByRole('button', { name: 'Groomer de Teste, ver perfil', exact: true }).waitFor({ timeout: 20000 })
   await shot(tutor, 'busca-preco')
-  await tutor.getByRole('button', { name: 'Filtros', exact: true }).click()
-  await tutor.getByRole('heading', { name: 'Filtrar resultados', exact: true }).waitFor({ timeout: 20000 })
-  check('AC-04 os filtros oferecem o tipo de profissional', await tutor.getByText('Tipo de profissional', { exact: true }).isVisible())
-  await tutor.getByRole('button', { name: 'Cancelar', exact: true }).last().click()
-  await tutor.getByRole('button', { name: 'Ver perfil de Groomer de Teste', exact: true }).click()
+  // Plano 056 (SRCH-04): os filtros abrem na folha "Filtros".
+  const filterSheet = await openSearchFilters(tutor)
+  await filterSheet.getByRole('heading', { name: 'Filtros', exact: true }).waitFor({ timeout: 20000 })
+  check('AC-04 os filtros oferecem o tipo de profissional', await filterSheet.getByText('Tipo de profissional', { exact: true }).isVisible())
+  await filterSheet.getByRole('button', { name: 'Fechar filtros', exact: true }).click()
+  await filterSheet.waitFor({ state: 'hidden' })
+  await tutor.getByRole('button', { name: 'Groomer de Teste, ver perfil', exact: true }).click()
   await tutor.getByRole('heading', { name: 'Avaliações', exact: true }).waitFor({ timeout: 20000 })
   check('AC-05 o perfil público mostra o comentário da avaliação', await tutor.getByText('Avaliacao ficticia para demonstracao local.', { exact: true }).isVisible())
   await shot(tutor, 'avaliacoes')

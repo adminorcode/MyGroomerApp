@@ -4,8 +4,7 @@ import { inspectRenderedText } from './visual-audit.mjs'
 import { assertLayoutInWindow, captureScroll } from './visual-helpers.mjs'
 import {
   evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage,
-  saveScreenshot, startRun,
-} from './harness.mjs'
+  saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const run = startRun({
   command: 'node --import ./e2e/preload.mjs e2e/visual-provider-alignment.mjs',
@@ -55,7 +54,7 @@ async function checkArtwork(page) {
 }
 
 async function openPublicProfile(page) {
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await page.getByRole('button', { name: 'Visualizar como tutor', exact: true }).waitFor({ timeout: 20000 })
 }
@@ -114,10 +113,12 @@ try {
   await sizes(page, 'reschedule-sheet', reschedule)
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
 
-  await tab(page, 'Rendimentos')
+  // D-NAV-02: Rendimentos abre pela linha no topo da Conta.
+  await openAccount(page)
+  await page.getByTestId('profile-earnings-row').filter({ visible: true }).first().click()
   await text(page, 'Total recebido').waitFor({ timeout: 20000 })
   check('VIS-06 rendimentos preserva o valor a receber', await text(page, 'A receber').count() >= 1 && await text(page, 'Disponível').count() === 0)
-  await sizes(page, 'earnings', text(page, 'Rendimentos').first())
+  await sizes(page, 'earnings', page.getByTestId('earnings-summary').filter({ visible: true }).first())
 
   await openPublicProfile(page)
   await sizes(page, 'public-profile', page.getByRole('button', { name: 'Visualizar como tutor', exact: true }))
@@ -161,7 +162,7 @@ try {
   const gate = { fail: false, delayMs: 1500 }
   await gateRoute(states, '**/api/v1/providers/me/public-profile', gate)
   await loginProfessional(states)
-  await states.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(states)
   await states.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await text(states, 'Carregando perfil').waitFor()
   check('VIS-07 perfil anuncia carregando', await text(states, 'Carregando perfil').isVisible())
@@ -172,7 +173,7 @@ try {
   const errorGate = { fail: true, delayMs: 0 }
   await gateRoute(errorPage, '**/api/v1/providers/me/public-profile', errorGate)
   await loginProfessional(errorPage)
-  await errorPage.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(errorPage)
   await errorPage.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await errorPage.getByRole('button', { name: 'Tentar novamente', exact: true }).waitFor({ timeout: 30000 })
   check('VIS-07 perfil erro recuperável', await errorPage.getByRole('button', { name: 'Tentar novamente', exact: true }).isVisible())

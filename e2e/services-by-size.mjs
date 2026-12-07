@@ -6,6 +6,7 @@ import {
   fillServiceAddress,
   launchBrowser,
   openCoverageFilters,
+  applySearchFilters,
   loginProfessional,
   loginTutor,
   openPage,
@@ -217,9 +218,8 @@ async function run() {
     await fillServiceAddress(tutor, 'Avenida Paulista, São Paulo')
     await openCoverageFilters(tutor)
     await tutor.getByRole('radio', { name: 'Banho', exact: true }).click()
-    // A folha de filtros (056) aplica a escolha no botão "Aplicar".
-    const apply = tutor.getByRole('button', { name: 'Aplicar', exact: true }).filter({ visible: true })
-    if (await apply.count()) await apply.click()
+    // A folha de filtros (056, SRCH-04) aplica a escolha em "Ver N profissionais".
+    await applySearchFilters(tutor)
     await tutor.getByText('Nenhum profissional atende este endereço.').waitFor({ timeout: 15000 }).catch(async error => {
       console.log('tutor:', (await tutor.locator('body').innerText()).slice(0, 1500))
       throw error

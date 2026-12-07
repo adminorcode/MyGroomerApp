@@ -1,4 +1,4 @@
-import { APP_NAME, appUrl as base, evidenceFile, launchBrowser, openPage, openRegistrationWelcome, startRun } from './harness.mjs'
+import { APP_NAME, appUrl as base, evidenceFile, launchBrowser, openPage, openRegistrationWelcome, startRun, openAccount } from './harness.mjs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -93,11 +93,11 @@ async function run() {
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(password)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
   check('AC-04 conta nova entra', true)
 
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByText('Sair', { exact: true }).click()
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor({ timeout: 20000 })
   await page.getByText('Esqueci minha senha', { exact: true }).click()
@@ -114,7 +114,7 @@ async function run() {
   await page.getByText('E-mail ou senha inválidos').waitFor({ timeout: 20000 })
   await page.getByRole('textbox', { name: 'Senha' }).fill(nextPassword)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
   check('AC-04 senha redefinida entra e a antiga é recusada', true)
 
 }

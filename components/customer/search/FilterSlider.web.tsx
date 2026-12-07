@@ -25,7 +25,8 @@ function SliderTrack({
     pointerEvents: 'none', padding: 0,
   }
   const thumbSize = space[12]
-  const thumbBackground = `radial-gradient(circle, ${colors.surface.default} 0 ${space[2] + space[1]}px, ${colors.action.primary} ${space[2] + space[1]}px ${space[3]}px, transparent ${space[3]}px)`
+  // Alça visível: miolo branco de 8 px e anel action.primary até 12 px (antes o anel tinha largura zero e a alça sumia).
+  const thumbBackground = `radial-gradient(circle, ${colors.surface.default} 0 ${space[2]}px, ${colors.action.primary} ${space[2]}px ${space[3]}px, transparent ${space[3]}px)`
   // The visible rail starts at each thumb's center, matching native range geometry.
   return (
     <div

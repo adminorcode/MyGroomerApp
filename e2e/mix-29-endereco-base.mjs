@@ -148,6 +148,28 @@ async function runMainFlow(browser) {
   check('057 AC-01 passo 3 mostra "Passo 3 de 5 · Local"', await page.getByRole('progressbar', { name: 'Passo 3 de 5: Local' }).count() === 1)
   check('057 AC-01 tarefa em BandSheet com faixa surface.band', await page.getByTestId('service-location-band').evaluate(el => getComputedStyle(el).backgroundColor) === BAND)
 
+  // Sugestões abertas: o texto de ajuda some para não ficar sob a lista.
+  const HELPER = 'Digite para ver sugestões, use a sua localização ou informe o CEP'
+  await page.getByText(HELPER, { exact: true }).waitFor({ timeout: 10000 }).catch(() => {})
+  const helperBefore = await page.getByText(HELPER, { exact: true }).count()
+  check('AC-sugestões endereço salvo não abre a lista sozinho', await page.getByRole('option').count() === 0)
+  check('AC-sugestões texto de ajuda visível com a lista fechada', helperBefore > 0, String(helperBefore))
+  await page.route('**/providers/service-location/autocomplete**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, data: [
+      { label: 'Borges, Matões, MA, Brasil', latitude: -5.5, longitude: -43.2 },
+      { label: 'Borges, Condado, PB, Brasil', latitude: -7.2, longitude: -37.6 },
+    ] }),
+  }))
+  await page.getByRole('combobox', { name: 'Endereço-base' }).fill('')
+  await page.getByRole('combobox', { name: 'Endereço-base' }).pressSequentially('Borges De')
+  await page.getByRole('option', { name: 'Borges, Matões, MA, Brasil' }).waitFor({ timeout: 10000 })
+  check('AC-sugestões texto de ajuda oculto com a lista aberta', await page.getByText(HELPER, { exact: true }).count() === 0)
+  await shot(page, 'endereco-base-sugestoes')
+  await page.unroute('**/providers/service-location/autocomplete**')
+  await page.getByRole('combobox', { name: 'Endereço-base' }).fill('')
+
   await fillLocation(page)
   check('057 AC-mascara CEP digitado vira 01310-100', await page.getByRole('textbox', { name: 'CEP' }).inputValue() === '01310-100')
   await page.locator(MAP_FRAME).waitFor({ timeout: 20000 })
@@ -289,7 +311,8 @@ async function runEmptyFlow(browser) {
   await openLocation(page)
   const empty = page.getByLabel('Mapa sem ponto')
   await empty.waitFor({ timeout: 15000 })
-  check('AC-08 vazio do mapa explica o próximo passo com texto', await page.getByText('Informe um endereço e um CEP localizáveis para ver o ponto e o círculo.', { exact: true }).count() > 0)
+  const emptyText = await page.getByLabel('Mapa sem ponto').innerText().catch(e => String(e))
+  check('AC-08 vazio do mapa explica o próximo passo com texto', await page.getByText('Informe um endereço e um CEP localizáveis para ver o ponto e o círculo.', { exact: true }).count() > 0, emptyText.slice(0, 200))
   const continueBox = await boxOf(button(page, 'Continuar'))
   const continueText = await textColorOf(button(page, 'Continuar'), 'Continuar')
   check('AC-08 Continuar desabilitado no vazio usa superfície e texto de desabilitado', continueBox.background === DISABLED_SURFACE && continueText === DISABLED_TEXT, `${JSON.stringify(continueBox)} ${continueText}`)

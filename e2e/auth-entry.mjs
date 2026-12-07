@@ -1,4 +1,4 @@
-import { saveScreenshot } from './harness.mjs'
+import { saveScreenshot, openAccount } from './harness.mjs'
 import path from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { APP_NAME, apiUrl, appUrl, evidenceFile, gateRoute, launchBrowser, loginProfessional, openLogin, openPage, startRun } from './harness.mjs'
@@ -75,13 +75,13 @@ try {
   await page.getByRole('button', { name: 'Entrar', exact: true, disabled: true }).waitFor()
   check('AE-05 espera bloqueia cadastro e submissão duplicada', await button(page, 'Não tem uma conta? Cadastre-se').isDisabled())
   await capture(page, '04-login-pending')
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
-  await button(page, 'Abrir perfil').waitFor({ timeout: 10000 })
-  check('AE-05 tutor entra com conta existente', await button(page, 'Abrir perfil').isVisible())
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).waitFor({ timeout: 10000 })
+  check('AE-05 tutor entra com conta existente', await page.getByRole('tab', { name: 'Conta', exact: true }).isVisible())
   await page.reload()
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
-  check('AE-01 sessão existente mantém acesso ao app', await button(page, 'Abrir perfil').isVisible())
-  await button(page, 'Abrir perfil').click()
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
+  check('AE-01 sessão existente mantém acesso ao app', await page.getByRole('tab', { name: 'Conta', exact: true }).isVisible())
+  await openAccount(page)
   page.once('dialog', dialog => dialog.accept())
   await page.getByText('Sair', { exact: true }).filter({ visible: true }).click()
   await button(page, 'Entrar').waitFor()

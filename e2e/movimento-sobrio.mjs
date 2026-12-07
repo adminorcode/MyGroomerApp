@@ -1,4 +1,4 @@
-import { apiUrl, evidenceFile, fillServiceAddress, fixtures, gateRoute, launchBrowser, loginProfessional, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { apiUrl, evidenceFile, fillServiceAddress, fixtures, gateRoute, launchBrowser, loginProfessional, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
 
 const plan = '029-movimento-sobrio'
 const run = startRun({
@@ -48,34 +48,37 @@ try {
 
   await page.getByRole('button', { name: 'Buscar um serviço', exact: true }).click()
   await fillServiceAddress(page, 'Avenida Paulista, São Paulo')
-  const card = page.getByRole('button', { name: /^Ver perfil de / }).first()
+  // Plano 056 (SRCH-06): o cartão inteiro abre o perfil.
+  const card = page.getByRole('button', { name: /, ver perfil$/ }).first()
   await card.waitFor({ timeout: 20000 })
   check('AC-09', await card.isVisible() && await card.isEnabled())
   await shot(page, 'busca-resultados-390')
 
+  // Plano 056 (SRCH-04): Filtros abre a folha; o serviço fica numa linha que abre as opções.
   const filtros = page.getByRole('button', { name: 'Filtros', exact: true })
-  await filtros.click()
+  const filterSheet = page.getByTestId('search-filter-sheet')
   const services = page.getByRole('radiogroup', { name: 'Serviço' })
-  await services.waitFor({ timeout: 5000 })
+  await openCoverageFilters(page)
   check('AC-02', (await filtros.getAttribute('aria-expanded')) === 'true' && await services.isVisible())
   await services.getByRole('radio').first().click()
   check('AC-02', await services.getByRole('radio').first().isEnabled())
-  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await filterSheet.getByRole('button', { name: 'Fechar filtros', exact: true }).click()
   await services.waitFor({ state: 'hidden', timeout: 5000 })
   await filtros.focus()
   await page.keyboard.press('Enter')
+  await filterSheet.waitFor({ timeout: 5000 })
+  await filterSheet.getByRole('button', { name: /^Serviço:/ }).click()
   await services.waitFor({ timeout: 5000 })
   check('AC-02', await services.isVisible() && (await filtros.getAttribute('aria-expanded')) === 'true')
   await shot(page, 'busca-filtros-390')
-  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await filterSheet.getByRole('button', { name: 'Fechar filtros', exact: true }).click()
   await services.waitFor({ state: 'hidden', timeout: 5000 })
 
   const desktop = await openPage(browser, { viewport: 'desktop' })
   await loginTutor(desktop)
   await desktop.getByRole('button', { name: 'Buscar um serviço', exact: true }).click()
   await fillServiceAddress(desktop, 'Avenida Paulista, São Paulo')
-  await desktop.getByRole('button', { name: 'Filtros', exact: true }).click()
-  await desktop.getByRole('radiogroup', { name: 'Serviço' }).waitFor()
+  await openCoverageFilters(desktop)
   await shot(desktop, 'busca-filtros-1440')
   await desktop.close()
 
@@ -202,8 +205,7 @@ try {
   await loginTutor(reduced)
   await reduced.getByRole('button', { name: 'Buscar um serviço', exact: true }).click()
   await fillServiceAddress(reduced, 'Avenida Paulista, São Paulo')
-  const reducedFilters = reduced.getByRole('button', { name: 'Filtros', exact: true })
-  await reducedFilters.click()
+  await openCoverageFilters(reduced)
   const reducedPanel = reduced.getByRole('radiogroup', { name: 'Serviço' })
   await reducedPanel.waitFor({ timeout: 5000 })
   await reducedPanel.getByRole('radio').first().click()

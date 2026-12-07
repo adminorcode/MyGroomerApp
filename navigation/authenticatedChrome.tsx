@@ -1,6 +1,9 @@
 import { createContext, useContext } from 'react'
 
-/** Área autenticada já consome o inset superior no topo de marca/avatar. */
+/**
+ * A área autenticada consome o inset superior uma vez, no contêiner de `navigation/index.tsx`.
+ * Telas dentro dela (MGScreen, Chat) não repetem a borda `top` do safe area.
+ */
 export const AuthenticatedChromeContext = createContext(false)
 
 export function useAuthenticatedChrome() {

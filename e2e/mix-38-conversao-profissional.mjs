@@ -1,4 +1,4 @@
-import { evidenceFile, launchBrowser, loginTutor, openPage, startRun } from './harness.mjs'
+import { evidenceFile, launchBrowser, loginTutor, openPage, startRun, openAccount } from './harness.mjs'
 
 const plan = '055-telas-acesso-v11'
 const run = startRun({
@@ -12,7 +12,7 @@ try {
   browser = await launchBrowser()
   const page = await openPage(browser)
   await loginTutor(page)
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Meus pets', exact: true }).waitFor({ timeout: 20000 })
   check('AC-01 o perfil do tutor não oferece Quero ser groomer', await page.getByRole('button', { name: 'Quero ser groomer', exact: true }).count() === 0)
   check('AC-01 o perfil do tutor mantém pets e endereços', await page.getByRole('button', { name: 'Endereços', exact: true }).isVisible())

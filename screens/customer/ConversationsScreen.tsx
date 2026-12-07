@@ -108,7 +108,7 @@ export default function ConversationsScreen({ navigation }: Props) {
   }
 
   return (
-    <MGScreen>
+    <MGScreen brandBar>
       <View style={styles.headerSlot}>
         <MGText variant="heading" accessibilityRole="header">
           Mensagens

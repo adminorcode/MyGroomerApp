@@ -63,7 +63,8 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   const [savedNotice, setSavedNotice] = useState(false)
   const postalTicket = useRef(0)
   const suggestTicket = useRef(0)
-  const skipSuggest = useRef(false)
+  // Sugestões só depois de digitação do usuário; preencher pelo servidor, CEP ou escolha não abre a lista.
+  const typedAddress = useRef(false)
   const hideMenu = useRef<ReturnType<typeof setTimeout> | null>(null)
   const place = useCurrentPlace()
   const askedGps = useRef(false)
@@ -82,7 +83,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     if (!location.data || hydrated) return
-    skipSuggest.current = true
+    typedAddress.current = false
     setAddress(location.data.address ?? '')
     setPostalCode(formatCep(location.data.postal_code ?? ''))
     setComplement(location.data.complement ?? '')
@@ -125,6 +126,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
 
   const changeAddress = (value: string) => {
     suggestTicket.current += 1
+    typedAddress.current = true
     setAddress(value)
     setPicked(null)
     setSavedNotice(false)
@@ -134,8 +136,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   useEffect(() => {
     const ticket = suggestTicket.current + 1
     suggestTicket.current = ticket
-    if (skipSuggest.current) {
-      skipSuggest.current = false
+    if (!typedAddress.current) {
       setSuggestions([])
       setSuggesting(false)
       return
@@ -174,7 +175,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
 
   const chooseSuggestion = (item: AddressSuggestion) => {
     if (hideMenu.current) clearTimeout(hideMenu.current)
-    skipSuggest.current = true
+    typedAddress.current = false
     suggestTicket.current += 1
     setSuggestions([])
     setAddress(item.address)
@@ -223,7 +224,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     void lookupServicePostalCode(digits)
       .then(result => {
         if (postalTicket.current !== ticket) return
-        skipSuggest.current = true
+        typedAddress.current = false
         suggestTicket.current += 1
         setSuggestions([])
         setPicked(null)
@@ -303,7 +304,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
           onBlur={closeMenuSoon}
           maxLength={200}
           autoCapitalize="words"
-          helperText="Digite para ver sugestões, use a sua localização ou informe o CEP"
+          helperText={suggesting || suggestions.length > 0 ? undefined : 'Digite para ver sugestões, use a sua localização ou informe o CEP'}
           menu={suggesting && suggestions.length === 0 ? (
             <FieldWait label="Buscando endereços" />
           ) : suggestions.length > 0 ? (

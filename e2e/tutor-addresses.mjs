@@ -1,4 +1,4 @@
-import { saveScreenshot } from './harness.mjs'
+import { saveScreenshot, openAccount } from './harness.mjs'
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -36,7 +36,7 @@ async function clearAddresses() {
 }
 
 async function openAddresses(page) {
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Endereços' }).click()
 }
 
@@ -174,7 +174,7 @@ async function run() {
 
     const groomer = await openPage(browser, { viewport: 'mobile' })
     await loginProfessional(groomer)
-    await groomer.getByRole('button', { name: 'Abrir perfil' }).click()
+    await openAccount(groomer)
     await groomer.getByRole('button', { name: 'Perfil público' }).click()
     await groomer.getByRole('button', { name: 'Editar área' }).click()
     await groomer.getByRole('button', { name: 'Usar minha localização' }).waitFor()

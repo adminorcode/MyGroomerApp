@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
-import { appUrl, fillServiceAddress, fixtures, openLogin } from './harness.mjs'
+import { appUrl, fillServiceAddress, fixtures, openAccount, openLogin } from './harness.mjs'
 
 const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../Plans/029-movimento-sobrio/evidencias/referencia-mobile')
 mkdirSync(outDir, { recursive: true })
@@ -35,7 +35,8 @@ const page = await context.newPage()
 
 await openLogin(page)
 await shot(page, '01-entrar.png', 'Entrar')
-await login(page, fixtures.tutor, page.getByRole('button', { name: 'Abrir perfil', exact: true }))
+// D-NAV: a aba "Conta" substitui o avatar "Abrir perfil"; a aba Início indica o login pronto.
+await login(page, fixtures.tutor, page.getByRole('tab', { name: 'Início', exact: true }).first())
 await page.getByRole('button', { name: 'Buscar um serviço' }).waitFor({ timeout: 20000 })
 await shot(page, '02-inicio.png', 'Início')
 
@@ -46,20 +47,21 @@ try {
 } catch (error) {
   console.log('busca sem endereço salvo:', error.message)
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Início', exact: true }).first().waitFor({ timeout: 20000 })
   await page.getByRole('button', { name: 'Buscar um serviço' }).click()
   await page.getByText('Quem atende', { exact: true }).first().waitFor({ timeout: 20000 })
   openedSearch = true
 }
 if (openedSearch) {
   await page.getByText('Buscando profissionais', { exact: true }).waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {})
-  await page.getByRole('button', { name: /^Ver perfil de / }).first()
+  await page.getByRole('button', { name: /, ver perfil$/ }).first()
     .or(page.getByText('Nenhum profissional encontrado', { exact: true }))
     .waitFor({ timeout: 20000 })
   await shot(page, '03-quem-atende.png', 'Quem atende')
 }
 
-const profileButton = page.getByRole('button', { name: /^Ver perfil de / }).first()
+// Plano 056 (SRCH-06): o cartão inteiro abre o perfil.
+const profileButton = page.getByRole('button', { name: /, ver perfil$/ }).first()
 if (await profileButton.isVisible().catch(() => false)) {
   await profileButton.click()
   await page.getByRole('button', { name: 'Agendar serviço', exact: true }).waitFor({ timeout: 20000 })
@@ -68,7 +70,7 @@ if (await profileButton.isVisible().catch(() => false)) {
 }
 
 await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
-await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+await page.getByRole('tab', { name: 'Início', exact: true }).first().waitFor({ timeout: 20000 })
 await page.getByRole('tab', { name: 'Agendamentos', exact: true }).click()
 await page.getByText(/agendamento/i).first().waitFor({ timeout: 20000 })
 await shot(page, '05-agendamentos.png', 'Agendamentos')
@@ -77,7 +79,7 @@ await page.getByRole('tab', { name: 'Mensagens', exact: true }).click()
 await page.getByText('Mensagens', { exact: true }).first().waitFor({ timeout: 20000 })
 await shot(page, '06-mensagens.png', 'Mensagens')
 
-await page.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+await openAccount(page)
 await page.getByText('Gerencie sua conta', { exact: true }).waitFor({ timeout: 20000 })
 await shot(page, '07-conta.png', 'Conta')
 

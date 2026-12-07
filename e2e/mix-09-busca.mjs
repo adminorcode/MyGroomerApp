@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { apiUrl, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { apiUrl, applySearchFilters, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginTutor, openCoverageFilters, openPage, saveScreenshot, startRun } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
 const api = `${apiUrl}/api/v1`
@@ -150,7 +150,8 @@ async function flow(browser) {
   check('AC-03 D-04 serviço selecionado: fundo branco, borda 2 px text.primary e texto 800', selectedBox?.background === WHITE && selectedBox?.border === TEXT && selectedBox?.width === '2px' && /ExtraBold/.test(selectedBox?.family ?? ''), JSON.stringify(selectedBox))
   const unselectedBox = await chipBox(page.getByRole('radio', { name: 'Tosa', exact: true }))
   check('v1.1 serviço não selecionado: branco com borda 1 px, nunca rosa claro', unselectedBox?.background === WHITE && unselectedBox?.width === '1px', JSON.stringify(unselectedBox))
-  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  // Plano 056 (SRCH-04): a folha aplica pelo "Ver N profissionais".
+  await applySearchFilters(page)
 
   // --- Resultados: avatar, preço e cartão ---
   const profile = page.getByRole('button', { name: /Groomer de Teste/ })
@@ -173,10 +174,9 @@ async function flow(browser) {
   await shot(page, 'mix-09-resultados')
 
   // --- Carregando: indicador com texto ---
+  // A folha já conta o rascunho com a mesma busca (cache): o carregando aparece numa busca nova pelo texto.
   gate.delayMs = 1500
-  await openCoverageFilters(page)
-  await page.getByRole('radio', { name: 'Tosa', exact: true }).click()
-  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Profissional, serviço ou tipo de atendimento' }).first().fill('Groomer')
   await page.getByText('Buscando profissionais', { exact: true }).waitFor({ timeout: 5000 })
   check('AC-08 carregando mostra indicador com texto', await page.getByText('Buscando profissionais', { exact: true }).isVisible())
   await page.getByText('Buscando profissionais', { exact: true }).scrollIntoViewIfNeeded()

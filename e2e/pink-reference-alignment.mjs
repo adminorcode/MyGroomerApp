@@ -1,4 +1,4 @@
-import { evidenceFile, launchBrowser, loginTutor, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, launchBrowser, loginTutor, openLogin, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 import { inspectRenderedText } from './visual-audit.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '056-telas-tutor-v11'
@@ -67,7 +67,7 @@ try {
   const tab = authenticated.getByRole('tab', { name: /Início/ })
   const tabColor = await tab.getByText('Início', { exact: true }).evaluate(el => getComputedStyle(el).color)
   check('PA-02 rótulo da aba ativa usa action.link', tabColor === LINK && ratio(tabColor, 'rgb(255, 255, 255)') >= 4.5, tabColor)
-  await button(authenticated, 'Abrir perfil').click()
+  await openAccount(authenticated)
   await button(authenticated, 'Design System').click()
   const primary = button(authenticated, 'Primário')
   await primary.scrollIntoViewIfNeeded()

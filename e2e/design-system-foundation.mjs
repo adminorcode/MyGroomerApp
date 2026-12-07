@@ -1,7 +1,7 @@
 // Plano 053 — Design system v1.1. Mede o showcase (Perfil → Design System) com estilo computado.
 // FE-01 cores, FE-02 fontes, FE-03 alturas e área tocável, FE-04 seleção (D-04),
 // FE-05 campo em foco e em erro, FE-06 sem rolagem horizontal nem sobreposição. FE-07 é a suíte mix-*.
-import { evidenceFile, launchBrowser, loginTutor, openPage, saveScreenshot, startRun, writeEvidence } from './harness.mjs'
+import { evidenceFile, launchBrowser, loginTutor, openPage, saveScreenshot, startRun, writeEvidence, openAccount } from './harness.mjs'
 
 const PLAN = '053-design-system-v11'
 const session = startRun({
@@ -57,7 +57,7 @@ function near(value, expected, tolerance = 0.5) {
 
 async function openShowcase(page) {
   await loginTutor(page)
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(page)
   const entry = page.getByRole('button', { name: 'Design System' }).filter({ visible: true }).first()
   await entry.waitFor({ timeout: 20000 })
   await entry.click()

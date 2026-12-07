@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { apiUrl, appUrl, evidenceFile, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { apiUrl, appUrl, evidenceFile, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun, openAccount as openAccountTab } from './harness.mjs'
 
 const plan = '058-validacao-cadastro-profissional'
 const plan057 = '057-telas-profissional-v11'
@@ -128,7 +128,7 @@ async function visibleText(page) {
 }
 
 async function openAccount(page) {
-  await button(page, 'Abrir perfil').filter({ visible: true }).first().click()
+  await openAccountTab(page)
   await page.getByText('Sair da conta').or(page.getByText('Sair')).filter({ visible: true }).first().waitFor({ timeout: 20000 })
 }
 
@@ -321,7 +321,7 @@ async function mobileFlow(browser, provider, adminToken) {
   check('014 selo Verificado aparece depois da aprovação', await page.getByText('Verificado', { exact: true }).filter({ visible: true }).count() > 0)
   await shot(page, 'perfil-publico-aprovado-mobile')
   await page.goBack().catch(() => {})
-  await button(page, 'Abrir perfil').filter({ visible: true }).count() && await openAccount(page).catch(() => {})
+  await page.getByRole('tab', { name: 'Conta', exact: true }).count() && await openAccount(page).catch(() => {})
   const accountApproved = await cardText(page).catch(() => '')
   check('058 AC-02 conta mostra "Aprovado" depois da aprovação', accountApproved.includes('Aprovado'), accountApproved.slice(0, 120))
   await shot(page, 'conta-aprovado-mobile')

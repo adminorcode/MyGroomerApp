@@ -1,4 +1,4 @@
-import { apiUrl, evidenceFile, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { apiUrl, applySearchFilters, evidenceFile, launchBrowser, loginTutor, openPage, openSearchFilters, saveScreenshot, startRun } from './harness.mjs'
 
 // Plano 028 (Explorar, modelo iFood): endereço em letra pequena com "Trocar", sem campo de endereço nem mapa;
 // busca por nome, tipo ou serviço; abas Groomers e Serviços sobre o mesmo resultado.
@@ -91,9 +91,10 @@ try {
   check('AC-G filtros começam fechados e a lista carrega', await page.getByRole('button', { name: 'Filtros', exact: true }).count() === 1 && await page.getByRole('button', { name: /Groomer de Teste/ }).count() > 0)
   const searchBox = await queryField(page).boundingBox()
   const filterBox = await page.getByRole('button', { name: 'Filtros', exact: true }).boundingBox()
+  // Plano 056 (SRCH-02): Filtros fica na mesma linha da busca, à direita.
   check(
-    'AC-H a busca fica visível e o filtro fica abaixo dela',
-    Boolean(searchBox && filterBox) && filterBox.y >= searchBox.y + searchBox.height - 4,
+    'AC-H a busca fica visível e Filtros fica ao lado dela, na mesma linha',
+    Boolean(searchBox && filterBox) && filterBox.x >= searchBox.x + searchBox.width - 4 && Math.abs((filterBox.y + filterBox.height / 2) - (searchBox.y + searchBox.height / 2)) < 4,
     JSON.stringify({ searchBox, filterBox }),
   )
   await queryField(page).click()
@@ -103,22 +104,26 @@ try {
   check('AC-I favorito fica marcado', await page.getByRole('button', { name: 'Remover dos favoritos', exact: true }).count() === 1)
   await page.getByRole('button', { name: 'Remover dos favoritos', exact: true }).click()
   await page.getByRole('button', { name: 'Favoritar', exact: true }).waitFor({ timeout: 15000 })
-  const today = page.getByRole('switch', { name: 'Ver apenas disponíveis hoje', exact: true })
+  // Plano 056 (SRCH-03): o chip "Hoje" substitui o Switch e controla o mesmo estado.
+  const today = page.getByRole('switch', { name: 'Disponíveis hoje', exact: true })
   await today.click()
   await today.click()
   await page.getByRole('button', { name: /Groomer de Teste/ }).first().waitFor({ timeout: 15000 })
   check('AC-I desligar disponíveis hoje devolve a lista', await page.getByRole('button', { name: /Groomer de Teste/ }).count() > 0)
-  await page.getByRole('button', { name: 'Ordenar', exact: true }).click()
+  // Plano 056 (SRCH-04): Ordenar fica na folha "Filtros".
+  await openSearchFilters(page)
   await page.getByRole('radio', { name: 'Melhor avaliação', exact: true }).click()
   check('AC-I ordenar por avaliação fica selecionado no rascunho', await page.getByRole('radio', { name: 'Melhor avaliação, selecionado', exact: true }).count() === 1)
-  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await applySearchFilters(page)
+  check('AC-I a ordenação aplicada aparece no cabeçalho dos resultados', (await page.getByTestId('search-results-header').first().innerText()).includes('Melhor avaliação'))
   await shot(page, 'busca-endereco-salvo')
   // Acabamento da referência: alvos reais, faixa de filtros e cards legíveis.
-  const filters = ['Filtros', 'Ordenar', 'Preço', 'Avaliação', 'Raio']
-  const filterRects = await Promise.all(filters.map(name => page.getByRole('button', { name, exact: true }).boundingBox()))
-  check('REF-01 filtros em uma faixa e alvos de 44 pt (control.touch v1.1)', filterRects.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - filterRects[0].y) < 2), JSON.stringify(filterRects))
-  await page.getByRole('button', { name: 'Raio', exact: true }).scrollIntoViewIfNeeded()
-  check('REF-01 último filtro permanece acessível por rolagem', await page.getByRole('button', { name: 'Raio', exact: true }).isVisible())
+  // Plano 056: Ordenar/Preço/Avaliação/Raio saíram para a folha; a faixa é "Hoje" + modalidades.
+  const chips = [page.getByRole('switch', { name: 'Disponíveis hoje', exact: true }), page.getByRole('button', { name: /^Todos(, selecionado)?$/ }), page.getByRole('button', { name: 'Tosa', exact: true })]
+  const filterRects = await Promise.all(chips.map(chip => chip.first().boundingBox()))
+  check('REF-01 chips em uma faixa e alvos de 44 pt (control.touch v1.1)', filterRects.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - filterRects[0].y) < 2) && (await page.getByRole('button', { name: /^Filtros/ }).boundingBox()).height >= 44, JSON.stringify(filterRects))
+  await page.getByRole('button', { name: 'Tosa', exact: true }).scrollIntoViewIfNeeded()
+  check('REF-01 último chip permanece acessível por rolagem', await page.getByRole('button', { name: 'Tosa', exact: true }).isVisible())
   await page.getByRole('button', { name: 'Filtros', exact: true }).scrollIntoViewIfNeeded()
   const shortcut = page.getByRole('button', { name: 'Banho', exact: true })
   await Promise.all([
@@ -128,9 +133,10 @@ try {
   check('REF-02 atalho de serviço aplica um ID do catálogo', await page.getByRole('button', { name: 'Banho, selecionado', exact: true }).count() === 1)
   await page.getByRole('button', { name: 'Todos', exact: true }).click()
   await page.getByRole('button', { name: 'Todos, selecionado', exact: true }).waitFor()
-  await page.getByRole('button', { name: /Ver perfil de Groomer de Teste/ }).waitFor()
+  await page.getByRole('button', { name: 'Groomer de Teste, ver perfil', exact: true }).waitFor()
   check('REF-02 Todos limpa categoria e serviço', await page.getByRole('button', { name: 'Filtros', exact: true }).count() === 1)
-  const profileButton = page.getByRole('button', { name: /Ver perfil de Groomer de Teste/ })
+  // Plano 056 (SRCH-06): o cartão inteiro abre o perfil ("<nome>, ver perfil").
+  const profileButton = page.getByRole('button', { name: 'Groomer de Teste, ver perfil', exact: true })
   check('REF-03 perfil e favorito têm alvo de 44 pt (control.touch v1.1)', (await profileButton.boundingBox()).height >= 44 && (await page.getByRole('button', { name: 'Favoritar', exact: true }).boundingBox()).height >= 44)
   await page.setViewportSize({ width: 320, height: 844 })
   await shot(page, 'ref-320')
@@ -242,7 +248,7 @@ try {
   await page.getByText('Disponível hoje', { exact: true }).scrollIntoViewIfNeeded()
   await shot(page, 'ref-disponivel-hoje')
   check('REF-06 disponibilidade vem do resultado da cobertura', await page.getByText('Disponível hoje', { exact: true }).count() === 1)
-  await page.getByRole('switch', { name: 'Ver apenas disponíveis hoje', exact: true }).click()
+  await page.getByRole('switch', { name: 'Disponíveis hoje', exact: true }).click()
   check('REF-06 filtro de hoje mantém somente o disponível', await pageCount() === 1)
 } catch (error) {
   run.fail(error)

@@ -1,14 +1,12 @@
 import { createStackNavigator } from '@react-navigation/stack'
-import { createNavigationContainerRef, DefaultTheme, NavigationContainer, LinkingOptions, StackActions } from '@react-navigation/native'
+import { createNavigationContainerRef, DefaultTheme, NavigationContainer, LinkingOptions } from '@react-navigation/native'
 import { View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuthStore } from '../store/authStore'
-import { useRegistrationNavigation } from '../store/registrationNavigation'
 import AuthNavigator from './AuthNavigator'
 import ProviderNavigator from './ProviderNavigator'
 import CustomerNavigator from './CustomerNavigator'
 import ChatScreen from '../screens/customer/ChatScreen'
-import AppHeader from '../components/shared/AppHeader'
 import * as Linking from 'expo-linking'
 import { useSyncUnreadFromConversations, useUnreadMessagesListener } from '../hooks/useUnreadMessages'
 import { useMGTheme } from '../design-system/theme/useMGTheme'
@@ -17,29 +15,6 @@ import { APP_SCHEME } from '../constants/brand'
 import { AuthenticatedChromeContext } from './authenticatedChrome'
 
 export const navigationRef = createNavigationContainerRef<RootParamList>()
-
-function alreadyOnProfileRoot(rootName: 'Provider' | 'Customer') {
-    if (!navigationRef.isReady()) return false
-    const state = navigationRef.getRootState()
-    const route = state.routes[state.index ?? 0]
-    if (route?.name !== rootName || !route.state) return false
-    const tab = route.state.routes[route.state.index ?? 0]
-    if (tab?.name !== 'ProfileTab') return false
-    if (!tab.state) return true
-    return tab.state.routes[tab.state.index ?? 0]?.name === 'Profile'
-}
-
-function openAccount() {
-    if (!navigationRef.isReady()) return
-    const provider = useAuthStore.getState().user?.role === 'provider'
-    if (provider) useRegistrationNavigation.getState().setUserId(null)
-    const rootName = provider ? 'Provider' : 'Customer'
-    const current = navigationRef.getRootState().routes[navigationRef.getRootState().index ?? 0]
-    if (current?.name === 'Chat') navigationRef.dispatch(StackActions.pop())
-    if (alreadyOnProfileRoot(rootName)) return
-    if (provider) navigationRef.navigate('Provider', { screen: 'ProfileTab', params: { screen: 'Profile' } })
-    else navigationRef.navigate('Customer', { screen: 'ProfileTab', params: { screen: 'Profile' } })
-}
 
 const prefix = Linking.createURL('/')
 
@@ -60,6 +35,12 @@ const linking: LinkingOptions<RootParamList> = {
                     RequestsTab: {
                         screens: {
                             ProviderRequestProfile: 'ficha/:bookingId',
+                        },
+                    },
+                    // D-NAV-02: Rendimentos saiu das abas e é tela da pilha da Conta.
+                    ProfileTab: {
+                        screens: {
+                            Earnings: 'rendimentos',
                         },
                     },
                 },
@@ -110,10 +91,14 @@ export default function RootNavigator() {
             ) : (
                 <AuthenticatedChromeContext.Provider value={true}>
                     <View style={{ flex: 1, backgroundColor: theme.colors.surface.canvas }}>
-                        <SafeAreaView edges={['top']} style={{ backgroundColor: theme.colors.surface.canvas }}>
-                            <AppHeader onProfilePress={openAccount} />
+                        {/*
+                          D-NAV-03 / parte 1: sem topo global. A barra de marca é das telas raiz das abas
+                          (MGScreen brandBar). O inset superior fica aqui, uma vez para toda a área
+                          autenticada (abas, pilhas e Chat): nenhuma tela desenha sob o notch nem soma o inset de novo.
+                        */}
+                        <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.colors.surface.canvas }}>
+                            {sessions}
                         </SafeAreaView>
-                        <View style={{ flex: 1 }}>{sessions}</View>
                     </View>
                 </AuthenticatedChromeContext.Provider>
             )}

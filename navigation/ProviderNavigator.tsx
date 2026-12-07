@@ -1,13 +1,14 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { Text, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Bell, CalendarDays, Wallet, Scissors } from 'lucide-react-native'
+import { Bell, CalendarDays, Scissors, User } from 'lucide-react-native'
 import { fonts } from '../constants/theme'
 import { tabBarScreenOptions } from './tabBarOptions'
 import ProviderBookingsStackNavigator from './ProviderBookingsStackNavigator'
 import { ProviderTabParamList } from './types'
 import { ProfileStackNavigator } from './ProfileStackNavigator'
-import Earnings from '../screens/provider/Earnings'
+import { renderAppTabBar } from './AppTabBar'
+import { useWideNavigation } from './wideNavigation'
 import ProviderRequestsStackNavigator from './ProviderRequestsStackNavigator'
 import ProviderServicesStackNavigator from './ProviderServicesStackNavigator'
 import MessagesStackNavigator from './MessagesStackNavigator'
@@ -22,7 +23,9 @@ const Tab = createBottomTabNavigator<ProviderTabParamList>()
 export default function ProviderNavigator() {
     const insets = useSafeAreaInsets()
     const { width } = useWindowDimensions()
-    // Cinco abas: com o ellipsis padrão do rótulo, "Solicitações" e "Rendimentos" viram "Solicitaçõ...".
+    const wide = useWideNavigation()
+    // D-NAV-02: Agenda, Solicitações, Serviços, Mensagens e Conta. Rendimentos é tela da pilha da Conta.
+    // Cinco abas: com o ellipsis padrão do rótulo, "Solicitações" viraria "Solicitaçõ...".
     // O rótulo próprio cabe inteiro (11 pt, 10 pt abaixo de 360 pt) e nunca é cortado.
     // Como nas barras de aba do sistema, o tamanho não cresce com o texto ampliado do aparelho.
     // v1.1 (plano 056): mesma barra do tutor (`tabBarOptions`); o rótulo segue 700 ativo e 600 inativo.
@@ -39,7 +42,8 @@ export default function ProviderNavigator() {
                     if (route.name !== 'ServicesTab') useRegistrationNavigation.getState().setUserId(null)
                 },
             })}
-            screenOptions={tabBarScreenOptions(insets.bottom)}
+            tabBar={renderAppTabBar}
+            screenOptions={tabBarScreenOptions(insets.bottom, wide)}
         >
             <Tab.Screen
                 name="BookingsTab"
@@ -74,16 +78,6 @@ export default function ProviderNavigator() {
             />
 
             <Tab.Screen
-                name="EarningsTab"
-                component={Earnings}
-                options={{
-                    tabBarLabel: tabLabel('Rendimentos'),
-                    tabBarAccessibilityLabel: 'Rendimentos',
-                    tabBarIcon: ({ color, focused }) => <TabIconPill focused={focused}><Wallet color={color} size={20} /></TabIconPill>,
-                }}
-            />
-
-            <Tab.Screen
                 name="MessagesTab"
                 component={MessagesStackNavigator}
                 options={{
@@ -99,8 +93,9 @@ export default function ProviderNavigator() {
                 name="ProfileTab"
                 component={ProfileStackNavigator}
                 options={{
-                    tabBarButton: () => null,
-                    tabBarItemStyle: { display: 'none' },
+                    tabBarLabel: tabLabel('Conta'),
+                    tabBarAccessibilityLabel: 'Conta',
+                    tabBarIcon: ({ color, focused }) => <TabIconPill focused={focused}><User color={color} size={20} /></TabIconPill>,
                 }}
             />
         </Tab.Navigator>

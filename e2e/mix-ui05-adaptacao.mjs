@@ -1,4 +1,4 @@
-import { appUrl, evidenceFile, launchBrowser, loginProfessional, loginTutor, openLogin, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { appUrl, evidenceFile, launchBrowser, loginProfessional, loginTutor, openLogin, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const plan = '027-mistura-acolhedora-editorial'
 const run = startRun({
@@ -106,7 +106,7 @@ try {
     await fits(page, `UI-05 ${name.toLowerCase()} do tutor em 320`)
   }
 
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Meus pets', exact: true }).waitFor()
   await fits(page, 'UI-05 perfil do tutor em 320')
   await page.getByRole('button', { name: 'Meus pets', exact: true }).click()
@@ -122,7 +122,7 @@ try {
   await focusKeepsAction(page, page.getByRole('combobox', { name: 'Endereço', exact: true }).last(), 'Salvar endereço', 'UI-05 formulário de endereço')
 
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Abrir perfil', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('tab', { name: 'Conta', exact: true }).first().waitFor({ timeout: 20000 })
   await page.getByRole('button', { name: 'Buscar um serviço', exact: true }).click()
   await page.getByRole('button', { name: /^Filtros/ }).waitFor({ timeout: 20000 })
   await resize(page, 320, 760)
@@ -140,12 +140,16 @@ try {
   await shot(groomer, 'ui05-agenda-1440')
   await resize(groomer, 320, 760)
 
-  for (const name of ['Solicitações', 'Serviços', 'Rendimentos', 'Mensagens']) {
+  for (const name of ['Solicitações', 'Serviços', 'Mensagens', 'Conta']) {
     await groomer.getByRole('tab', { name, exact: true }).click()
     await fits(groomer, `UI-05 ${name.toLowerCase()} do profissional em 320`)
   }
+  // D-NAV-02: Rendimentos é tela da pilha da Conta.
+  await groomer.getByTestId('profile-earnings-row').filter({ visible: true }).first().click()
+  await groomer.getByTestId('earnings-summary').filter({ visible: true }).first().waitFor({ timeout: 20000 })
+  await fits(groomer, 'UI-05 rendimentos do profissional em 320')
 
-  await groomer.getByRole('button', { name: 'Abrir perfil', exact: true }).click()
+  await openAccount(groomer)
   await groomer.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await groomer.getByRole('button', { name: 'Editar foto', exact: true }).waitFor({ timeout: 20000 })
   await fits(groomer, 'UI-05 perfil público em 320')

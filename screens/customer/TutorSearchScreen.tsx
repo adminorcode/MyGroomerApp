@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getPublicProfessionalTypes } from '../../services/professionalRegistration.service'
-import { ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import { HomeStackParamList } from '../../navigation/types'
@@ -15,15 +15,14 @@ import { useCustomerAddresses } from '../../hooks/useCustomerAddresses'
 import { addressLabelName, CustomerAddress } from '../../services/customerAddress.service'
 import { addFavoriteProvider, removeFavoriteProvider } from '../../services/favorite.service'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
-import { MGIconName } from '../../design-system/components/MGIcon'
-import { space } from '../../design-system/tokens'
-import { MGButton, MGChip, MGDisclosure, MGDisclosureChevron, MGEmptyState, MGErrorState, MGIcon, MGIconButton, MGScreen, MGText, MGTextField } from '../../design-system/components'
+import { control, space } from '../../design-system/tokens'
+import { MGButton, MGChip, MGEmptyState, MGErrorState, MGIcon, MGIconButton, MGScreen, MGText, MGTextField } from '../../design-system/components'
 import { GroomerSearchCard } from '../../design-system/patterns'
 import { formatMoney } from '../../utils/formatMoney'
 import { formatRating } from '../../utils/formatRating'
 import { getErrorMessage } from '../../utils/error'
-import SearchFilterPanel from '../../components/customer/search/SearchFilterPanel'
-import { filterSearchProviders, SearchFilterValues, SearchPanel, SearchSort } from '../../components/customer/search/searchFilters'
+import SearchFilterSheet from '../../components/customer/search/SearchFilterPanel'
+import { countSearchFilters, DEFAULT_SEARCH_FILTERS, filterSearchProviders, SearchFilterDraft, SearchFilterValues, SearchSort, sortLabel } from '../../components/customer/search/searchFilters'
 
 type Props = {
     navigation: StackNavigationProp<HomeStackParamList, 'TutorSearch'>
@@ -42,6 +41,10 @@ function fromSaved(item: CustomerAddress): ChosenAddress {
 
 function countLabel(count: number) {
     return count === 1 ? '1 profissional' : `${count} profissionais`
+}
+
+function servicesLabel(count: number) {
+    return count === 1 ? '1 serviço' : `${count} serviços`
 }
 
 function saoPauloDate(instant: Date) {
@@ -69,8 +72,8 @@ function useDebounced(value: string, delay: number) {
 }
 
 /**
- * Quem atende (plano 028): a marca fica no topo autenticado.
- * A faixa teal traz voltar e o título. Modalidade, ordenação, preço, avaliação e raio abrem cada um o seu painel.
+ * Quem atende (plano 056, SRCH-01..09): voltar + título com o endereço em linha; busca + Filtros; chips com "Hoje";
+ * ordenar, distância, preço, avaliação, tipo e serviço na folha "Filtros" (rascunho + "Ver N profissionais").
  */
 export default function TutorSearchScreen({ navigation, route }: Props) {
     const theme = useMGTheme()
@@ -81,12 +84,8 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     const [tab, setTab] = useState<Tab>('profissionais')
     const [chosen, setChosen] = useState<ChosenAddress | null>(null)
     const [changing, setChanging] = useState(false)
-    const [panel, setPanel] = useState<SearchPanel | null>(null)
-    const retainedPanel = useRef<SearchPanel | null>(null)
-    if (panel) retainedPanel.current = panel
-    const renderedPanel = panel ?? retainedPanel.current
-    // Cada abertura monta o painel de novo: Cancelar descarta o rascunho mesmo se o painel reabrir durante a animação.
-    const [panelOpenCount, setPanelOpenCount] = useState(0)
+    // Folha "Filtros" (SRCH-04): rascunho próprio; só "Ver N profissionais" aplica.
+    const [sheetOpen, setSheetOpen] = useState(false)
     const [onlyToday, setOnlyToday] = useState(false)
     const [sortKey, setSortKey] = useState<SearchSort>('relevance')
     const [minPrice, setMinPrice] = useState<number | null>(null)
@@ -183,7 +182,8 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     const categoryNames = new Set(categoryOptions.map(item => item.name.toLocaleLowerCase('pt-BR')))
     const serviceShortcuts = ((catalog.data ?? []) as Option[]).filter(item => !categoryNames.has(item.name.toLocaleLowerCase('pt-BR')))
     const savedList = savedAddresses.data ?? []
-    const filterCount = [Boolean(categoryId), Boolean(serviceId), Boolean(professionalTypeId), minPrice != null || maxPrice != null, minRating != null || onlyReviewed, maxKm != null, onlyToday].filter(Boolean).length
+    const applied: SearchFilterDraft = { ...filterValues, onlyToday }
+    const filterCount = countSearchFilters(applied)
     const filterLabel = filterCount === 0 ? 'Filtros' : filterCount === 1 ? 'Filtros, 1 aplicado' : `Filtros, ${filterCount} aplicados`
     const viewing = openServiceId ? groups.find(group => group.id === openServiceId) ?? null : null
     const groomerItems = viewing ? viewing.providers : filtered
@@ -210,25 +210,27 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
         setShown(current => current >= totalRef.current ? current : Math.min(totalRef.current, current + PAGE_SIZE))
     }
 
-    const togglePanel = (next: SearchPanel) => {
-        if (panel !== next) setPanelOpenCount(count => count + 1)
-        setPanel(current => current === next ? null : next)
-    }
-
     const chooseCategory = (id: string) => {
         setCategoryId(id)
         setServiceId('')
     }
 
-    const applyPanel = (value: SearchFilterValues) => {
-        if (panel === 'preco') { setMinPrice(value.minPrice); setMaxPrice(value.maxPrice) }
-        if (panel === 'avaliacao') { setMinRating(value.minRating); setOnlyReviewed(value.onlyReviewed) }
-        if (panel === 'raio') setMaxKm(value.maxKm)
-        if (panel === 'ordenar') setSortKey(value.sortKey)
-        if (panel === 'filtros') { setCategoryId(value.categoryId); setServiceId(value.serviceId); setProfessionalTypeId(value.professionalTypeId) }
+    const applyFilters = (value: SearchFilterDraft) => {
+        setCategoryId(value.categoryId)
+        setServiceId(value.serviceId)
+        setProfessionalTypeId(value.professionalTypeId)
+        setMinPrice(value.minPrice)
+        setMaxPrice(value.maxPrice)
+        setMinRating(value.minRating)
+        setOnlyReviewed(value.onlyReviewed)
+        setMaxKm(value.maxKm)
+        setSortKey(value.sortKey)
+        setOnlyToday(value.onlyToday)
         setOpenServiceId(null)
-        setPanel(null)
+        setSheetOpen(false)
     }
+
+    const clearFilters = () => applyFilters({ ...DEFAULT_SEARCH_FILTERS, sortKey })
 
     const isFavorite = (item: CoverageProvider) => favorites[item.provider_id] ?? item.is_favorite === true
 
@@ -239,24 +241,66 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
         void request.catch(() => setFavorites(current => ({ ...current, [item.provider_id]: !next })))
     }
 
-    // v1.1 (plano 056, quadro T-TutorSearch): voltar e título sobre o canvas, sem faixa nem divisor.
-    const discoveryBand = (
-        <View style={[styles.headerRow, { marginLeft: -theme.space[3], paddingTop: theme.space[2], paddingBottom: theme.space[3] }]}>
+    const captureLocation = () => {
+        void place.capture().then(found => {
+            if (found) chooseAddress({ address: found.address, latitude: found.latitude, longitude: found.longitude })
+        })
+    }
+
+    // SRCH-01: voltar + título; o endereço é uma linha de texto com "· Trocar" logo abaixo do título.
+    const header = (
+        <View style={[styles.headerRow, { marginLeft: -theme.space[3], paddingTop: theme.space[1], paddingBottom: theme.space[2] }]}>
             <MGIconButton
                 accessibilityLabel="Voltar"
                 icon={<MGIcon name="chevron-left" size={22} color={theme.colors.text.primary} />}
                 onPress={() => navigation.goBack()}
             />
             <View style={styles.headerText}>
-                <MGText variant="subheading" accessibilityRole="header">Quem atende</MGText>
-                <MGText variant="bodySmall" color="secondary">Profissionais que atendem no seu endereço</MGText>
+                <MGText variant="subheading" accessibilityRole="header" numberOfLines={1}>Quem atende</MGText>
+                {chosen ? (
+                    <View style={styles.addressRow}>
+                        <MGIcon name="map-pin" size={14} color={theme.colors.text.secondary} />
+                        <MGText testID="search-address" variant="bodySmall" color="secondary" numberOfLines={1} style={styles.addressText} accessibilityLabel={`Endereço do atendimento: ${chosen.address}`}>
+                            {chosen.address}
+                        </MGText>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={changing ? 'Fechar troca de endereço' : 'Trocar endereço'}
+                            accessibilityState={{ expanded: changing }}
+                            aria-expanded={changing}
+                            onPress={() => setChanging(current => !current)}
+                            style={({ pressed }) => [styles.changeLink, { opacity: pressed ? 0.6 : 1 }]}
+                        >
+                            <MGText variant="label" color="link">{changing ? '· Fechar' : '· Trocar'}</MGText>
+                        </Pressable>
+                    </View>
+                ) : null}
+            </View>
+        </View>
+    )
+
+    const resultsHeader = query === null ? null : (
+        <View testID="search-results-header" style={[styles.resultsHeader, { marginBottom: theme.space[3] }]}>
+            <View style={styles.resultsCount}>
+                {search.data ? (
+                    <>
+                        <MGText variant="subheading" accessibilityRole="header" numberOfLines={1}>
+                            {tab === 'servicos' && !viewing ? servicesLabel(groups.length) : countLabel(viewing ? viewing.providers.length : filtered.length)}
+                        </MGText>
+                        <MGText variant="caption" color="secondary" numberOfLines={1}>{tab === 'servicos' && !viewing ? 'Por nome do serviço' : sortLabel(sortKey)}</MGText>
+                    </>
+                ) : null}
+            </View>
+            <View role="tablist" accessibilityLabel="Como explorar" style={[styles.segmented, { backgroundColor: theme.colors.border.subtle, borderRadius: theme.radius.md }]}>
+                <Segment label="Profissionais" selected={tab === 'profissionais'} onPress={() => { setTab('profissionais'); setOpenServiceId(null) }} />
+                <Segment label="Serviços" selected={tab === 'servicos'} onPress={() => setTab('servicos')} />
             </View>
         </View>
     )
 
     return (
         <MGScreen>
-            {discoveryBand}
+            {header}
             <View style={styles.flex}>
                 <ScrollView
                     testID="explorar-scroll"
@@ -266,96 +310,70 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                     onScroll={onScroll}
                     scrollEventThrottle={16}
                 >
-                    <MGText variant="label" style={{ marginBottom: theme.space[1] }}>Endereço do atendimento</MGText>
-                    {/* Endereço escolhido é texto com ação "Trocar", não campo: sem borda nem fundo de input. */}
-                    <View style={chosen ? styles.addressPlain : [styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.subtle, borderRadius: theme.radius.lg }]}>
-                        {chosen ? (
-                            <>
-                                <View style={styles.addressRow}>
-                                    <MGIcon name="map-pin" size={18} color={theme.colors.text.secondary} />
-                                    <MGText variant="body" numberOfLines={1} style={styles.addressText}>{chosen.address}</MGText>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        accessibilityLabel={changing ? 'Fechar troca de endereço' : 'Trocar endereço'}
-                                        accessibilityState={{ expanded: changing }}
-                                        onPress={() => setChanging(current => !current)}
-                                        style={({ pressed }) => [styles.changeLink, { opacity: pressed ? 0.6 : 1 }]}
-                                    >
-                                        <MGText variant="label" color="link">{changing ? 'Fechar' : 'Trocar'}</MGText>
-                                        <MGIcon name="chevron-right" size={16} color={theme.colors.action.link} />
-                                    </Pressable>
+                    {chosen && changing ? (
+                        <View testID="search-address-options" style={{ gap: theme.space[2], marginBottom: theme.space[3] }}>
+                            {savedList.length > 0 ? (
+                                <View style={styles.wrap}>
+                                    {savedList.map(item => {
+                                        const selected = chosen.id === item.id
+                                        const name = item.is_default ? `${addressLabelName(item.label)} · Padrão` : addressLabelName(item.label)
+                                        return (
+                                            <MGChip
+                                                key={item.id}
+                                                label={name}
+                                                accessibilityLabel={selected ? `${name}, selecionado` : name}
+                                                selected={selected}
+                                                onPress={() => chooseAddress(fromSaved(item))}
+                                            />
+                                        )
+                                    })}
                                 </View>
-                                {changing ? (
-                                    <View style={{ gap: theme.space[2], marginTop: theme.space[2] }}>
-                                        {savedList.length > 0 ? (
-                                            <View style={styles.wrap}>
-                                                {savedList.map(item => {
-                                                    const selected = chosen.id === item.id
-                                                    const name = item.is_default ? `${addressLabelName(item.label)} · Padrão` : addressLabelName(item.label)
-                                                    return (
-                                                        <MGChip
-                                                            key={item.id}
-                                                            label={name}
-                                                            accessibilityLabel={selected ? `${name}, selecionado` : name}
-                                                            selected={selected}
-                                                            onPress={() => chooseAddress(fromSaved(item))}
-                                                        />
-                                                    )
-                                                })}
-                                            </View>
-                                        ) : null}
-                                        <CurrentLocationActions
-                                            status={place.status}
-                                            onPress={() => {
-                                                void place.capture().then(found => {
-                                                    if (found) chooseAddress({ address: found.address, latitude: found.latitude, longitude: found.longitude })
-                                                })
-                                            }}
-                                        />
-                                    </View>
-                                ) : null}
-                            </>
-                        ) : (
-                            <View style={{ gap: theme.space[2] }}>
-                                <MGText variant="bodySmall" color="secondary">
-                                    {place.status === 'locating' ? 'Localizando você…' : 'Escolha um endereço para ver quem atende.'}
-                                </MGText>
-                                {place.status === 'idle' || place.status === 'denied' || place.status === 'unavailable' ? (
-                                    <CurrentLocationActions
-                                        status={place.status}
-                                        onPress={() => {
-                                            void place.capture().then(found => {
-                                                if (found) chooseAddress({ address: found.address, latitude: found.latitude, longitude: found.longitude })
-                                            })
-                                        }}
-                                    />
-                                ) : null}
-                                {savedList.length === 0 && place.status !== 'locating' ? (
-                                    <MGButton
-                                        label="Cadastrar endereço"
-                                        variant="tertiary"
-                                        fullWidth={false}
-                                        onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'Addresses' })}
-                                    />
-                                ) : null}
-                            </View>
-                        )}
+                            ) : null}
+                            <CurrentLocationActions status={place.status} onPress={captureLocation} />
+                        </View>
+                    ) : null}
+                    {chosen ? null : (
+                        <View style={[styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.subtle, borderRadius: theme.radius.lg, gap: theme.space[2] }]}>
+                            <MGText variant="label">Endereço do atendimento</MGText>
+                            <MGText variant="bodySmall" color="secondary">
+                                {place.status === 'locating' ? 'Localizando você…' : 'Escolha um endereço para ver quem atende.'}
+                            </MGText>
+                            {place.status === 'idle' || place.status === 'denied' || place.status === 'unavailable' ? (
+                                <CurrentLocationActions status={place.status} onPress={captureLocation} />
+                            ) : null}
+                            {savedList.length === 0 && place.status !== 'locating' ? (
+                                <MGButton
+                                    label="Cadastrar endereço"
+                                    variant="tertiary"
+                                    fullWidth={false}
+                                    onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'Addresses' })}
+                                />
+                            ) : null}
+                        </View>
+                    )}
+
+                    {/* SRCH-02: busca e Filtros na mesma linha. */}
+                    <View style={[styles.searchRow, { marginBottom: theme.space[2] }]}>
+                        <View style={styles.flex}>
+                            <MGTextField
+                                compact
+                                hideLabel
+                                icon="search"
+                                label="Profissional, serviço ou tipo de atendimento"
+                                accessibilityLabel="Profissional, serviço ou tipo de atendimento"
+                                placeholder="Profissional ou serviço"
+                                value={text}
+                                onChangeText={setText}
+                                maxLength={100}
+                            />
+                        </View>
+                        <FiltersButton label={filterLabel} count={filterCount} expanded={sheetOpen} onPress={() => setSheetOpen(true)} />
                     </View>
 
-                    <MGTextField
-                        compact
-                        hideLabel
-                        icon="search"
-                        label="Profissional, serviço ou tipo de atendimento"
-                        accessibilityLabel="Profissional, serviço ou tipo de atendimento"
-                        placeholder="Profissional ou serviço"
-                        value={text}
-                        onChangeText={setText}
-                        maxLength={100}
-                    />
-
-                    {/* v1.1 (D-04): modalidades em chips com a seleção em text.primary, nunca rosa. */}
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
+                    {/* SRCH-03: "Hoje" primeiro, divisor, Todos e modalidades. Seleção D-04, nunca rosa. */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.categories}>
+                        <TodayChip selected={onlyToday} onPress={() => { setOnlyToday(current => !current); setOpenServiceId(null) }} />
+                        <View style={[styles.chipDivider, { backgroundColor: theme.colors.border.subtle }]} />
                         <CategoryChip name="Todos" selected={!categoryId && !serviceId} onPress={() => chooseCategory('')} />
                         {categoryOptions.map(option => (
                             <CategoryChip
@@ -370,61 +388,29 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                         ))}
                     </ScrollView>
 
-                    <View style={[styles.todayRow, styles.addressCard, { backgroundColor: theme.colors.surface.default, borderColor: theme.colors.border.subtle, borderRadius: theme.radius.lg, paddingHorizontal: theme.space[2], paddingVertical: theme.space[2] }]}>
-                        <MGIcon name="calendar-days" size={20} color={theme.colors.text.primary} />
-                        <MGText variant="bodySmall" style={{ flex: 1 }}>Ver apenas disponíveis hoje</MGText>
-                        <Switch
-                            accessibilityLabel="Ver apenas disponíveis hoje"
-                            value={onlyToday}
-                            onValueChange={value => { setOnlyToday(value); setOpenServiceId(null) }}
-                            trackColor={{ false: theme.colors.border.control, true: theme.colors.text.primary }}
-                            thumbColor={theme.colors.surface.default}
-                        />
-                    </View>
-
-                    <View role="tablist" accessibilityLabel="Como explorar" style={[styles.tabs, { borderBottomColor: theme.colors.border.subtle }]}>
-                        <TabButton label={`Profissionais (${filtered.length})`} accessibilityLabel="Profissionais" selected={tab === 'profissionais'} onPress={() => { setTab('profissionais'); setOpenServiceId(null) }} />
-                        <TabButton label="Serviços" selected={tab === 'servicos'} onPress={() => setTab('servicos')} />
-                    </View>
-
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.pills}>
-                        <Pill label={filterLabel} icon="sliders-horizontal" caret selected={panel === 'filtros'} onPress={() => togglePanel('filtros')} />
-                        <Pill label="Ordenar" icon="arrow-up-down" caret active={sortKey !== 'relevance'} selected={panel === 'ordenar'} onPress={() => togglePanel('ordenar')} />
-                        <Pill label="Preço" caret active={minPrice != null || maxPrice != null} selected={panel === 'preco'} onPress={() => togglePanel('preco')} />
-                        <Pill label="Avaliação" icon="star" caret active={minRating != null || onlyReviewed} selected={panel === 'avaliacao'} onPress={() => togglePanel('avaliacao')} />
-                        <Pill label="Raio" icon="map-pin" caret active={maxKm != null} selected={panel === 'raio'} onPress={() => togglePanel('raio')} />
-                    </ScrollView>
-
-                    <MGDisclosure open={panel !== null} nativeID="search-filter-panel">
-                        {renderedPanel ? (
-                            <SearchFilterPanel key={`${renderedPanel}-${panelOpenCount}`} panel={renderedPanel} value={filterValues}
-                                categories={categoryOptions} categoriesLoading={categories.isLoading} categoriesError={categories.isError}
-                                professionalTypes={professionalTypes.data ?? []}
-                                onRetryCategories={() => { void categories.refetch() }} address={chosen?.address}
-                                onApply={applyPanel} onCancel={() => setPanel(null)} />
-                        ) : null}
-                    </MGDisclosure>
-
                     <View style={styles.results}>
+                        {resultsHeader}
                         {search.data && search.isFetching ? <View style={styles.refreshing} accessibilityLiveRegion="polite"><ActivityIndicator size="small" color={theme.colors.action.primary} /><MGText variant="caption" color="secondary">Atualizando resultados…</MGText></View> : null}
                         {query === null ? null : !search.data && search.isPaused && !search.isFetching ? (
                             <MGErrorState message="Não foi possível conectar. Verifique sua internet e tente novamente." onRetry={() => search.refetch()} />
                         ) : !search.data && (search.isFetching || !search.isError) ? (
                             <View style={styles.status} accessibilityLabel="Buscando profissionais">
+                                <ActivityIndicator size="small" color={theme.colors.action.primary} />
                                 <MGText variant="body" style={styles.message}>Buscando profissionais</MGText>
                             </View>
                         ) : search.isError && !search.data ? (
                             <MGErrorState message={getErrorMessage(search.error)} onRetry={() => search.refetch()} />
                         ) : filtered.length === 0 ? (
-                            <MGEmptyState title="Nenhum profissional encontrado" description="Nenhum profissional atende este endereço." />
+                            <MGEmptyState
+                                title="Nenhum profissional encontrado"
+                                description={filterCount > 0
+                                    ? 'Nenhum profissional atende este endereço. Ajuste ou limpe os filtros; o raio de cada um define quem aparece.'
+                                    : 'Nenhum profissional atende este endereço. O raio de cada um define quem aparece.'}
+                                actionLabel={filterCount > 0 ? 'Limpar filtros' : undefined}
+                                onAction={filterCount > 0 ? clearFilters : undefined}
+                            />
                         ) : tab === 'profissionais' || viewing ? (
                             <>
-                                {viewing ? null : (
-                                    <View style={[styles.countRow, { marginBottom: theme.space[3] }]}>
-                                        <MGText variant="subheading" accessibilityRole="header">{countLabel(filtered.length)}</MGText>
-                                        <MGText variant="caption" color="secondary" style={styles.flex}>o raio de cada um define quem aparece</MGText>
-                                    </View>
-                                )}
                                 {viewing ? (
                                     <>
                                         <Pressable accessibilityRole="button" accessibilityLabel="Voltar aos serviços" onPress={() => setOpenServiceId(null)} style={styles.backLink}>
@@ -446,6 +432,9 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                                         onPress={() => openProfile(item)}
                                     />
                                 ))}
+                                {!viewing && filtered.length <= 3 ? (
+                                    <MGText variant="caption" color="secondary">Poucos resultados? O raio de cada um define quem aparece.</MGText>
+                                ) : null}
                             </>
                         ) : (
                             <>
@@ -473,6 +462,19 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                     </View>
                 </ScrollView>
             </View>
+            <SearchFilterSheet
+                visible={sheetOpen}
+                value={applied}
+                categories={categoryOptions}
+                categoriesLoading={categories.isLoading}
+                categoriesError={categories.isError}
+                onRetryCategories={() => { void categories.refetch() }}
+                professionalTypes={professionalTypes.data ?? []}
+                query={query}
+                providers={providers}
+                onApply={applyFilters}
+                onClose={() => setSheetOpen(false)}
+            />
         </MGScreen>
     )
 
@@ -510,92 +512,150 @@ function ProviderCard({ item, favorite, onFavorite, onPress }: { item: CoverageP
     )
 }
 
-function Pill({ label, icon, caret = false, selected, active = false, onPress }: { label: string, icon?: MGIconName, caret?: boolean, selected: boolean, active?: boolean, onPress: () => void }) {
-    const { colors, radius, fonts } = useMGTheme()
-    const visible = label.replace(/, (\d+) aplicados?$/, ' ($1)')
+/** SRCH-02: Filtros 44 px; com filtro aplicado, borda 2 px text.primary e contador. */
+function FiltersButton({ label, count, expanded, onPress }: { label: string, count: number, expanded: boolean, onPress: () => void }) {
+    const { colors, radius, fonts, space: gap } = useMGTheme()
+    const active = count > 0
     return (
         <Pressable
+            testID="search-filters-button"
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityHint={active ? 'Seleção aplicada. Abra para revisar ou alterar.' : 'Abre as opções. Confirme as mudanças em Aplicar.'}
-            accessibilityState={{ expanded: selected }}
-            aria-expanded={selected}
-            aria-controls={selected ? 'search-filter-panel' : undefined}
+            accessibilityState={{ expanded }}
+            aria-haspopup="dialog"
+            aria-expanded={expanded}
             onPress={onPress}
             style={({ pressed }) => [
-                styles.pill,
+                styles.filtersButton,
                 {
                     borderRadius: radius.md,
-                    borderColor: selected || active ? colors.text.primary : colors.border.subtle,
-                    borderWidth: selected || active ? 2 : 1,
+                    borderColor: active ? colors.text.primary : colors.border.subtle,
+                    borderWidth: active ? 2 : 1,
+                    paddingHorizontal: gap[3] - (active ? 1 : 0),
                     backgroundColor: pressed ? colors.surface.canvas : colors.surface.default,
                 },
             ]}
         >
-            {icon ? <MGIcon name={icon} size={16} color={colors.text.primary} /> : null}
-            <MGText variant="label" style={{ color: colors.text.primary, fontFamily: selected || active ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{visible}</MGText>
-            {caret ? <MGDisclosureChevron expanded={selected} size={14} color={colors.text.primary} /> : null}
+            <MGIcon name="sliders-horizontal" size={16} color={colors.text.primary} />
+            <MGText variant="label" style={{ color: colors.text.primary, fontFamily: active ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>Filtros</MGText>
+            {active ? (
+                <View style={[styles.counter, { backgroundColor: colors.text.primary, borderRadius: radius.pill }]}>
+                    <MGText variant="caption" style={{ color: colors.surface.default, fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{count}</MGText>
+                </View>
+            ) : null}
         </Pressable>
     )
 }
 
-function CategoryChip({ name, selected, onPress }: { name: string, selected: boolean, onPress: () => void }) {
+/**
+ * Pílulas da linha de filtros no padrão Apple (pedido do usuário, F-11): selecionada = preenchida em
+ * `text.primary` com texto `text.inverse` semibold, sem check nem borda grossa; não selecionada = branca,
+ * contorno 1 px `border.subtle` e texto medium. Mesma altura nos dois estados, sem salto de layout.
+ */
+function FilterPill({ label, icon, selected, onPress, testID, role, accessibilityLabel }: {
+    label: string
+    icon?: 'zap'
+    selected: boolean
+    onPress: () => void
+    testID?: string
+    role: 'switch' | 'button'
+    accessibilityLabel: string
+}) {
+    const { colors, fonts, space: gap } = useMGTheme()
+    const ink = selected ? colors.text.inverse : colors.text.primary
     return (
-        <MGChip
-            label={name}
-            accessibilityLabel={selected ? `${name}, selecionado` : name}
-            selected={selected}
+        <Pressable
+            testID={testID}
+            accessibilityRole={role}
+            accessibilityLabel={accessibilityLabel}
+            accessibilityState={role === 'switch' ? { checked: selected } : { selected }}
+            aria-checked={role === 'switch' ? selected : undefined}
+            aria-selected={role === 'button' ? selected : undefined}
             onPress={onPress}
-        />
+            style={styles.chipTouch}
+        >
+            {({ pressed }) => (
+                <View testID={testID ? `${testID}-box` : undefined} style={[styles.chipBox, {
+                    height: control.md.height,
+                    borderRadius: control.md.radius,
+                    borderWidth: 1,
+                    borderColor: selected ? colors.text.primary : colors.border.subtle,
+                    paddingHorizontal: gap[3],
+                    backgroundColor: selected ? colors.text.primary : pressed ? colors.surface.canvas : colors.surface.default,
+                    opacity: selected && pressed ? 0.85 : 1,
+                    gap: gap[1],
+                }]}>
+                    {icon ? <MGIcon name={icon} size={14} color={ink} fill={selected ? ink : 'none'} /> : null}
+                    <MGText variant="label" numberOfLines={1} style={{ color: ink, fontFamily: selected ? fonts.semibold : fonts.medium, fontWeight: 'normal' }}>{label}</MGText>
+                </View>
+            )}
+        </Pressable>
     )
 }
 
-function TabButton({ label, accessibilityLabel, selected, onPress }: { label: string, accessibilityLabel?: string, selected: boolean, onPress: () => void }) {
-    const { colors, fonts } = useMGTheme()
+/** SRCH-03: "Hoje" liga o mesmo `onlyToday` do antigo Switch. */
+function TodayChip({ selected, onPress }: { selected: boolean, onPress: () => void }) {
+    return <FilterPill testID="search-today-chip" role="switch" accessibilityLabel="Disponíveis hoje" label="Hoje" icon="zap" selected={selected} onPress={onPress} />
+}
+
+function CategoryChip({ name, selected, onPress }: { name: string, selected: boolean, onPress: () => void }) {
+    return <FilterPill role="button" accessibilityLabel={selected ? `${name}, selecionado` : name} label={name} selected={selected} onPress={onPress} />
+}
+
+/**
+ * SRCH-05: segmentado Profissionais | Serviços no padrão Apple (F-11): trilho neutro (`border.subtle`) e o
+ * segmento ativo como cartão branco com sombra baixa; texto semibold no ativo e medium nos demais.
+ */
+function Segment({ label, selected, onPress }: { label: string, selected: boolean, onPress: () => void }) {
+    const { colors, fonts, radius, space: gap, elevation } = useMGTheme()
     return (
         <Pressable
             role="tab"
             accessibilityRole="tab"
-            accessibilityLabel={accessibilityLabel ?? label}
+            accessibilityLabel={label}
             aria-selected={selected}
             accessibilityState={{ selected }}
             onPress={onPress}
-            style={[styles.tab, { borderBottomColor: selected ? colors.text.primary : 'transparent' }]}
+            style={({ pressed }) => [styles.segment, {
+                paddingHorizontal: gap[3],
+                borderRadius: radius.md - 2,
+                backgroundColor: selected ? colors.surface.default : 'transparent',
+                opacity: pressed && !selected ? 0.7 : 1,
+            }, selected ? elevation.low : null]}
         >
-            {/* v1.1 (D-04/D-05): aba ativa em text.primary 800 com sublinhado escuro; o rosa fica no CTA. */}
-            <MGText variant="label" style={{ color: selected ? colors.text.primary : colors.text.secondary, fontFamily: selected ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{label}</MGText>
+            <MGText variant="label" numberOfLines={1} style={{ color: selected ? colors.text.primary : colors.text.secondary, fontFamily: selected ? fonts.semibold : fonts.medium, fontWeight: 'normal' }}>{label}</MGText>
         </Pressable>
     )
 }
 
 const styles = StyleSheet.create({
-    flex: { flex: 1 },
+    flex: { flex: 1, minWidth: 0 },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-    headerText: { flex: 1, gap: space[1] },
+    headerText: { flex: 1, minWidth: 0 },
     scroll: { paddingBottom: space[6] },
-    addressCard: { borderWidth: 1, paddingHorizontal: space[3], paddingVertical: space[0.5], marginBottom: space[3] },
-    addressPlain: { marginBottom: space[3] },
-    countRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space[3] },
-    addressRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-    addressText: { flex: 1 },
-    changeLink: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: space[2] },
-    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-    categories: { gap: space[2], paddingTop: space[1], paddingBottom: space[3] },
-    todayRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48 },
-    tabs: { flexDirection: 'row', borderBottomWidth: 1, marginBottom: space[3] },
-    tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3 },
-    filterScroll: { flexGrow: 0, marginBottom: space[2] },
-    pills: { flexDirection: 'row', gap: space[2], paddingBottom: space[1] },
-    pill: { minHeight: 44, paddingVertical: space[1], paddingHorizontal: space[3], borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: space[1] },
-    panel: { borderWidth: 1, padding: space[3], marginBottom: space[3] },
-    groupLabel: { marginBottom: space[2] },
-    options: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingBottom: space[3] },
-    option: { minHeight: 48, paddingHorizontal: space[3], flexDirection: 'row', alignItems: 'center', gap: space[1] },
-    clearFilters: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+    addressCard: { borderWidth: 1, padding: space[3], marginBottom: space[3] },
+    addressRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    addressText: { flexShrink: 1 },
+    // Alvo de 44 px sem empurrar a linha: a margem negativa devolve a altura extra.
+    changeLink: { minHeight: 44, justifyContent: 'center', paddingRight: space[2], marginVertical: -space[3] },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[2] },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    filtersButton: { height: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[1] },
+    counter: { minWidth: 20, height: 20, paddingHorizontal: space[1], alignItems: 'center', justifyContent: 'center' },
+    chipScroll: { flexGrow: 0 },
+    categories: { gap: space[2], alignItems: 'center', paddingBottom: space[2] },
+    chipTouch: { minHeight: 44, justifyContent: 'center' },
+    chipBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+    chipDivider: { width: 1, height: 24 },
+    resultsHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] },
+    /** Abaixo de ~360 px o contador desce para a própria linha, sem truncar "1 profissional". */
+    resultsCount: { flexGrow: 1, flexShrink: 1, minWidth: 128 },
+    segmented: { flexDirection: 'row', padding: 2, minHeight: 44 },
+    segment: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
     results: { marginTop: space[2], minHeight: 120 },
     serviceCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, padding: space[4], marginBottom: space[2] },
     backLink: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: space[1], marginBottom: space[2] },
-    status: { alignItems: 'center', gap: space[3] },
+    status: { alignItems: 'center', gap: space[3], paddingVertical: space[6] },
     refreshing: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[2] },
     message: { textAlign: 'center' },
 })

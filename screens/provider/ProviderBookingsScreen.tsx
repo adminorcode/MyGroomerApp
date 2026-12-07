@@ -114,7 +114,7 @@ export default function ProviderBookingsScreen({ navigation }: Props) {
   )
 
   return (
-    <MGScreen>
+    <MGScreen brandBar>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1, paddingTop: space[2], paddingBottom: space[6], gap: space[3] }}

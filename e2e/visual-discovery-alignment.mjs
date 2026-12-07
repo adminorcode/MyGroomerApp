@@ -2,7 +2,7 @@ import { apiUrl as harnessApiUrl } from './harness.mjs'
 import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginProfessional, loginTutor, openCoverageFilters, openPage, startRun } from './harness.mjs'
+import { applySearchFilters, evidenceFile, fillServiceAddress, gateRoute, launchBrowser, loginProfessional, loginTutor, openCoverageFilters, openPage, startRun } from './harness.mjs'
 import { activeText, capture, fit, navigateRegistered, plan } from './visual-helpers.mjs'
 import { inspectRenderedText } from './visual-audit.mjs'
 let chosenLabel = ''
@@ -44,8 +44,8 @@ try {
   await gateRoute(page, '**/api/v1/providers/coverage**', gate)
   await openCoverageFilters(page)
   await page.getByRole('radio', { name: 'Banho', exact: true }).click()
-  // Plano 028: os filtros valem ao tocar em Aplicar.
-  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  // Plano 056 (SRCH-04): os filtros valem ao tocar em "Ver N profissionais".
+  await applySearchFilters(page)
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).waitFor({ timeout: 20000 })
   await capture(page, 'discovery-search-error')
   gate.fail = false; gate.delayMs = 1000

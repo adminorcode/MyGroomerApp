@@ -124,7 +124,8 @@ const openRequests = async page => {
 const bannerLabel = count => new RegExp(`^${bannerTitle(count)}\. `)
 const bannerIs = (page, count) => page.getByLabel(bannerLabel(count)).waitFor({ timeout: 10000 }).then(() => true, () => false)
 // O rótulo cabe quando fica numa linha, sem reticências, dentro da própria aba e sem ser cortado por um ancestral.
-const navLabelsFit = page => Promise.all(['Agenda', 'Solicitações', 'Serviços', 'Rendimentos', 'Mensagens'].map(async label => {
+// D-NAV-02: cinco abas, Rendimentos saiu e Conta entrou.
+const navLabelsFit = page => Promise.all(['Agenda', 'Solicitações', 'Serviços', 'Mensagens', 'Conta'].map(async label => {
   const tab = page.getByRole('tab', { name: label, exact: true })
   const box = await tab.boundingBox()
   const text = await tab.getByText(label, { exact: true }).evaluate((element, tabElementLabel) => {

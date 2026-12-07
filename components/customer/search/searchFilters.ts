@@ -14,6 +14,47 @@ export type SearchFilterValues = {
   professionalTypeId: string
 }
 
+/** Rascunho da folha "Filtros": os filtros da lista mais o "Hoje" do chip, para Limpar zerar tudo o que o contador soma. */
+export type SearchFilterDraft = SearchFilterValues & { onlyToday: boolean }
+
+export const DEFAULT_SEARCH_FILTERS: SearchFilterDraft = {
+  categoryId: '',
+  serviceId: '',
+  minPrice: null,
+  maxPrice: null,
+  minRating: null,
+  onlyReviewed: false,
+  maxKm: null,
+  sortKey: 'relevance',
+  professionalTypeId: '',
+  onlyToday: false,
+}
+
+export const SEARCH_SORTS: { id: SearchSort, name: string }[] = [
+  { id: 'relevance', name: 'Relevância' },
+  { id: 'distance', name: 'Mais próximos' },
+  { id: 'price', name: 'Menor preço' },
+  { id: 'rating', name: 'Melhor avaliação' },
+  { id: 'today', name: 'Disponíveis hoje' },
+]
+
+export function sortLabel(sort: SearchSort) {
+  return SEARCH_SORTS.find(item => item.id === sort)?.name ?? 'Relevância'
+}
+
+/** Conta os filtros aplicados que mudam quem aparece (a ordenação não conta). */
+export function countSearchFilters(value: SearchFilterDraft) {
+  return [
+    Boolean(value.categoryId),
+    Boolean(value.serviceId),
+    Boolean(value.professionalTypeId),
+    value.minPrice != null || value.maxPrice != null,
+    value.minRating != null || value.onlyReviewed,
+    value.maxKm != null,
+    value.onlyToday,
+  ].filter(Boolean).length
+}
+
 export function filterSearchProviders(providers: CoverageProvider[], filters: SearchFilterValues, onlyToday: boolean, typeName?: string) {
   const hasPrice = filters.minPrice != null || filters.maxPrice != null
   const type = typeName?.trim().toLocaleLowerCase('pt-BR')
@@ -46,9 +87,30 @@ export function filterSearchProviders(providers: CoverageProvider[], filters: Se
   })
 }
 
-/** Campos aceitam valores monetários pt-BR sem arredondamento implícito. */
+/**
+ * Máscara de dinheiro dos campos mín./máx.: "R$ " + inteiro com milhar em ponto e até 2 centavos após a vírgula.
+ * Sinal, letras e uma segunda vírgula não entram; colar "R$ 80,50" não duplica o prefixo.
+ */
+export function maskFilterPrice(text: string) {
+  const cleaned = text.replace(/^\s*R\$\s*/i, '').replace(/[^\d,]/g, '')
+  if (!cleaned) return ''
+  const comma = cleaned.indexOf(',')
+  const integerDigits = (comma === -1 ? cleaned : cleaned.slice(0, comma)).replace(/^0+(?=\d)/, '').slice(0, 9)
+  const decimals = comma === -1 ? null : cleaned.slice(comma + 1).replace(/,/g, '').slice(0, 2)
+  const integer = (integerDigits || (decimals != null ? '0' : '')).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  if (!integer) return ''
+  return `R$ ${integer}${decimals != null ? `,${decimals}` : ''}`
+}
+
+/** Valor numérico já aplicado → texto mascarado do campo. */
+export function priceFieldText(value: number | null) {
+  if (value == null) return ''
+  return maskFilterPrice(value.toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 2 }))
+}
+
+/** Campos aceitam valores monetários pt-BR (com ou sem "R$") sem arredondamento implícito. */
 export function parseFilterPrice(value: string): number | null | 'invalid' {
-  const trimmed = value.trim().replace(/^R\$\s*/i, '')
+  const trimmed = value.trim().replace(/^R\$\s*/i, '').replace(/,$/, '')
   if (!trimmed) return null
   if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(trimmed)) return 'invalid'
   const number = Number(trimmed.replaceAll('.', '').replace(',', '.'))

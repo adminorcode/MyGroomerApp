@@ -1,4 +1,4 @@
-import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginTutor, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 import { attachPetPhoto, fillPetWeight } from './pet-form.mjs'
 
 // Plano 054: formulário do pet com vacinação obrigatória e cuidados em itens (v1.1).
@@ -40,7 +40,7 @@ async function styleOf(locator) {
 }
 
 async function openPets(page) {
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Meus pets', exact: true }).click()
   await page.getByRole('button', { name: 'Cadastrar pet', exact: true }).first().waitFor({ timeout: 15000 })
 }

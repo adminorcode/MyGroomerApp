@@ -1,4 +1,4 @@
-import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '057-telas-profissional-v11'
 const run = startRun({
@@ -55,7 +55,7 @@ async function cardOf(locator) {
 
 
 async function openPreview(page) {
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
   await page.getByRole('button', { name: 'Visualizar como tutor', exact: true }).click()
@@ -71,7 +71,7 @@ try {
   await loginProfessional(page)
 
   // --- Carregando (tela 36) ---
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
   await page.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await page.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
   gate.delayMs = 2500

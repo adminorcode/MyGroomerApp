@@ -12,6 +12,7 @@ import { ProviderServicesStackParamList } from '../../navigation/types'
 import { formatMoney } from '../../utils/formatMoney'
 import { getErrorMessage } from '../../utils/error'
 import { useServiceMenuDraft } from './ServiceMenuDraft'
+import { useRegistrationNavigation } from '../../store/registrationNavigation'
 import {
   DraftOffer,
   menuIssue,
@@ -64,6 +65,9 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
   }, [menu.data, draft.state, draft.load])
 
   const deciding = !fromProfile && (location.isLoading || routine.isLoading)
+  // Conta recém-criada segue o fluxo de configuração; as demais abrem a aba já como raiz (com a marca),
+  // também enquanto a decisão carrega, para a barra não aparecer depois e deslocar o conteúdo.
+  const setupFlow = useRegistrationNavigation(state => state.userId) != null
   const waiting = deciding || menu.isLoading || (menu.isFetching && !menu.data) || (!!menu.data && !draft.state && !menu.isError)
   const issue = draft.state
     ? menuIssue(draft.state.offers, new Set(draft.state.types.map(type => type.id)))
@@ -171,9 +175,10 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
   )
 
   // Aba Serviços (canvas G-ServiceMenu): título com ilustração, sem faixa de tarefa.
-  if (editing && !fromProfile) {
+  if (!fromProfile && (editing || (deciding && !setupFlow))) {
     return (
       <MGScreen
+        brandBar
         safeArea={false}
         scrollable
         loading={waiting}

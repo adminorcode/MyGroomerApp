@@ -1,4 +1,4 @@
-import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun } from './harness.mjs'
+import { evidenceFile, gateRoute, launchBrowser, loginProfessional, openPage, saveScreenshot, startRun, openAccount } from './harness.mjs'
 
 const plan = process.env.E2E_EVIDENCE_PLAN || '057-telas-profissional-v11'
 const run = startRun({
@@ -68,7 +68,7 @@ try {
   const page = await openPage(browser, { viewport: 'mobile' })
   await gateRoute(page, '**/api/v1/providers/me/public-profile', gate)
   await loginProfessional(page)
-  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(page)
 
   // --- Erro (tela 35) ---
   gate.fail = true
@@ -173,7 +173,7 @@ try {
   // --- Desktop (1440) ---
   const wide = await openPage(browser, { viewport: 'desktop' })
   await loginProfessional(wide)
-  await wide.getByRole('button', { name: 'Abrir perfil' }).click()
+  await openAccount(wide)
   await wide.getByRole('button', { name: 'Perfil público', exact: true }).click()
   await wide.getByText('Descrição', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
   check('AC-07 desktop 1440 mantém ações do cabeçalho visíveis', await wide.getByRole('button', { name: 'Visualizar como tutor', exact: true }).isVisible() && await wide.getByRole('button', { name: 'Editar foto', exact: true }).isVisible())
