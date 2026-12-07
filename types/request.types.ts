@@ -16,6 +16,7 @@ export type IncomingRequest = {
   pet_photo_url: string | null
   pet_photo_id: string | null
   pet_has_stored_photo: boolean
+  tutor_products?: string | null
 }
 
 export type IncomingRequestsPayload = {
