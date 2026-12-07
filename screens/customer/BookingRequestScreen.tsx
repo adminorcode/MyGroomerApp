@@ -53,7 +53,7 @@ const detailsRows = (
 
 // Plano 040: mesmo limite da API (createBookingSchema).
 const TUTOR_PRODUCTS_MAX_LENGTH = 500
-const tutorProductsRequired = 'Informe os produtos que você vai levar'
+const tutorProductsRequired = 'Informe quais produtos você vai fornecer'
 
 const paymentFootnote = 'Sujeito ao porte do pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação.'
 
@@ -225,8 +225,8 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
           testID="tutor-products-option"
           // O cartão já dá 16 px; a linha do CheckboxRow soma mais 12 em cima.
           style={{ marginTop: -space[2] }}
-          label="Vou levar os produtos"
-          description="O profissional usa o que você levar e pode recusar se não puder trabalhar com eles."
+          label="Prefiro que usem meus produtos"
+          description="O profissional usa os produtos que você fornecer e pode recusar se não puder trabalhar com eles."
           checked={bringsProducts}
           disabled={sending}
           onChange={next => {
@@ -236,7 +236,7 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
         >
           <MGTextField
             testID="tutor-products-text"
-            label="O que você vai levar"
+            label="Quais produtos você vai fornecer"
             placeholder="Ex.: shampoo hipoalergênico e condicionador"
             required
             multiline
@@ -329,7 +329,7 @@ function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Prop
                 <SentRow icon="calendar-days" label="Data e horário" value={when} />
                 <SentRow icon="map-pin" label="Local" value={booking.customer_location} />
                 {booking.tutor_products?.trim() ? (
-                  <SentRow icon="package" label="Você vai levar" value={booking.tutor_products.trim()} />
+                  <SentRow icon="package" label="Seus produtos" value={booking.tutor_products.trim()} />
                 ) : null}
                 <View accessible accessibilityLabel={`Valor estimado: ${formatMoney(booking.price)}`}
                   style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>

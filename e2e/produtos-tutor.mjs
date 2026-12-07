@@ -177,9 +177,9 @@ async function setup() {
 
 
 const productsText = 'Shampoo hipoalergênico e condicionador'
-const requiredMessage = 'Informe os produtos que você vai levar'
-const option = page => page.getByRole('checkbox', { name: 'Vou levar os produtos', exact: true })
-const productsField = page => page.getByLabel(/^O que você vai levar/)
+const requiredMessage = 'Informe quais produtos você vai fornecer'
+const option = page => page.getByRole('checkbox', { name: 'Prefiro que usem meus produtos', exact: true })
+const productsField = page => page.getByLabel(/^Quais produtos você vai fornecer/)
 const sendButton = page => page.getByRole('button', { name: sendLabel, exact: true })
 const isPost = request => request.method() === 'POST' && request.url().endsWith('/bookings')
 const storedProducts = async id => (await pool.query('SELECT tutor_products, booking_status FROM bookings WHERE id=$1', [id])).rows[0]
@@ -240,8 +240,8 @@ async function tutorWithProducts(page, slot) {
   const response = await responseWait
   const booking = (await response.json()).data.booking
   await page.getByLabel('Status: Aguardando confirmação', { exact: true }).waitFor()
-  check('AC-02 confirmação mostra o que o tutor vai levar', await page.getByLabel(`Você vai levar: ${productsText}`, { exact: true }).count() === 1)
-  await capture(page, 'confirmacao-produtos-390', page.getByLabel(`Você vai levar: ${productsText}`, { exact: true }))
+  check('AC-02 confirmação mostra os produtos do tutor', await page.getByLabel(`Seus produtos: ${productsText}`, { exact: true }).count() === 1)
+  await capture(page, 'confirmacao-produtos-390', page.getByLabel(`Seus produtos: ${productsText}`, { exact: true }))
   const row = await storedProducts(booking.id)
   check('AC-02 solicitação gravada com os produtos', response.status() === 201 && row.tutor_products === productsText, JSON.stringify(row))
   await page.context().close()
@@ -262,7 +262,7 @@ async function tutorWithoutProducts(page, slot) {
   const response = await responseWait
   const booking = (await response.json()).data.booking
   await page.getByLabel('Status: Aguardando confirmação', { exact: true }).waitFor()
-  check('AC-04 confirmação sem a linha de produtos', await page.getByLabel(/^Você vai levar:/).count() === 0)
+  check('AC-04 confirmação sem a linha de produtos', await page.getByLabel(/^Seus produtos:/).count() === 0)
   const row = await storedProducts(booking.id)
   check('AC-04 solicitação gravada sem o campo', response.status() === 201 && row.tutor_products === null, JSON.stringify(row))
   await page.context().close()
@@ -305,7 +305,7 @@ async function groomer(page, withId, withoutId) {
   await openRequests(page)
   const card = requestCard(page, smallPet.name)
   await card.waitFor()
-  check('AC-03 cartão da solicitação mostra os produtos do tutor', await card.getByText(`Tutor leva: ${productsText}`, { exact: true }).isVisible())
+  check('AC-03 cartão da solicitação mostra os produtos do tutor', await card.getByText(`Produtos do tutor: ${productsText}`, { exact: true }).isVisible())
   check('AC-04 cartão sem produtos não mostra a linha', await requestCard(page, otherPet.name).getByTestId('request-card-tutor-products').count() === 0)
   await capture(page, 'groomer-cartao-390', card)
 
@@ -318,7 +318,7 @@ async function groomer(page, withId, withoutId) {
   await openDetail(page, smallPet.name)
   const section = page.getByRole('group', { name: 'Produtos do tutor' })
   await section.waitFor()
-  check('AC-03 detalhe mostra os produtos que o tutor vai levar', await section.getByText(productsText, { exact: true }).isVisible())
+  check('AC-03 detalhe mostra os produtos do tutor', await section.getByText(productsText, { exact: true }).isVisible())
   await capture(page, 'groomer-detalhe-390', section)
   await page.setViewportSize({ width: 320, height: 844 })
   check('AC-ui detalhe em 320 sem overflow horizontal', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

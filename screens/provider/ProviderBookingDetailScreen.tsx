@@ -299,7 +299,7 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
                 <View testID="booking-detail-tutor-products" style={{ gap: space[2] }}>
                   <IconLine icon="package">{data.tutor_products.trim()}</IconLine>
                   <MGText variant="caption" color="secondary">
-                    O tutor vai levar estes produtos. Se não puder usá-los, recuse o atendimento.
+                    O tutor prefere que você use estes produtos. Se não puder usá-los, recuse o atendimento.
                   </MGText>
                 </View>
               </MGCard>
