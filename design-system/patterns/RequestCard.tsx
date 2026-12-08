@@ -8,6 +8,7 @@ import MGCard from '../components/MGCard'
 import MGDivider from '../components/MGDivider'
 import MGIcon from '../components/MGIcon'
 import MGText from '../components/MGText'
+import ScheduleConflictNotice from './ScheduleConflictNotice'
 import { useMGTheme } from '../theme/useMGTheme'
 import { radius } from '../tokens/radius'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
@@ -34,6 +35,8 @@ export type RequestCardProps = {
   price?: number | null
   /** Plano 040: produtos que o tutor prefere que sejam usados. */
   tutorProducts?: string | null
+  /** Plano 036: frases de possível conflito na agenda, enquanto houver chance de conflito. */
+  conflictLines?: string[]
   group: RequestGroup
   /** Qual resposta está em envio. Os dois botões ficam bloqueados enquanto houver uma. */
   responding?: 'accept' | 'reject' | null
@@ -55,6 +58,7 @@ export default function RequestCard({
   location,
   price,
   tutorProducts,
+  conflictLines = [],
   group,
   responding = null,
   blocked = false,
@@ -119,6 +123,11 @@ export default function RequestCard({
             {summary}
           </Pressable>
         ) : summary}
+        {group !== 'rejected' && conflictLines.length ? (
+          <View style={{ marginTop: space[3] }}>
+            <ScheduleConflictNotice testID="request-card-conflict" lines={conflictLines} />
+          </View>
+        ) : null}
         <MGDivider space={space[3]} />
         <View style={[styles.footer, { gap: space[3] }]}>
           <View style={styles.price}>

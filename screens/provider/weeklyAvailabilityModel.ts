@@ -2,6 +2,9 @@ import { DayAvailability, WeekdayKey, emptyWeeklyAvailability } from '../../desi
 
 export type TravelGap = 15 | 30 | 45 | 60 | 75 | 90 | 105 | 120
 
+/** Plano 036: meio de transporte para estimar ida e volta pela distância. */
+export type TravelMode = 'vehicle' | 'public_transport'
+
 export type WeeklyDay = {
   enabled: boolean
   start: string | null
@@ -13,12 +16,14 @@ export type WeeklyDay = {
 export type WeeklyRoutine = {
   days: Record<WeekdayKey, WeeklyDay>
   travel_gap_minutes: TravelGap | null
+  travel_mode?: TravelMode | null
   manual_fit: boolean
 }
 
 export type WeeklyDraft = {
   days: Record<WeekdayKey, DayAvailability>
   travelGap: TravelGap | null
+  travelMode: TravelMode | null
   manualFit: boolean
 }
 
@@ -60,6 +65,7 @@ export function draftFromRoutine(routine: WeeklyRoutine): WeeklyDraft {
   return {
     days,
     travelGap: routine.travel_gap_minutes,
+    travelMode: routine.travel_mode ?? null,
     manualFit: routine.manual_fit,
   }
 }
@@ -79,6 +85,7 @@ export function routinePayload(draft: WeeklyDraft) {
   return {
     days,
     travel_gap_minutes: draft.travelGap,
+    travel_mode: draft.travelMode,
     manual_fit: draft.manualFit,
   }
 }

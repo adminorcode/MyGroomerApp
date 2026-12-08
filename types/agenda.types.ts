@@ -1,3 +1,5 @@
+import { ScheduleWarning } from './request.types'
+
 export type AgendaAppointment = {
   id: string
   scheduled_at: string
@@ -8,6 +10,8 @@ export type AgendaAppointment = {
   service_name: string | null
   pet_name: string | null
   pet_photo_url: string | null
+  /** Plano 036: avisos de possível conflito, enquanto houver chance de conflito. */
+  schedule_warnings?: ScheduleWarning[]
 }
 
 export type AgendaInterval = {

@@ -55,6 +55,8 @@ export type AgendaAppointmentCardProps = {
   variant?: 'default' | 'groomer'
   pet_name?: string | null
   pet_photo_url?: string | null
+  /** Plano 036: há possível conflito na agenda; o detalhe explica o motivo. */
+  hasConflict?: boolean
 }
 
 export default function AgendaAppointmentCard({
@@ -71,6 +73,7 @@ export default function AgendaAppointmentCard({
   variant = 'default',
   pet_name,
   pet_photo_url,
+  hasConflict = false,
 }: AgendaAppointmentCardProps) {
   const { colors, space, radius, fonts } = useMGTheme()
   if (variant === 'groomer') {
@@ -86,7 +89,7 @@ export default function AgendaAppointmentCard({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${time}, ${pet}, ${status?.label ?? booking_status}, ${service}, ${tutor}`}
+        accessibilityLabel={`${time}, ${pet}, ${status?.label ?? booking_status}, ${service}, ${tutor}${hasConflict ? ', possível conflito na agenda' : ''}`}
         onPress={onPress}
         disabled={!onPress}
         style={({ pressed }) => [
@@ -117,6 +120,12 @@ export default function AgendaAppointmentCard({
             <MGIcon name="map-pin" size={16} color={colors.text.secondary} />
             <MGText variant="bodySmall" color="secondary" numberOfLines={2} style={{ flex: 1 }}>{address}</MGText>
           </View>
+          {hasConflict ? (
+            <View testID="agenda-card-conflict" style={[styles.row, { gap: space[2] }]}>
+              <MGIcon name="circle-alert" size={16} color={colors.feedback.warning} />
+              <MGText variant="bodySmall" color="warning" style={{ flex: 1, fontFamily: fonts.semibold }}>Possível conflito na agenda</MGText>
+            </View>
+          ) : null}
         </View>
       </Pressable>
     )

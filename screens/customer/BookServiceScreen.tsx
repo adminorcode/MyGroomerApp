@@ -43,9 +43,12 @@ export default function BookServiceScreen({ navigation, route }: Props) {
   const selectedPet = pets.data?.find(pet => pet.id === selectedPetId)
   const selectedBlock = selectedPet ? petUseBlock(selectedPet, runtime.petPhotoRequired) : null
   const key = `${providerServiceId}:${selectedPet?.id ?? ''}:${date}`
+  const coordinates = carriedLatitude != null && carriedLongitude != null
+    ? { latitude: carriedLatitude, longitude: carriedLongitude }
+    : null
   const slots = useQuery({
-    queryKey: ['booking-slots', providerServiceId, selectedPet?.id, date],
-    queryFn: ({ signal }) => getBookingSlots(providerServiceId, selectedPet!.id, date, signal),
+    queryKey: ['booking-slots', providerServiceId, selectedPet?.id, date, coordinates?.latitude, coordinates?.longitude],
+    queryFn: ({ signal }) => getBookingSlots(providerServiceId, selectedPet!.id, date, signal, undefined, coordinates),
     enabled: !!selectedPet && !selectedBlock && !!service.data && !pets.isError,
     retry: false, staleTime: 0, refetchOnMount: 'always',
   })

@@ -1,3 +1,4 @@
+import { ScheduleWarning } from './request.types'
 import { PressableProps, StyleProp, ViewStyle } from "react-native"
 
 export enum BookingStatus {
@@ -36,6 +37,8 @@ export interface Booking {
     customer_longitude?: number
     /** Plano 040: produtos que o tutor vai levar; nulo quando a opção ficou desligada. */
     tutor_products?: string | null
+    /** Plano 036: só para o profissional, enquanto houver chance de conflito. */
+    schedule_warnings?: ScheduleWarning[]
     created_at: Date
     updated_at: Date
 }

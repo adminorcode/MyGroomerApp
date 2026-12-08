@@ -213,6 +213,7 @@ export default function ProviderBookingsScreen({ navigation }: Props) {
                         service_name={item.service_name ?? undefined}
                         pet_name={item.pet_name}
                         pet_photo_url={item.pet_photo_url}
+                        hasConflict={(item.schedule_warnings?.length ?? 0) > 0}
                         onPress={() => navigation.navigate('ProviderBookingDetail', { bookingId: item.id })}
                       />
                     )

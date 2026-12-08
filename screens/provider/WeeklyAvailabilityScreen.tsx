@@ -18,6 +18,7 @@ import { ProviderServicesStackParamList } from '../../navigation/types'
 import { getErrorMessage } from '../../utils/error'
 import {
   TravelGap,
+  TravelMode,
   WeeklyDraft,
   WEEKDAY_KEYS,
   dayIssues,
@@ -28,6 +29,13 @@ import {
 } from './weeklyAvailabilityModel'
 
 const GAPS: TravelGap[] = [15, 30, 45, 60, 75, 90, 105, 120]
+
+// Plano 036: o meio estima o deslocamento até o tutor; ele só gera aviso de possível conflito no pedido.
+const TRAVEL_MODES: { value: TravelMode | null, label: string, hint: string }[] = [
+  { value: 'vehicle', label: 'Veículo', hint: 'Carro ou moto: cerca de 25 km/h na cidade, mais 5 minutos para estacionar.' },
+  { value: 'public_transport', label: 'Transporte público', hint: 'Ônibus ou metrô: cerca de 15 km/h, mais 10 minutos de espera e caminhada.' },
+  { value: null, label: 'Tempo fixo', hint: 'Os avisos usam o tempo entre atendimentos abaixo.' },
+]
 
 // Data exibida e digitada em DD/MM/AAAA; a API recebe AAAA-MM-DD (conversão só na borda).
 const isoToBrDate = (iso: string) => {
@@ -178,6 +186,37 @@ export default function WeeklyAvailabilityScreen({ navigation, route }: Props) {
               setDraft({ ...draft, days })
             }}
           />
+          <View style={{ gap: space[3] }} testID="availability-travel-mode">
+            <View style={{ gap: space[0.5] }}>
+              <MGText variant="label">Como você chega ao tutor</MGText>
+              <MGText variant="caption" color="secondary">Pela distância até o endereço, avisamos quando um pedido pode apertar sua agenda.</MGText>
+            </View>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Como você chega ao tutor" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+              {TRAVEL_MODES.map((option) => {
+                const selected = draft.travelMode === option.value
+                return (
+                  // Base de 160 px: duas opções por linha em 390 px e uma por linha em telas estreitas, sem cortar o rótulo.
+                  <View key={option.label} style={{ flexBasis: 160, flexGrow: 1 }}>
+                    <MGChip
+                      label={option.label}
+                      accessibilityLabel={selected ? `${option.label}, selecionado` : option.label}
+                      accessibilityRole="radio"
+                      variant="choice"
+                      fill
+                      selected={selected}
+                      onPress={() => {
+                        setSavedNotice(false)
+                        setDraft({ ...draft, travelMode: option.value })
+                      }}
+                    />
+                  </View>
+                )
+              })}
+            </View>
+            <MGText variant="caption" color="secondary">
+              {TRAVEL_MODES.find(option => option.value === draft.travelMode)?.hint}
+            </MGText>
+          </View>
           <View style={{ gap: space[3] }}>
             <View style={{ gap: space[0.5] }}>
               <MGText variant="label">Tempo entre atendimentos<MGText variant="label" color="error"> *</MGText></MGText>
