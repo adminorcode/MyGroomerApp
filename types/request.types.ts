@@ -2,6 +2,11 @@ export type RequestGroup = 'pending' | 'accepted' | 'rejected'
 
 export type RequestGroupFilter = RequestGroup | 'all'
 
+/** Plano 036: aviso de possível conflito de um pedido pendente (só o profissional recebe). */
+export type ScheduleWarning =
+  | { kind: 'travel', other_starts_at: string }
+  | { kind: 'daily_cap', load_minutes: number, cap_minutes: number }
+
 export type IncomingRequest = {
   id: string
   group: RequestGroup
@@ -17,6 +22,7 @@ export type IncomingRequest = {
   pet_photo_id: string | null
   pet_has_stored_photo: boolean
   tutor_products?: string | null
+  schedule_warnings?: ScheduleWarning[]
 }
 
 export type IncomingRequestsPayload = {

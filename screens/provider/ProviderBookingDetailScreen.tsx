@@ -26,6 +26,8 @@ import { layout } from '../../constants/theme'
 import PetCareSection from '../../components/pet/PetCareSection'
 import RescheduleBookingSheet from './RescheduleBookingSheet'
 import { getErrorMessage } from '../../utils/error'
+import { ScheduleConflictNotice } from '../../design-system/patterns'
+import { scheduleWarningLines } from './scheduleWarnings'
 import { FactGrid, InfoSection, IconLine, PetAvatar, StatusBadge, TaskHeader, bookingStatusBadge, formatAgeYears } from './providerDetailParts'
 
 type DetailRoute = RouteProp<
@@ -280,6 +282,8 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
               </View>
             </View>
           </MGCard>
+
+          <ScheduleConflictNotice testID="booking-detail-conflict" lines={scheduleWarningLines(data.schedule_warnings)} />
 
           <InfoSection title="Serviço solicitado">
             <MGCard padding={space[4]}>

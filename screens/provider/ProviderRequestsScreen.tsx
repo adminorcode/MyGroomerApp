@@ -11,6 +11,7 @@ import { RequestGroupFilter } from '../../types/request.types'
 import { getErrorMessage } from '../../utils/error'
 import RequestGroupTabs from './RequestGroupTabs'
 import { EMPTY_COPY, pendingTodayHint, pendingTodayTitle, requestDateLabel } from './requestsModel'
+import { scheduleWarningLines } from './scheduleWarnings'
 
 type Props = {
   navigation: StackNavigationProp<ProviderRequestsStackParamList, 'ProviderRequests'>
@@ -118,6 +119,7 @@ export default function ProviderRequestsScreen({ navigation }: Props) {
             location={item.customer_location}
             price={item.price}
             tutorProducts={item.tutor_products}
+            conflictLines={scheduleWarningLines(item.schedule_warnings)}
             blocked={respond.isPending}
             responding={respond.isPending && respond.variables?.bookingId === item.id ? respond.variables.response : null}
             onAccept={() => { void answer(item.id, 'accept') }}

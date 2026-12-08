@@ -164,6 +164,8 @@ export default function SetupReviewScreen({ navigation }: Props) {
     : []
   const scheduleLines = [
     ...(dayLines.length ? dayLines : ['Nenhum dia ligado.']),
+    ...(routine.data?.travel_mode === 'vehicle' ? ['Deslocamento estimado de veículo'] : []),
+    ...(routine.data?.travel_mode === 'public_transport' ? ['Deslocamento estimado de transporte público'] : []),
     ...(routine.data?.travel_gap_minutes ? [`${routine.data.travel_gap_minutes} min entre atendimentos`] : []),
   ]
 

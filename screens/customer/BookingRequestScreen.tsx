@@ -79,10 +79,13 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
   const pets = usePets()
   const pet = pets.data?.find(item => item.id === petId)
   const date = bookingDateKey(scheduledAt)
-  const slotsKey = ['booking-request-slots', providerServiceId, petId, date] as const
+  const coordinates = route.params.customerLatitude != null && route.params.customerLongitude != null
+    ? { latitude: route.params.customerLatitude, longitude: route.params.customerLongitude }
+    : null
+  const slotsKey = ['booking-request-slots', providerServiceId, petId, date, coordinates?.latitude, coordinates?.longitude] as const
   const slots = useQuery({
     queryKey: slotsKey,
-    queryFn: ({ signal }) => getBookingSlots(providerServiceId, petId, date, signal),
+    queryFn: ({ signal }) => getBookingSlots(providerServiceId, petId, date, signal, undefined, coordinates),
     enabled: !!providerServiceId && !!petId && !!service.data,
     retry: false, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false,
   })

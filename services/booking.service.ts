@@ -1,7 +1,16 @@
 import { BookingStatus, CreateBookingInput, CreateBookingResponse } from "../types/booking.types"
 import api from "./api"
 
-export type BookingSlots = { slots: string[], duration_minutes: number, price: number, timezone: 'America/Sao_Paulo' }
+export type BookingSlots = {
+    slots: string[]
+    duration_minutes: number
+    price: number
+    /** Plano 036: deslocamento estimado de ida (igual à volta) usado no bloco do horário. */
+    travel_minutes: number | null
+    timezone: 'America/Sao_Paulo'
+}
+
+export type SlotCoordinates = { latitude: number, longitude: number }
 
 export const getBookingSlots = async (
     providerServiceId: string,
@@ -9,6 +18,7 @@ export const getBookingSlots = async (
     date: string,
     signal?: AbortSignal,
     rescheduleBookingId?: string,
+    coordinates?: SlotCoordinates | null,
 ) => {
     const response = await api.get('/bookings/slots', {
         params: {
@@ -16,6 +26,8 @@ export const getBookingSlots = async (
             pet_id: petId,
             date,
             ...(rescheduleBookingId ? { reschedule_booking_id: rescheduleBookingId } : {}),
+            // O deslocamento estimado depende do endereço do atendimento.
+            ...(coordinates ? { customer_latitude: coordinates.latitude, customer_longitude: coordinates.longitude } : {}),
         },
         signal,
     })
