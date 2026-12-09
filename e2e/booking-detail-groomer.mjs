@@ -149,6 +149,8 @@ async function execute() {
   await openDetailFromRequests(page)
 
   check('AC-01 título da tela', await page.getByText('Detalhes do agendamento', { exact: true }).isVisible())
+  // Espera os dados do atendimento antes de conferir as seções (o título aparece antes delas).
+  await page.getByRole('group', { name: 'Pet', exact: true }).last().waitFor({ timeout: 20000 }).catch(() => {})
   check('AC-01 seção Pet', await page.getByRole('group', { name: 'Pet', exact: true }).last().isVisible())
   check('AC-01 seção Tutor', await page.getByRole('group', { name: 'Tutor', exact: true }).last().isVisible())
   check('AC-01 seção Saúde e cuidados (054)', await page.getByRole('group', { name: 'Saúde e cuidados', exact: true }).last().isVisible())

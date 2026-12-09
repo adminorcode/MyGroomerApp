@@ -8,6 +8,8 @@ export type AuthStackParamList = {
     VerifyEmail: {email: string}
     ForgotPassword: undefined
     ResetPassword: {token: string}
+    /** 070: link público do convite de admin (`/convite/:token`). */
+    AcceptInvite: {token: string}
 }
 
 export type ChatParams = {
@@ -77,6 +79,8 @@ export type RootParamList = {
     Provider: NavigatorScreenParams<ProviderTabParamList> | undefined
     Customer: NavigatorScreenParams<CustomerTabParamList> | undefined
     Chat: ChatParams
+    /** Épico 060 (061): área de admin. Só existe na pilha quando o papel é `admin` (D02, AC-03). */
+    Admin: NavigatorScreenParams<AdminTabParamList> | undefined
 }
 
 export type ProviderTabParamList = {
@@ -101,4 +105,51 @@ export type ProviderRequestsStackParamList = {
 export type ProviderServicesStackParamList = ProviderEditionStackParamList & {
     ProfessionalRegistration: undefined
     SetupReview: undefined
+}
+/**
+ * Épico 060: seções da área de admin. Cada ticket acrescenta UMA chave (a da sua seção) e a
+ * entrada correspondente em `navigation/adminSections.ts`. Seção com telas próprias usa
+ * `NavigatorScreenParams<SeuStackParamList>`, declarado logo abaixo, também de forma aditiva.
+ */
+export type AdminTabParamList = {
+    /** 061: Início do admin (atalhos; o 068 acrescenta as métricas). */
+    AdminHomeTab: undefined
+    /** 062: Cadastros (fila de validação). */
+    AdminVerificationsTab: NavigatorScreenParams<AdminVerificationsStackParamList> | undefined
+    /** 064: consulta de atendimentos (só leitura). */
+    AdminBookingsTab: NavigatorScreenParams<AdminBookingsStackParamList> | undefined
+    /** 063: catálogo (tipos de profissional, categorias e serviços). */
+    AdminCatalogTab: undefined
+    /** 065: Usuários (busca, detalhe, suspender e reativar). */
+    AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
+    /** 067: Denúncias (fila, detalhe, arquivar, concluir e suspensão cautelar). */
+    AdminReportsTab: NavigatorScreenParams<AdminReportsStackParamList> | undefined
+    /** 070: Equipe (admins ativos e convites). */
+    AdminTeamTab: undefined
+    /** 066: Avaliações (lista, ocultar e restaurar com motivo). */
+    AdminReviewsTab: undefined
+}
+
+/** 062: fila de validação de cadastros e detalhe do pedido. */
+export type AdminVerificationsStackParamList = {
+    AdminVerifications: undefined
+    AdminVerificationDetail: { requestId: string }
+}
+
+/** 064: lista com filtros na URL (`/admin/atendimentos?status=&de=&ate=&busca=&pagina=`) e detalhe. */
+export type AdminBookingsStackParamList = {
+    AdminBookings: { status?: string; de?: string; ate?: string; busca?: string; pagina?: string } | undefined
+    AdminBookingDetail: { bookingId: string }
+}
+
+/** 065: pilha da seção Usuários. */
+export type AdminUsersStackParamList = {
+    AdminUsers: undefined
+    AdminUserDetail: { userId: string }
+}
+
+/** 067: pilha da seção Denúncias. */
+export type AdminReportsStackParamList = {
+    AdminReports: undefined
+    AdminReportDetail: { reportId: string }
 }

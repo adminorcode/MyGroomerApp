@@ -8,7 +8,7 @@ import { StepFooter, SuccessHero } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { control } from '../../design-system/tokens'
 import { useGetProviderMenu, useGetServiceLocation, useGetWeeklyAvailability } from '../../hooks/useProviders'
-import { useRequestProviderVerification } from '../../hooks/useProviderVerification'
+import { useProviderVerification, useRequestProviderVerification } from '../../hooks/useProviderVerification'
 import { ProviderServicesStackParamList } from '../../navigation/types'
 import { getProfessionalRegistration } from '../../services/professionalRegistration.service'
 import { useAuthStore } from '../../store/authStore'
@@ -19,6 +19,7 @@ import { dayRangesLabel } from '../../design-system/patterns/WeeklyAvailabilityE
 import { FEE_OPTIONS } from './serviceLocationModel'
 import { draftFromRoutine, WEEKDAY_KEYS } from './weeklyAvailabilityModel'
 import ProviderSetupShell from './ProviderSetupShell'
+import { IDENTITY_MISSING_MESSAGE, identityDocumentOf } from './professionalRegistrationModel'
 
 const DAY_SHORT: Record<(typeof WEEKDAY_KEYS)[number], string> = {
   mon: 'Seg.',
@@ -66,6 +67,7 @@ export default function SetupReviewScreen({ navigation }: Props) {
     refetchOnWindowFocus: false,
   })
   const submit = useRequestProviderVerification()
+  const verification = useProviderVerification()
   const [sent, setSent] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -75,9 +77,18 @@ export default function SetupReviewScreen({ navigation }: Props) {
 
   const leaveSetup = () => useRegistrationNavigation.getState().setUserId(null)
 
+  // Ticket 062 (D11): sem a foto do RG/CNH o envio não avança e diz o que falta. A API repete a regra (409).
+  // Quem já está aprovado ou com pedido em análise não é bloqueado: a API devolve a situação atual (idempotente).
+  const alreadyDecided = verification.data?.status === 'approved' || verification.data?.status === 'pending'
+  const missingIdentity = !alreadyDecided && Boolean(registration.data) && !identityDocumentOf(registration.data!)
+
   const send = async () => {
     if (submit.isPending) return
     setSubmitError(null)
+    if (missingIdentity) {
+      setSubmitError(IDENTITY_MISSING_MESSAGE)
+      return
+    }
     try {
       await submit.mutateAsync()
       leaveSetup()
@@ -136,6 +147,7 @@ export default function SetupReviewScreen({ navigation }: Props) {
     ? [
         [reg.name?.trim(), maskedDocument(reg.document)].filter(Boolean).join(' · ') || 'Dados pessoais não informados',
         regTypes.length ? regTypes.join(' · ') : null,
+        identityDocumentOf(reg) ? 'Foto do documento enviada' : null,
         regDone ? null : 'Cadastro ainda em rascunho. Conclua antes de enviar.',
       ].filter((line): line is string => Boolean(line))
     : ['Cadastro profissional não encontrado. Conclua o passo 1 antes de enviar.']
@@ -197,7 +209,12 @@ export default function SetupReviewScreen({ navigation }: Props) {
         />
       )}
     >
-      <Summary title="Cadastro" lines={regLines} onEdit={() => navigation.navigate('ProfessionalRegistration')} />
+      <Summary
+        title="Cadastro"
+        lines={regLines}
+        alert={missingIdentity ? 'Falta a foto do RG ou da CNH.' : undefined}
+        onEdit={() => navigation.navigate('ProfessionalRegistration')}
+      />
       <Summary title="Serviços" lines={serviceLines} onEdit={() => navigation.navigate('ServiceMenu')} />
       <Summary title="Local de atendimento" lines={locationLines} onEdit={() => navigation.navigate('ServiceLocation')} />
       <Summary title="Horários" lines={scheduleLines} onEdit={() => navigation.navigate('WeeklyAvailability')} />
@@ -221,7 +238,7 @@ export default function SetupReviewScreen({ navigation }: Props) {
   )
 }
 
-function Summary({ title, lines, onEdit }: { title: string; lines: string[]; onEdit: () => void }) {
+function Summary({ title, lines, alert, onEdit }: { title: string; lines: string[]; alert?: string; onEdit: () => void }) {
   const { colors, space, radius } = useMGTheme()
   return (
     <View style={{ backgroundColor: colors.surface.default, borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radius.lg, padding: space[4], gap: space[1] }}>
@@ -232,6 +249,13 @@ function Summary({ title, lines, onEdit }: { title: string; lines: string[]; onE
       {lines.map((line, index) => (
         <MGText key={`${title}-${index}`} variant="bodySmall" color="secondary">{line}</MGText>
       ))}
+      {/* Ticket 062: o que falta para enviar à validação, em destaque no próprio resumo. */}
+      {alert ? (
+        <View testID="setup-review-missing-identity" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[1] }}>
+          <MGIcon name="circle-alert" size={16} color={colors.feedback.warning} />
+          <MGText variant="bodySmall" color="warning" style={{ flex: 1, minWidth: 0 }}>{alert}</MGText>
+        </View>
+      ) : null}
     </View>
   )
 }

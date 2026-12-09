@@ -24,6 +24,8 @@ export const APP_SCHEME = process.env.EXPO_PUBLIC_APP_SCHEME?.trim() || brandDef
 export const fixtures = {
   tutor: { email: 'tutor@email.com', password: 'admin' },
   groomer: { email: 'groomer@email.com', password: 'admin' },
+  // Épico 060 (061): equipe do seed local (`API/src/scripts/seed-local.ts`).
+  admin: { email: 'admin@email.com', password: 'admin' },
 }
 
 export const viewports = {
@@ -33,9 +35,11 @@ export const viewports = {
 
 export function evidenceFile(planDir, fileName) {
   // Permite revalidar outro plano sem sobrescrever seus logs históricos.
+  // Aceita ticket de épico (`060-admin-area/061-admin-shell`).
   const destination = process.env.E2E_EVIDENCE_PLAN || planDir
-  if (process.env.E2E_EVIDENCE_PLAN && !/^\d{3}-[a-z0-9-]+$/.test(destination)) throw new Error('Diretório de evidência inválido')
-  return path.resolve(here, '../../Plans', destination, 'evidencias', fileName)
+  if (process.env.E2E_EVIDENCE_PLAN && !/^\d{3}-[a-z0-9-]+(\/\d{3}-[a-z0-9-]+)?$/.test(destination)) throw new Error('Diretório de evidência inválido')
+  // E2E_PLANS_DIR: raiz `Plans/` absoluta, para worktrees fora do checkout principal (épico 060).
+  return path.resolve(process.env.E2E_PLANS_DIR || path.resolve(here, '../../Plans'), destination, 'evidencias', fileName)
 }
 
 export async function writeEvidence(file, data) {
@@ -105,6 +109,18 @@ export async function loginProfessional(page, account = fixtures.groomer) {
   await page.getByRole('textbox', { name: 'Senha' }).fill(account.password)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await page.getByText('Agenda do profissional').waitFor({ timeout: 20000 })
+}
+
+/**
+ * Épico 060 (061): entra com a conta admin e espera o Início do admin (D02: só a área de admin).
+ * Âncora por testID, não pelo título da tela.
+ */
+export async function loginAdmin(page, account = fixtures.admin) {
+  await openLogin(page)
+  await page.getByRole('textbox', { name: 'E-mail' }).fill(account.email)
+  await page.getByRole('textbox', { name: 'Senha' }).fill(account.password)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await page.getByTestId('admin-home').waitFor({ timeout: 20000 })
 }
 
 const apiBase = `${apiUrl}/api/v1`
