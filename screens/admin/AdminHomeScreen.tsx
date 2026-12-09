@@ -8,10 +8,11 @@ import { adminSections } from '../../navigation/adminSections'
 import type { AdminTabParamList } from '../../navigation/types'
 import { useWideNavigation } from '../../navigation/wideNavigation'
 import { useAuthStore } from '../../store/authStore'
+import AdminMetrics from './AdminMetrics'
 
 /**
  * Início do admin (061, AC-04). Atalhos derivados de `adminSections`: seção nova aparece sozinha.
- * O 068 acrescenta as métricas do beta no espaço marcado abaixo, acima dos atalhos.
+ * O 068 monta as métricas do beta (`AdminMetrics`) acima dos atalhos.
  */
 export default function AdminHomeScreen() {
     const { colors, space } = useMGTheme()
@@ -31,7 +32,8 @@ export default function AdminHomeScreen() {
                 <MGText variant="body" color="secondary">Acompanhe o beta e cuide de cadastros, atendimentos e contas.</MGText>
             </View>
 
-            {/* 068: métricas do beta entram aqui (componente próprio), acima dos atalhos. */}
+            {/* 068: métricas do beta (componente próprio), acima dos atalhos. */}
+            <AdminMetrics />
 
             <View style={{ gap: space[3] }}>
                 <MGText variant="subheading" accessibilityRole="header">Seções</MGText>
