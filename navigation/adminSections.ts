@@ -88,6 +88,16 @@ export const adminSections: AdminSection[] = [
         linking: { path: 'usuarios', screens: { AdminUsers: '', AdminUserDetail: ':userId' } },
         testID: 'admin-section-users',
     },
+    // 066 — Avaliações.
+    {
+        key: 'AdminReviewsTab',
+        label: 'Avaliações',
+        description: 'Revise avaliações, oculte e restaure com motivo',
+        icon: 'star',
+        getComponent: () => require('../screens/admin/reviews/AdminReviewsScreen').default,
+        linking: 'avaliacoes',
+        testID: 'admin-section-reviews',
+    },
 ]
 
 /** Configuração de linking das seções, aninhada em `Admin: { path: 'admin' }` (`navigation/index.tsx`). */

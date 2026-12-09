@@ -120,6 +120,8 @@ export type AdminTabParamList = {
     AdminCatalogTab: undefined
     /** 065: Usuários (busca, detalhe, suspender e reativar). */
     AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
+    /** 066: Avaliações (lista, ocultar e restaurar com motivo). */
+    AdminReviewsTab: undefined
 }
 
 /** 062: fila de validação de cadastros e detalhe do pedido. */
