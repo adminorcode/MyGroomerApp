@@ -116,10 +116,18 @@ export type AdminTabParamList = {
     AdminCatalogTab: undefined
     /** 065: Usuários (busca, detalhe, suspender e reativar). */
     AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
+    /** 067: Denúncias (fila, detalhe, arquivar, concluir e suspensão cautelar). */
+    AdminReportsTab: NavigatorScreenParams<AdminReportsStackParamList> | undefined
 }
 
 /** 065: pilha da seção Usuários. */
 export type AdminUsersStackParamList = {
     AdminUsers: undefined
     AdminUserDetail: { userId: string }
+}
+
+/** 067: pilha da seção Denúncias. */
+export type AdminReportsStackParamList = {
+    AdminReports: undefined
+    AdminReportDetail: { reportId: string }
 }

@@ -25,6 +25,7 @@ import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { layout } from '../../constants/theme'
 import PetCareSection from '../../components/pet/PetCareSection'
 import RescheduleBookingSheet from './RescheduleBookingSheet'
+import ReportAction from '../../components/reports/ReportAction'
 import { getErrorMessage } from '../../utils/error'
 import { ScheduleConflictNotice } from '../../design-system/patterns'
 import { scheduleWarningLines } from './scheduleWarnings'
@@ -341,6 +342,9 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
               </View>
             </MGCard>
           </InfoSection>
+
+          {/* 067: denunciar o atendimento ou o tutor. */}
+          <ReportAction context={{ kind: 'booking', bookingId, counterpartName: tutor }} />
         </ScrollView>,
         hasFooter ? footer : undefined,
       )}
