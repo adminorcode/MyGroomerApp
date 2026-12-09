@@ -48,6 +48,16 @@ export const adminSections: AdminSection[] = [
         showOnHome: false,
     },
     // Próximos tickets do épico: acrescente a sua entrada abaixo desta linha.
+    // 063 — Catálogo.
+    {
+        key: 'AdminCatalogTab',
+        label: 'Catálogo',
+        description: 'Tipos de profissional, categorias e serviços',
+        icon: 'grid',
+        getComponent: () => require('../screens/admin/catalog/AdminCatalogScreen').default,
+        linking: 'catalogo',
+        testID: 'admin-section-catalog',
+    },
 ]
 
 /** Configuração de linking das seções, aninhada em `Admin: { path: 'admin' }` (`navigation/index.tsx`). */
