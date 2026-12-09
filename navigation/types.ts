@@ -114,4 +114,12 @@ export type AdminTabParamList = {
     AdminHomeTab: undefined
     /** 063: catálogo (tipos de profissional, categorias e serviços). */
     AdminCatalogTab: undefined
+    /** 065: Usuários (busca, detalhe, suspender e reativar). */
+    AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
+}
+
+/** 065: pilha da seção Usuários. */
+export type AdminUsersStackParamList = {
+    AdminUsers: undefined
+    AdminUserDetail: { userId: string }
 }

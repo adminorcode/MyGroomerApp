@@ -58,6 +58,16 @@ export const adminSections: AdminSection[] = [
         linking: 'catalogo',
         testID: 'admin-section-catalog',
     },
+    // 065 — Usuários.
+    {
+        key: 'AdminUsersTab',
+        label: 'Usuários',
+        description: 'Busque contas, suspenda e reative com motivo',
+        icon: 'user',
+        getComponent: () => require('./AdminUsersStackNavigator').default,
+        linking: { path: 'usuarios', screens: { AdminUsers: '', AdminUserDetail: ':userId' } },
+        testID: 'admin-section-users',
+    },
 ]
 
 /** Configuração de linking das seções, aninhada em `Admin: { path: 'admin' }` (`navigation/index.tsx`). */
