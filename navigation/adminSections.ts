@@ -68,6 +68,16 @@ export const adminSections: AdminSection[] = [
         linking: { path: 'usuarios', screens: { AdminUsers: '', AdminUserDetail: ':userId' } },
         testID: 'admin-section-users',
     },
+    // 070 — Equipe (convite de admin por e-mail).
+    {
+        key: 'AdminTeamTab',
+        label: 'Equipe',
+        description: 'Admins ativos e convites por e-mail',
+        icon: 'shield-check',
+        getComponent: () => require('../screens/admin/team/AdminTeamScreen').default,
+        linking: 'equipe',
+        testID: 'admin-section-team',
+    },
 ]
 
 /** Configuração de linking das seções, aninhada em `Admin: { path: 'admin' }` (`navigation/index.tsx`). */

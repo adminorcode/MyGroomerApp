@@ -30,6 +30,8 @@ const linking: LinkingOptions<RootParamList> = {
                     Register: 'register',
                     VerifyEmail: 'verify-email',
                     ResetPassword: 'reset-password',
+                    // 070: link do convite de admin (e-mail). O token vai no corpo das chamadas à API.
+                    AcceptInvite: 'convite/:token',
                 },
             },
             Provider: {

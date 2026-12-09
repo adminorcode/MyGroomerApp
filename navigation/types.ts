@@ -8,6 +8,8 @@ export type AuthStackParamList = {
     VerifyEmail: {email: string}
     ForgotPassword: undefined
     ResetPassword: {token: string}
+    /** 070: link público do convite de admin (`/convite/:token`). */
+    AcceptInvite: {token: string}
 }
 
 export type ChatParams = {
@@ -116,6 +118,8 @@ export type AdminTabParamList = {
     AdminCatalogTab: undefined
     /** 065: Usuários (busca, detalhe, suspender e reativar). */
     AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
+    /** 070: Equipe (admins ativos e convites). */
+    AdminTeamTab: undefined
 }
 
 /** 065: pilha da seção Usuários. */
