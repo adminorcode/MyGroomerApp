@@ -7,6 +7,7 @@ import TutorRegisterScreen from "../screens/auth/TutorRegisterScreen";
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import AcceptInviteScreen from '../screens/auth/AcceptInviteScreen';
 
 const Stack = createStackNavigator<AuthStackParamList>()
 
@@ -28,6 +29,8 @@ export default function AuthNavigator() {
             <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
             <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+            {/* 070: convite de admin, fora da sessão. */}
+            <Stack.Screen name="AcceptInvite" component={AcceptInviteScreen} />
         </Stack.Navigator>
     )
 }

@@ -48,6 +48,26 @@ export const adminSections: AdminSection[] = [
         showOnHome: false,
     },
     // Próximos tickets do épico: acrescente a sua entrada abaixo desta linha.
+    // 062 — Cadastros (fila de validação).
+    {
+        key: 'AdminVerificationsTab',
+        label: 'Cadastros',
+        description: 'Revise documentos e fotos e aprove ou devolva cadastros',
+        icon: 'badge-check',
+        getComponent: () => require('./AdminVerificationsStackNavigator').default,
+        linking: { path: 'cadastros', screens: { AdminVerifications: '', AdminVerificationDetail: ':requestId' } },
+        testID: 'admin-section-verifications',
+    },
+    // 064 — Atendimentos (só leitura, D10).
+    {
+        key: 'AdminBookingsTab',
+        label: 'Atendimentos',
+        description: 'Consulte pedidos por status, período ou nome',
+        icon: 'calendar-days',
+        getComponent: () => require('./AdminBookingsStackNavigator').default,
+        linking: { path: 'atendimentos', screens: { AdminBookings: '', AdminBookingDetail: ':bookingId' } },
+        testID: 'admin-section-bookings',
+    },
     // 063 — Catálogo.
     {
         key: 'AdminCatalogTab',
@@ -77,6 +97,26 @@ export const adminSections: AdminSection[] = [
         getComponent: () => require('./AdminReportsStackNavigator').default,
         linking: { path: 'denuncias', screens: { AdminReports: '', AdminReportDetail: ':reportId' } },
         testID: 'admin-section-reports',
+    },
+    // 066 — Avaliações.
+    {
+        key: 'AdminReviewsTab',
+        label: 'Avaliações',
+        description: 'Revise avaliações, oculte e restaure com motivo',
+        icon: 'star',
+        getComponent: () => require('../screens/admin/reviews/AdminReviewsScreen').default,
+        linking: 'avaliacoes',
+        testID: 'admin-section-reviews',
+    },
+    // 070 — Equipe (convite de admin por e-mail).
+    {
+        key: 'AdminTeamTab',
+        label: 'Equipe',
+        description: 'Admins ativos e convites por e-mail',
+        icon: 'shield-check',
+        getComponent: () => require('../screens/admin/team/AdminTeamScreen').default,
+        linking: 'equipe',
+        testID: 'admin-section-team',
     },
 ]
 
