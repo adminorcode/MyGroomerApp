@@ -8,7 +8,7 @@ import { StepFooter, SuccessHero } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { control } from '../../design-system/tokens'
 import { useGetProviderMenu, useGetServiceLocation, useGetWeeklyAvailability } from '../../hooks/useProviders'
-import { useRequestProviderVerification } from '../../hooks/useProviderVerification'
+import { useProviderVerification, useRequestProviderVerification } from '../../hooks/useProviderVerification'
 import { ProviderServicesStackParamList } from '../../navigation/types'
 import { getProfessionalRegistration } from '../../services/professionalRegistration.service'
 import { useAuthStore } from '../../store/authStore'
@@ -67,6 +67,7 @@ export default function SetupReviewScreen({ navigation }: Props) {
     refetchOnWindowFocus: false,
   })
   const submit = useRequestProviderVerification()
+  const verification = useProviderVerification()
   const [sent, setSent] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -77,7 +78,9 @@ export default function SetupReviewScreen({ navigation }: Props) {
   const leaveSetup = () => useRegistrationNavigation.getState().setUserId(null)
 
   // Ticket 062 (D11): sem a foto do RG/CNH o envio não avança e diz o que falta. A API repete a regra (409).
-  const missingIdentity = Boolean(registration.data) && !identityDocumentOf(registration.data!)
+  // Quem já está aprovado ou com pedido em análise não é bloqueado: a API devolve a situação atual (idempotente).
+  const alreadyDecided = verification.data?.status === 'approved' || verification.data?.status === 'pending'
+  const missingIdentity = !alreadyDecided && Boolean(registration.data) && !identityDocumentOf(registration.data!)
 
   const send = async () => {
     if (submit.isPending) return
