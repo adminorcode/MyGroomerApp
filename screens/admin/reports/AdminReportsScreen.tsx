@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
-import { MGBadge, MGButton, MGCard, MGChip, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../../design-system/components'
+import { MGBadge, MGButton, MGCard, MGChip, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGSplitView, MGText } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { useAdminReports } from '../../../hooks/useReports'
 import type { AdminReportsStackParamList } from '../../../navigation/types'
-import { useWideNavigation } from '../../../navigation/wideNavigation'
+import { useDesktopLayout, useWideNavigation } from '../../../navigation/wideNavigation'
+import { ReportDetailPane } from './AdminReportDetailScreen'
 import { ADMIN_REPORTS_PAGE_SIZE, AdminReportListItem, ReportStatus } from '../../../services/reports.service'
 import { getErrorMessage } from '../../../utils/error'
 import { CATEGORY_BADGE, formatDay, formatMoment, PARTY_ROLE_LABEL, STATUS_LABEL, STATUS_ORDER } from './adminReportsModel'
@@ -27,16 +28,21 @@ export default function AdminReportsScreen() {
   const { data, isPending, isError, error, isFetching, isPlaceholderData, refetch } = useAdminReports(status, page)
   const pages = data ? Math.max(1, Math.ceil(data.total / ADMIN_REPORTS_PAGE_SIZE)) : 1
   const switching = isFetching && isPlaceholderData
+  const desktop = useDesktopLayout()
+  const selected = useRoute<RouteProp<AdminReportsStackParamList, 'AdminReports'>>().params?.denuncia
+  const select = (reportId: string | undefined) => navigation.setParams({ denuncia: reportId })
+  const open = (reportId: string) => (desktop ? select(reportId) : navigation.navigate('AdminReportDetail', { reportId }))
 
-  return (
-    <MGScreen scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
+  const header = (
       <View style={{ gap: space[1] }}>
         <MGText variant="heading" accessibilityRole="header">Denúncias</MGText>
         <MGText variant="body" color="secondary">
           Denúncias de tutores e profissionais. Maus-tratos ficam no topo; depois, a mais antiga primeiro. Nenhuma suspensão é automática.
         </MGText>
       </View>
+  )
 
+  const filters = (
       <View style={{ gap: space[2] }}>
         <View role="radiogroup" aria-label="Situação das denúncias" style={[styles.wrap, { columnGap: space[2] }]}>
           {STATUS_ORDER.map(option => (
@@ -64,8 +70,10 @@ export default function AdminReportsScreen() {
           ) : null}
         </View>
       </View>
+  )
 
-      {isPending ? (
+  const results = (
+      isPending ? (
         <View testID="admin-reports-loading" style={[styles.center, { paddingVertical: space[8] }]} accessibilityLabel="Carregando denúncias">
           <ActivityIndicator size="large" color={colors.action.primary} />
         </View>
@@ -82,7 +90,7 @@ export default function AdminReportsScreen() {
           <View role="list" aria-label="Denúncias" style={{ gap: space[3] }}>
             {data.items.map(report => (
               <View key={report.id} role="listitem">
-                <ReportResult report={report} onPress={() => navigation.navigate('AdminReportDetail', { reportId: report.id })} />
+                <ReportResult report={report} selected={desktop && report.id === selected} onPress={() => open(report.id)} />
               </View>
             ))}
           </View>
@@ -94,7 +102,37 @@ export default function AdminReportsScreen() {
             </View>
           ) : null}
         </View>
-      ) : null}
+      ) : null
+  )
+
+  // 071: no computador, a lista fica à esquerda e a denúncia abre no painel ao lado.
+  if (desktop) {
+    return (
+      <MGScreen width="wide" contentStyle={{ paddingTop: space[6], paddingBottom: space[5], gap: space[4] }}>
+        {header}
+        <MGSplitView
+          testID="admin-reports-split"
+          detailLabel="Denúncia"
+          onCloseDetail={() => select(undefined)}
+          detailKey={selected}
+          list={<View style={{ gap: space[3] }}>{filters}{results}</View>}
+          detail={selected ? <ReportDetailPane reportId={selected} onBack={() => select(undefined)} /> : null}
+          placeholder={
+            <MGEmptyState
+              title="Escolha uma denúncia"
+              description="O relato, as fotos, as partes e as decisões aparecem aqui, sem sair da lista."
+            />
+          }
+        />
+      </MGScreen>
+    )
+  }
+
+  return (
+    <MGScreen scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
+      {header}
+      {filters}
+      {results}
     </MGScreen>
   )
 }
@@ -106,7 +144,7 @@ function targetLine(report: AdminReportListItem) {
   return `Conta: ${report.reported.name} (${PARTY_ROLE_LABEL[report.reported.role]})`
 }
 
-function ReportResult({ report, onPress }: { report: AdminReportListItem, onPress: () => void }) {
+function ReportResult({ report, onPress, selected }: { report: AdminReportListItem, onPress: () => void, selected?: boolean }) {
   const { colors, space } = useMGTheme()
   const category = CATEGORY_BADGE[report.category]
   const target = targetLine(report)
@@ -117,7 +155,7 @@ function ReportResult({ report, onPress }: { report: AdminReportListItem, onPres
     report.photo_count ? `${report.photo_count} ${report.photo_count === 1 ? 'foto' : 'fotos'}` : null].filter(Boolean).join('. ')
 
   return (
-    <MGCard testID={`admin-reports-result-${report.id}`} accessibilityLabel={summary} onPress={onPress}>
+    <MGCard testID={`admin-reports-result-${report.id}`} accessibilityLabel={summary} onPress={onPress} selected={selected}>
       <View style={[styles.row, { gap: space[3], alignItems: 'flex-start' }]}>
         <View style={[styles.text, { gap: space[1] }]}>
           <View style={[styles.wrap, { gap: space[2] }]}>

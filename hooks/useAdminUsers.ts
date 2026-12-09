@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { AdminUserRole, AdminUserSituation } from '../services/adminUsers.service'
 import {
   AccountActionResult,
   getAdminUser,
@@ -7,13 +8,14 @@ import {
   suspendAdminUser,
 } from '../services/adminUsers.service'
 
-export const adminUsersKey = (q: string, page: number) => ['admin-users', q, page] as const
+export type AdminUsersFilters = { role?: AdminUserRole | null, status?: AdminUserSituation | null }
+export const adminUsersKey = (q: string, page: number, filters: AdminUsersFilters = {}) => ['admin-users', q, page, filters.role ?? null, filters.status ?? null] as const
 export const adminUserKey = (userId: string) => ['admin-user', userId] as const
 
 /** Busca da seção Usuários (065, AC-01). Mantém o resultado anterior enquanto a nova busca carrega. */
-export const useAdminUsers = (q: string, page = 1) => useQuery({
-  queryKey: adminUsersKey(q, page),
-  queryFn: () => listAdminUsers({ q, page }),
+export const useAdminUsers = (q: string, page = 1, filters: AdminUsersFilters = {}) => useQuery({
+  queryKey: adminUsersKey(q, page, filters),
+  queryFn: () => listAdminUsers({ q, page, ...filters }),
   placeholderData: keepPreviousData,
   retry: false,
 })

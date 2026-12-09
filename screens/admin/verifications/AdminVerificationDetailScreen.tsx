@@ -1,9 +1,9 @@
 import { ReactNode, useState } from 'react'
-import { ActivityIndicator, Image, Linking, Platform, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Image, Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import type { RouteProp } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
-import { MGBadge, MGButton, MGCard, MGDivider, MGIcon, MGIconButton, MGScreen, MGText, MGTextField } from '../../../design-system/components'
+import { MGBadge, MGButton, MGCard, MGDivider, MGErrorState, MGIcon, MGIconButton, MGScreen, MGText, MGTextField } from '../../../design-system/components'
 import type { MGIconName } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { isAlreadyDecided, useDecideVerification, useVerificationDetail } from '../../../hooks/useAdminVerifications'
@@ -65,9 +65,36 @@ export default function AdminVerificationDetailScreen() {
     )
 }
 
-function DetailBody({ data, onBack }: { data: AdminVerificationDetail; onBack: () => void }) {
+/**
+ * 071: o mesmo detalhe dentro do painel ao lado da fila (computador). Duas colunas só quando o
+ * painel tem largura para isso; "Abrir o próximo da fila" aparece depois da decisão.
+ */
+export function VerificationDetailPane({ requestId, onBack, onNext }: { requestId: string; onBack: () => void; onNext?: () => void }) {
+    const { colors, space } = useMGTheme()
+    const detail = useVerificationDetail(requestId)
+    // Painel = janela − menu (240) − margens (48) − fila (400) − espaço (20) − respiro (40): ≈ 690 px em 1440.
+    const twoColumns = useWindowDimensions().width >= 1360
+    if (detail.isLoading) {
+        return (
+            <View accessibilityLabel="Carregando" style={[styles.row, { justifyContent: 'center', paddingVertical: space[8] }]}>
+                <ActivityIndicator size="large" color={colors.action.primary} />
+            </View>
+        )
+    }
+    if (detail.isError || !detail.data) {
+        return <MGCard><MGErrorState message={getErrorMessage(detail.error)} onRetry={() => { void detail.refetch() }} /></MGCard>
+    }
+    return (
+        <View style={{ gap: space[5] }}>
+            <DetailBody data={detail.data} onBack={onBack} onNext={onNext} twoColumns={twoColumns} />
+        </View>
+    )
+}
+
+function DetailBody({ data, onBack, onNext, twoColumns }: { data: AdminVerificationDetail; onBack: () => void; onNext?: () => void; twoColumns?: boolean }) {
     const { space } = useMGTheme()
-    const wide = useWideNavigation()
+    const windowWide = useWideNavigation()
+    const wide = twoColumns ?? windowWide
     const { request, registration } = data
     const status = STATUS_LABEL[request.status]
 
@@ -94,7 +121,7 @@ function DetailBody({ data, onBack }: { data: AdminVerificationDetail; onBack: (
     )
     const side = (
         <View style={{ gap: space[4] }}>
-            <Decision request={request} onBack={onBack} />
+            <Decision request={request} onBack={onBack} onNext={onNext} />
             <HistorySection history={data.history} currentId={request.id} />
         </View>
     )
@@ -117,7 +144,7 @@ function DetailBody({ data, onBack }: { data: AdminVerificationDetail; onBack: (
                 // Celular: o admin confere dados, documento e fotos antes de chegar à decisão.
                 <View style={{ gap: space[4] }}>
                     {main}
-                    <Decision request={request} onBack={onBack} />
+                    <Decision request={request} onBack={onBack} onNext={onNext} />
                     <HistorySection history={data.history} currentId={request.id} />
                 </View>
             )}
@@ -167,7 +194,7 @@ function NoticeBox({ notice, testID }: { notice: NonNullable<Notice>; testID?: s
 }
 
 /** AC-07, AC-08 e AC-09: aprovar com confirmação, devolver com motivo e aviso de decisão concorrente. */
-function Decision({ request, onBack }: { request: AdminVerificationItem; onBack: () => void }) {
+function Decision({ request, onBack, onNext }: { request: AdminVerificationItem; onBack: () => void; onNext?: () => void }) {
     const { colors, space } = useMGTheme()
     const decide = useDecideVerification(request.id)
     const [panel, setPanel] = useState<Panel>('none')
@@ -213,6 +240,7 @@ function Decision({ request, onBack }: { request: AdminVerificationItem; onBack:
                                 : `Devolvido${request.decided_by_name ? ` por ${request.decided_by_name}` : ''} em ${formatSubmittedAt(request.decided_at)}.`}
                         </MGText>
                         {request.reason ? <Fact label="Motivo" value={request.reason} /> : null}
+                        {onNext ? <MGButton testID="verification-next" label="Abrir o próximo da fila" iconRight={<MGIcon name="arrow-right" size={20} color={colors.text.inverse} />} onPress={onNext} /> : null}
                         <MGButton testID="verification-back-to-queue" label="Voltar para a fila" variant="secondary" onPress={onBack} />
                     </>
                 ) : panel === 'approve' ? (

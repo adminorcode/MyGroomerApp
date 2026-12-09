@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MGBadge, MGButton, MGCard, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
@@ -35,6 +35,8 @@ type DialogState = { kind: CatalogKind, item: CatalogItem, mode: 'deactivate' | 
 export default function AdminCatalogScreen() {
     const { space } = useMGTheme()
     const wide = useWideNavigation()
+    // 071: em telas largas as três listas ficam lado a lado, com linhas compactas.
+    const columns = useWindowDimensions().width >= 1360
     const queryClient = useQueryClient()
     const queries = {
         types: useQuery({ queryKey: catalogKey('types'), queryFn: () => listCatalog('types'), retry: false }),
@@ -186,7 +188,7 @@ export default function AdminCatalogScreen() {
     })()
 
     return (
-        <MGScreen scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[8] }}>
+        <MGScreen width="wide" scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: columns ? space[6] : space[8] }}>
             <View testID="admin-catalog" style={{ gap: space[1] }}>
                 <MGText variant="heading" accessibilityRole="header">Catálogo</MGText>
                 <MGText variant="body" color="secondary">
@@ -194,11 +196,13 @@ export default function AdminCatalogScreen() {
                 </MGText>
             </View>
 
+            <View style={columns ? [styles.columns, { gap: space[5] }] : { gap: space[8] }}>
             {KINDS.map(kind => (
+                <View key={kind} style={columns ? styles.column : undefined}>
                 <CatalogSection
-                    key={kind}
                     copy={catalogCopy[kind]}
                     wide={wide}
+                    compact={columns}
                     items={queries[kind].data}
                     loading={queries[kind].isLoading}
                     failed={queries[kind].isError}
@@ -211,7 +215,9 @@ export default function AdminCatalogScreen() {
                     onDeactivate={item => openDialog({ kind, item, mode: 'deactivate' })}
                     onDelete={item => openDialog({ kind, item, mode: 'delete' })}
                 />
+                </View>
             ))}
+            </View>
 
             <CatalogItemSheet
                 copy={catalogCopy[shownSheet?.kind ?? 'types']}
@@ -244,6 +250,7 @@ export default function AdminCatalogScreen() {
 type SectionProps = {
     copy: CatalogCopy
     wide: boolean
+    compact?: boolean
     items?: CatalogItem[]
     loading: boolean
     failed: boolean
@@ -257,7 +264,7 @@ type SectionProps = {
     onDelete: (item: CatalogItem) => void
 }
 
-function CatalogSection({ copy, wide, items, loading, failed, onRetry, notice, busyId, onCreate, onEdit, onActivate, onDeactivate, onDelete }: SectionProps) {
+function CatalogSection({ copy, wide, compact = false, items, loading, failed, onRetry, notice, busyId, onCreate, onEdit, onActivate, onDeactivate, onDelete }: SectionProps) {
     const { colors, space, radius } = useMGTheme()
     const active = items?.filter(item => item.is_active).length ?? 0
     const inactive = (items?.length ?? 0) - active
@@ -328,6 +335,7 @@ function CatalogSection({ copy, wide, items, loading, failed, onRetry, notice, b
                             copy={copy}
                             item={item}
                             wide={wide}
+                            compact={compact}
                             busy={busyId === item.id}
                             onEdit={() => onEdit(item)}
                             onToggle={() => (item.is_active ? onDeactivate(item) : onActivate(item))}
@@ -344,77 +352,95 @@ type RowProps = {
     copy: CatalogCopy
     item: CatalogItem
     wide: boolean
+    compact?: boolean
     busy: boolean
     onEdit: () => void
     onToggle: () => void
     onDelete: () => void
 }
 
-function CatalogRow({ copy, item, wide, busy, onEdit, onToggle, onDelete }: RowProps) {
+function CatalogRow({ copy, item, wide, compact = false, busy, onEdit, onToggle, onDelete }: RowProps) {
     const { colors, space } = useMGTheme()
     const status = item.is_active ? (copy.feminine ? 'Ativa' : 'Ativo') : (copy.feminine ? 'Inativa' : 'Inativo')
+    const category = copy.kind === 'services' ? (item.category_name ? `Categoria: ${item.category_name}` : 'Sem categoria') : null
+    const actions = (
+        <View style={[styles.actions, { gap: space[2] }]}>
+            <MGButton
+                label="Editar"
+                accessibilityLabel={`Editar ${item.name}`}
+                variant="tertiary"
+                size="sm"
+                iconOnly={compact}
+                fullWidth={false}
+                disabled={busy}
+                iconLeft={<MGIcon name="pencil" size={16} color={busy ? colors.state.disabledText : colors.action.link} />}
+                onPress={onEdit}
+                // Empilhado: o ícone do botão sem contorno alinha com o nome do item.
+                style={wide ? undefined : { marginLeft: -space[3] }}
+            />
+            <MGButton
+                label={item.is_active ? 'Desativar' : 'Ativar'}
+                accessibilityLabel={`${item.is_active ? 'Desativar' : 'Ativar'} ${item.name}`}
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                // Sem `loading`: o MGButton desabilitado durante o pedido perde o foco sem blur no Chrome
+                // (anel preso e foco do teclado perdido). O pedido em curso aparece no indicador e em aria-busy.
+                aria-busy={busy}
+                iconLeft={busy ? <ActivityIndicator size="small" color={colors.action.link} /> : undefined}
+                onPress={busy ? undefined : onToggle}
+                // Largura fixa: "Ativar" e "Desativar" mantêm a coluna de ações alinhada entre as linhas.
+                style={{ minWidth: TOGGLE_MIN_WIDTH }}
+            />
+            <MGButton
+                label="Excluir"
+                accessibilityLabel={`Excluir ${item.name}`}
+                variant="tertiary"
+                size="sm"
+                iconOnly
+                fullWidth={false}
+                disabled={busy}
+                iconLeft={<MGIcon name="trash-2" size={18} color={busy ? colors.state.disabledText : colors.feedback.error} />}
+                onPress={onDelete}
+            />
+        </View>
+    )
 
     return (
         <View role="listitem" testID={`${copy.testID}-row-${item.id}`} aria-label={`${item.name}, ${status.toLowerCase()}`}>
-            <MGCard padding={space[4]}>
+            <MGCard padding={compact ? space[3] : space[4]}>
+                {compact ? (
+                    // 071: coluna estreita — nome e categoria inteiros em cima; situação e ações embaixo.
+                    <View style={{ gap: space[1] }}>
+                        <MGText variant="title">{item.name}</MGText>
+                        {category ? <MGText variant="bodySmall" color="secondary">{category}</MGText> : null}
+                        <View style={[styles.rowWide, { gap: space[2] }]}>
+                            <View style={styles.rowText}>
+                                <MGBadge label={status} tone={item.is_active ? 'success' : 'neutral'} />
+                            </View>
+                            {actions}
+                        </View>
+                    </View>
+                ) : (
                 <View style={[wide ? styles.rowWide : null, { gap: space[3] }]}>
                     <View style={[styles.rowText, { gap: space[1] }]}>
                         <View style={[styles.nameLine, { gap: space[2] }]}>
                             <MGText variant="title" style={styles.name}>{item.name}</MGText>
                             <MGBadge label={status} tone={item.is_active ? 'success' : 'neutral'} />
                         </View>
-                        {copy.kind === 'services' ? (
-                            <MGText variant="bodySmall" color="secondary">
-                                {item.category_name ? `Categoria: ${item.category_name}` : 'Sem categoria'}
-                            </MGText>
-                        ) : null}
+                        {category ? <MGText variant="bodySmall" color="secondary">{category}</MGText> : null}
                     </View>
-                    <View style={[styles.actions, { gap: space[2] }]}>
-                        <MGButton
-                            label="Editar"
-                            accessibilityLabel={`Editar ${item.name}`}
-                            variant="tertiary"
-                            size="sm"
-                            fullWidth={false}
-                            disabled={busy}
-                            iconLeft={<MGIcon name="pencil" size={16} color={busy ? colors.state.disabledText : colors.action.link} />}
-                            onPress={onEdit}
-                            // Empilhado: o ícone do botão sem contorno alinha com o nome do item.
-                            style={wide ? undefined : { marginLeft: -space[3] }}
-                        />
-                        <MGButton
-                            label={item.is_active ? 'Desativar' : 'Ativar'}
-                            accessibilityLabel={`${item.is_active ? 'Desativar' : 'Ativar'} ${item.name}`}
-                            variant="secondary"
-                            size="sm"
-                            fullWidth={false}
-                            // Sem `loading`: o MGButton desabilitado durante o pedido perde o foco sem blur no Chrome
-                            // (anel preso e foco do teclado perdido). O pedido em curso aparece no indicador e em aria-busy.
-                            aria-busy={busy}
-                            iconLeft={busy ? <ActivityIndicator size="small" color={colors.action.link} /> : undefined}
-                            onPress={busy ? undefined : onToggle}
-                            // Largura fixa: "Ativar" e "Desativar" mantêm a coluna de ações alinhada entre as linhas.
-                            style={{ minWidth: TOGGLE_MIN_WIDTH }}
-                        />
-                        <MGButton
-                            label="Excluir"
-                            accessibilityLabel={`Excluir ${item.name}`}
-                            variant="tertiary"
-                            size="sm"
-                            iconOnly
-                            fullWidth={false}
-                            disabled={busy}
-                            iconLeft={<MGIcon name="trash-2" size={18} color={busy ? colors.state.disabledText : colors.feedback.error} />}
-                            onPress={onDelete}
-                        />
-                    </View>
+                    {actions}
                 </View>
+                )}
             </MGCard>
         </View>
     )
 }
 
 const styles = StyleSheet.create({
+    columns: { flexDirection: 'row', alignItems: 'flex-start' },
+    column: { flex: 1, minWidth: 0 },
     // Botão "Novo" sempre à direita; o título quebra linha se faltar espaço (320 px).
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     headerText: { flex: 1, minWidth: 0 },

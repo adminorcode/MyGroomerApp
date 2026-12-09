@@ -233,7 +233,7 @@ try {
   {
     const page = await openPage(browser, { viewport: 'desktop' })
     await loginAdmin(page)
-    check('AC-01 atalho do Catálogo no Início do admin', await page.getByTestId('admin-section-catalog-shortcut').isVisible())
+    check('AC-01 Catálogo no menu lateral do admin', await page.getByTestId('admin-section-catalog-nav').filter({ visible: true }).count() === 1)
     await gateRoute(page, listRoute('types'), { delayMs: 2500 })
     await openCatalog(page)
     check('AC-ui carregando: a lista de tipos mostra indicador com texto', await page.getByTestId('catalog-types-loading').isVisible()

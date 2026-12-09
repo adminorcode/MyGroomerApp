@@ -146,12 +146,14 @@ async function desktopFlow(browser, created, adminToken) {
   const page = await openPage(browser, { viewport: 'desktop' })
   await loginAdmin(page)
   check('AC-04 entrada "Cadastros" no menu lateral', await page.getByTestId('admin-section-verifications-nav').filter({ visible: true }).count() === 1)
-  check('AC-04 atalho "Cadastros" no Início', await page.getByTestId('admin-section-verifications-shortcut').count() === 1)
+  check('AC-04 "Cadastros em análise" no Início (071: Pede sua atenção)', await page.getByTestId('admin-attention-verifications').count() === 1)
 
   // Carregando.
   await gateRoute(page, '**/admin/provider-verifications?status=pending', { delayMs: 1500 })
   const loading = page.getByLabel('Carregando').filter({ visible: true }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false)
-  await openQueue(page).catch(() => {})
+  // 071: o Início já busca a fila ("Pede sua atenção"); a URL direta abre a fila sem o cache do Início.
+  await page.goto(`${new URL(page.url()).origin}/admin/cadastros`)
+  await page.getByTestId('admin-verifications').filter({ visible: true }).first().waitFor({ timeout: 20000 }).catch(() => {})
   check('AC-04 estado carregando da fila', await loading)
   await page.unroute('**/admin/provider-verifications?status=pending')
   await page.getByTestId('admin-verifications').filter({ visible: true }).first().waitFor({ timeout: 20000 })
@@ -171,6 +173,11 @@ async function desktopFlow(browser, created, adminToken) {
 
   // Detalhe do pedido A.
   await openItem(page, approve.requestId)
+  // 071: no computador o pedido abre no painel ao lado, com a fila ainda visível e o item marcado.
+  check('071 computador: pedido abre ao lado da fila', await page.getByTestId('admin-verifications-split').isVisible()
+    && await page.getByTestId(`verification-item-${approve.requestId}`).filter({ visible: true }).count() === 1)
+  check('071 computador: item aberto marcado como atual', await page.getByTestId(`verification-item-${approve.requestId}`).getAttribute('aria-current') === 'true')
+  check('071 computador: pedido na URL', new URL(page.url()).searchParams.get('pedido') === approve.requestId, page.url())
   const detailText = await page.getByTestId('verification-registration').innerText()
   check('AC-05 detalhe mostra os dados do cadastro, com experiência e certificações', detailText.includes(approve.email) && detailText.includes('Atendo banho e tosa em domicílio') && detailText.includes('Curso de banho e tosa (2022).') && /\d{3}\.\d{3}\.\d{3}-\d{2}/.test(detailText), detailText.slice(0, 300))
   await page.getByTestId('verification-gallery-photo').nth(2).waitFor({ timeout: 15000 })

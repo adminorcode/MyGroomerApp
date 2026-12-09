@@ -13,6 +13,8 @@ type Props = {
   style?: ViewStyle
   accessibilityLabel?: string
   testID?: string
+  /** 071: item aberto no painel de detalhe (borda na cor de ação, `aria-current`). */
+  selected?: boolean
 }
 
 export default function MGCard({
@@ -23,6 +25,7 @@ export default function MGCard({
   style,
   accessibilityLabel,
   testID,
+  selected = false,
 }: Props) {
   const { colors, space, radius, elevation } = useMGTheme()
   const pad = padding ?? space[4]
@@ -37,9 +40,10 @@ export default function MGCard({
           backgroundColor: variant === 'band' ? colors.surface.band : colors.surface.default,
           borderRadius: radius.lg,
           padding: pad,
-          borderWidth: variant === 'default' ? 1 : 0,
-          borderColor: colors.border.subtle,
+          borderWidth: selected ? 2 : variant === 'default' ? 1 : 0,
+          borderColor: selected ? colors.action.primary : colors.border.subtle,
         },
+        selected ? { padding: pad - 1 } : null,
         style,
       ]}
     >
@@ -54,6 +58,7 @@ export default function MGCard({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      aria-current={selected ? true : undefined}
       onPress={onPress}
       style={({ pressed }) => [pressed && { opacity: 0.92 }]}
     >

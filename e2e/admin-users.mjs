@@ -147,8 +147,30 @@ try {
 
   // AC-01: busca e resultado.
   await page.getByTestId('admin-users-count').waitFor({ timeout: 15000 })
-  const results = page.getByRole('list', { name: 'Contas encontradas' })
-  const firstList = await results.getByRole('listitem').count()
+  // 071: no computador a lista é uma tabela (linhas com o mesmo testID dos cartões do celular).
+  const results = page.getByRole('table', { name: 'Contas encontradas' }).or(page.getByRole('list', { name: 'Contas encontradas' }))
+  const firstList = await results.locator('[data-testid^="admin-users-result-"]').count()
+  check('071 computador: contas em tabela com cabeçalho de colunas', await page.getByRole('table', { name: 'Contas encontradas' }).isVisible()
+    && await page.getByRole('columnheader', { name: 'Papel' }).isVisible())
+  // 071: filtros de papel e situação (parâmetros `role` e `status` da API do 065).
+  const providersTotal = (await api('/admin/users?role=provider&page_size=1', { token: adminToken })).body.data.total
+  const [roleRequest] = await Promise.all([
+    page.waitForRequest(request => /\/admin\/users\?/.test(request.url()) && new URL(request.url()).searchParams.get('role') === 'provider', { timeout: 15000 }),
+    page.getByTestId('admin-users-role-provider').click(),
+  ])
+  check('071 filtro de papel envia role=provider', Boolean(roleRequest))
+  await page.getByTestId('admin-users-count').filter({ hasText: 'com estes filtros' }).waitFor({ timeout: 15000 })
+  const providerRows = results.locator('[data-testid^="admin-users-result-"]')
+  const roleTexts = await providerRows.evaluateAll(rows => rows.map(row => row.innerText))
+  check('071 filtro "Profissionais": só profissionais na tabela', roleTexts.length > 0 && roleTexts.every(text => text.includes('Profissional') && !/Tutor/.test(text)), JSON.stringify(roleTexts.slice(0, 3)))
+  check('071 filtro "Profissionais": contagem igual à da API', (await page.getByTestId('admin-users-count').innerText()).startsWith(providersTotal === 1 ? '1 conta' : `${providersTotal} contas`), String(providersTotal))
+  await page.getByTestId('admin-users-status-suspended').click()
+  await page.waitForResponse(response => /\/admin\/users\?/.test(response.url()) && new URL(response.url()).searchParams.get('status') === 'suspended', { timeout: 15000 })
+  check('071 filtro "Suspensas" marcado como escolhido', await page.getByTestId('admin-users-status-suspended').getAttribute('aria-checked') === 'true')
+  await shot(page, 'usuarios-filtros-1440')
+  await page.getByTestId('admin-users-role-all').click()
+  await page.getByTestId('admin-users-status-all').click()
+  await page.getByTestId('admin-users-count').filter({ hasText: 'das mais recentes' }).waitFor({ timeout: 15000 })
   // O e-mail do admin aparece no pé do menu lateral (conta logada); na lista de contas, não.
   check('AC-01 lista inicial com contas, sem a conta admin', firstList > 0 && await results.getByText(fixtures.admin.email, { exact: true }).count() === 0, `itens ${firstList}`)
   await search(page, 'groomer@email.com')

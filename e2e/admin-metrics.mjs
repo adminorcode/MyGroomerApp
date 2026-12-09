@@ -57,8 +57,9 @@ async function metricsResponse(page, trigger) {
   return parsed(response)
 }
 
-/** Atalhos das seções (ou o cartão de nenhuma seção) continuam na tela. */
+/** Atalhos das seções (ou o cartão de nenhuma seção) continuam na tela; no computador (071), "Pede sua atenção". */
 async function sectionsVisible(page) {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return page.getByTestId('admin-attention').isVisible()
   const list = page.getByRole('list', { name: 'Atalhos das seções' })
   if (await list.count()) return list.isVisible()
   return page.getByTestId('admin-home-empty').isVisible()
@@ -159,8 +160,9 @@ try {
   check('AC-ui aviso em infoSurface com texto feedback.info', noticeStyle.background === color.feedback.infoSurface && noticeStyle.texts.length > 0 && noticeStyle.texts.every(value => value === color.feedback.info), JSON.stringify(noticeStyle))
   const cardBoxes = await Promise.all(CARDS.map(id => page.getByTestId(id).boundingBox()))
   const sameRow = (one, two) => Math.round(one.y) === Math.round(two.y) && two.x > one.x
-  check('AC-ui 1440: indicadores dois por linha e buscas na linha toda', sameRow(cardBoxes[0], cardBoxes[1]) && sameRow(cardBoxes[2], cardBoxes[3]) && cardBoxes[2].y > cardBoxes[0].y
-    && cardBoxes[4].y > cardBoxes[2].y && Math.abs(cardBoxes[4].width - (cardBoxes[1].x + cardBoxes[1].width - cardBoxes[0].x)) <= 1, JSON.stringify(cardBoxes))
+  // 071: no computador largo, os quatro indicadores ficam numa linha e as buscas ocupam a linha de baixo inteira.
+  check('AC-ui 1440: quatro indicadores por linha e buscas na linha toda', sameRow(cardBoxes[0], cardBoxes[1]) && sameRow(cardBoxes[1], cardBoxes[2]) && sameRow(cardBoxes[2], cardBoxes[3])
+    && cardBoxes[4].y > cardBoxes[0].y && Math.abs(cardBoxes[4].width - (cardBoxes[3].x + cardBoxes[3].width - cardBoxes[0].x)) <= 1, JSON.stringify(cardBoxes))
   check('AC-ui 1440: sem rolagem horizontal', await overflow(page) <= 0)
   await shot(page, 'admin-metrics-1440')
 

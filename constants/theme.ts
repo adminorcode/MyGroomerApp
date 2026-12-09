@@ -36,6 +36,8 @@ export const typography = {
 
 export const layout = {
     contentMaxWidth: 720,
+    /** 071: telas de painel (área de admin) no computador usam esta largura máxima. */
+    adminMaxWidth: 1440,
     formMaxWidth: 480,
     tabBarHeight: 72,
     screenPadding: space[4],

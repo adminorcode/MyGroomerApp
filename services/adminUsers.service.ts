@@ -71,13 +71,16 @@ export type AdminUserDetail = {
   history: AdminUserHistoryItem[]
 }
 
-export type AdminUsersQuery = { q?: string, page?: number, pageSize?: number }
+export type AdminUserSituation = 'active' | 'suspended'
+export type AdminUsersQuery = { q?: string, role?: AdminUserRole | null, status?: AdminUserSituation | null, page?: number, pageSize?: number }
 
 export const ADMIN_USERS_PAGE_SIZE = 20
 
-export async function listAdminUsers({ q, page = 1, pageSize = ADMIN_USERS_PAGE_SIZE }: AdminUsersQuery): Promise<AdminUserPage> {
+export async function listAdminUsers({ q, role, status, page = 1, pageSize = ADMIN_USERS_PAGE_SIZE }: AdminUsersQuery): Promise<AdminUserPage> {
   const params: Record<string, string | number> = { page, page_size: pageSize }
   if (q?.trim()) params.q = q.trim()
+  if (role) params.role = role
+  if (status) params.status = status
   const response = await api.get('/admin/users', { params })
   return response.data.data
 }

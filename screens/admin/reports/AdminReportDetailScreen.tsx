@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
 import AuthNotice from '../../../components/auth/AuthNotice'
-import { MGBadge, MGButton, MGCard, MGDivider, MGIcon, MGIconButton, MGScreen, MGText } from '../../../design-system/components'
+import { MGBadge, MGButton, MGCard, MGDivider, MGErrorState, MGIcon, MGIconButton, MGScreen, MGText } from '../../../design-system/components'
 import type { MGIconName } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { useAuthorizedImage } from '../../../hooks/useAuthorizedImage'
@@ -34,8 +34,6 @@ export default function AdminReportDetailScreen() {
   const navigation = useNavigation<StackNavigationProp<AdminReportsStackParamList, 'AdminReportDetail'>>()
   const { params } = useRoute<RouteProp<AdminReportsStackParamList, 'AdminReportDetail'>>()
   const { data, isPending, isError, error, refetch } = useAdminReport(params.reportId)
-  const [panel, setPanel] = useState<ReportDecision | null>(null)
-  const [done, setDone] = useState<Done | null>(null)
 
   const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('AdminReports'))
 
@@ -47,7 +45,32 @@ export default function AdminReportDetailScreen() {
       onRetry={() => void refetch()}
       contentStyle={{ paddingTop: wide ? space[5] : space[3], gap: space[4] }}
     >
-      {data ? (
+      {data ? <ReportDetailBody report={data} onBack={goBack} /> : null}
+    </MGScreen>
+  )
+}
+
+/** 071: a mesma denúncia no painel ao lado da lista (computador). */
+export function ReportDetailPane({ reportId, onBack }: { reportId: string, onBack: () => void }) {
+  const { colors, space } = useMGTheme()
+  const { data, isPending, isError, error, refetch } = useAdminReport(reportId)
+  if (isPending) {
+    return (
+      <View accessibilityLabel="Carregando" style={[styles.row, { justifyContent: 'center', paddingVertical: space[8] }]}>
+        <ActivityIndicator size="large" color={colors.action.primary} />
+      </View>
+    )
+  }
+  if (isError || !data) {
+    return <MGCard><MGErrorState message={getErrorMessage(error)} onRetry={() => void refetch()} /></MGCard>
+  }
+  return <View style={{ gap: space[4] }}><ReportDetailBody report={data} onBack={onBack} /></View>
+}
+
+function ReportDetailBody({ report: data, onBack: goBack }: { report: AdminReportDetail, onBack: () => void }) {
+  const [panel, setPanel] = useState<ReportDecision | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
+  return (
         <>
           <Header report={data} onBack={goBack} />
           {done ? (
@@ -70,8 +93,6 @@ export default function AdminReportDetailScreen() {
           <PartiesCard report={data} />
           <HistoryCard report={data} />
         </>
-      ) : null}
-    </MGScreen>
   )
 }
 

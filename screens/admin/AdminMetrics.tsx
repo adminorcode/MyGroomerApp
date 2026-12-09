@@ -112,8 +112,9 @@ export default function AdminMetrics() {
   })
   const data = metrics.data
   const switching = metrics.isFetching && metrics.isPlaceholderData
-  // Dois indicadores por linha quando cabem; "Buscas sem resultado" ocupa a linha toda com a lista por bairro.
-  const columns = gridWidth >= 520 ? 2 : 1
+  // Quatro ou dois indicadores por linha quando cabem; "Buscas sem resultado" ocupa a linha toda com a lista por bairro.
+  // 071: no computador largo, os quatro indicadores ficam numa linha só.
+  const columns = gridWidth >= 1000 ? 4 : gridWidth >= 520 ? 2 : 1
   const cardWidth = gridWidth && columns > 1 ? (gridWidth - space[3] * (columns - 1)) / columns : undefined
 
   const header = (
