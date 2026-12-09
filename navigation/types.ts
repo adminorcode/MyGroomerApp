@@ -112,12 +112,28 @@ export type ProviderServicesStackParamList = ProviderEditionStackParamList & {
 export type AdminTabParamList = {
     /** 061: Início do admin (atalhos; o 068 acrescenta as métricas). */
     AdminHomeTab: undefined
+    /** 062: Cadastros (fila de validação). */
+    AdminVerificationsTab: NavigatorScreenParams<AdminVerificationsStackParamList> | undefined
+    /** 064: consulta de atendimentos (só leitura). */
+    AdminBookingsTab: NavigatorScreenParams<AdminBookingsStackParamList> | undefined
     /** 063: catálogo (tipos de profissional, categorias e serviços). */
     AdminCatalogTab: undefined
     /** 065: Usuários (busca, detalhe, suspender e reativar). */
     AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
     /** 066: Avaliações (lista, ocultar e restaurar com motivo). */
     AdminReviewsTab: undefined
+}
+
+/** 062: fila de validação de cadastros e detalhe do pedido. */
+export type AdminVerificationsStackParamList = {
+    AdminVerifications: undefined
+    AdminVerificationDetail: { requestId: string }
+}
+
+/** 064: lista com filtros na URL (`/admin/atendimentos?status=&de=&ate=&busca=&pagina=`) e detalhe. */
+export type AdminBookingsStackParamList = {
+    AdminBookings: { status?: string; de?: string; ate?: string; busca?: string; pagina?: string } | undefined
+    AdminBookingDetail: { bookingId: string }
 }
 
 /** 065: pilha da seção Usuários. */
