@@ -48,6 +48,16 @@ export const adminSections: AdminSection[] = [
         showOnHome: false,
     },
     // Próximos tickets do épico: acrescente a sua entrada abaixo desta linha.
+    // 064 — Atendimentos (só leitura, D10).
+    {
+        key: 'AdminBookingsTab',
+        label: 'Atendimentos',
+        description: 'Consulte pedidos por status, período ou nome',
+        icon: 'calendar-days',
+        getComponent: () => require('./AdminBookingsStackNavigator').default,
+        linking: { path: 'atendimentos', screens: { AdminBookings: '', AdminBookingDetail: ':bookingId' } },
+        testID: 'admin-section-bookings',
+    },
     // 063 — Catálogo.
     {
         key: 'AdminCatalogTab',
