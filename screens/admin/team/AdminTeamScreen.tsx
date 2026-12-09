@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native'
 import AuthNotice from '../../../components/auth/AuthNotice'
 import { MGBadge, MGButton, MGCard, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText, MGTextField } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { useAdminTeam, useCancelInvite, useCreateInvite, useResendInvite } from '../../../hooks/useAdminInvites'
-import { useWideNavigation } from '../../../navigation/wideNavigation'
+import { useDesktopLayout, useWideNavigation } from '../../../navigation/wideNavigation'
 import type { AdminTeamMember, PendingAdminInvite } from '../../../services/adminInvites.service'
 import { AppAlert } from '../../../utils/alert'
 import { getErrorMessage } from '../../../utils/error'
@@ -28,6 +28,8 @@ type Notice = { tone: 'success' | 'error', text: string }
 export default function AdminTeamScreen() {
   const { colors, space } = useMGTheme()
   const wide = useWideNavigation()
+  const desktop = useDesktopLayout()
+  const sideWidth = useWindowDimensions().width >= 1280 ? 400 : 320
   const team = useAdminTeam()
   const resend = useResendInvite()
   const cancel = useCancelInvite()
@@ -64,18 +66,21 @@ export default function AdminTeamScreen() {
   }
 
   return (
-    <MGScreen scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
+    <MGScreen width="wide" scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
       <View testID="admin-team" style={{ gap: space[1] }}>
         <MGText variant="heading" accessibilityRole="header">Equipe</MGText>
         <MGText variant="body" color="secondary">Quem tem acesso à área de admin. Convide alguém por e-mail para formar a equipe.</MGText>
       </View>
 
-      <InviteForm onSent={setNotice} />
+      {desktop ? null : <InviteForm onSent={setNotice} />}
 
       {notice ? (
         <AuthNotice tone={notice.tone} testID="admin-team-notice">{notice.text}</AuthNotice>
       ) : null}
 
+      {/* 071: no computador, listas à esquerda e o formulário de convite fixo numa coluna à direita. */}
+      <View style={desktop ? [styles.columns, { gap: space[6] }] : undefined}>
+      <View style={desktop ? [styles.main, { gap: space[5] }] : { gap: space[5] }}>
       {team.isPending ? (
         <View testID="admin-team-loading" style={[styles.center, { paddingVertical: space[8], gap: space[2] }]} accessibilityLabel="Carregando a equipe">
           <ActivityIndicator size="large" color={colors.action.primary} />
@@ -98,6 +103,7 @@ export default function AdminTeamScreen() {
                 {team.data.invites.map(invite => (
                   <View key={invite.id} role="listitem">
                     <InviteItem
+                      inline={desktop}
                       invite={invite}
                       busy={busyId === invite.id}
                       disabled={busyId !== null}
@@ -136,6 +142,9 @@ export default function AdminTeamScreen() {
           </View>
         </>
       ) : null}
+      </View>
+      {desktop ? <View style={[styles.side, { width: sideWidth }]}><InviteForm onSent={setNotice} /></View> : null}
+      </View>
     </MGScreen>
   )
 }
@@ -154,6 +163,7 @@ function SectionTitle({ title, count }: { title: string, count: number }) {
 function InviteForm({ onSent }: { onSent: (notice: Notice) => void }) {
   const { space } = useMGTheme()
   const wide = useWideNavigation()
+  const desktop = useDesktopLayout()
   const create = useCreateInvite()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -236,12 +246,12 @@ function InviteForm({ onSent }: { onSent: (notice: Notice) => void }) {
             />
           </View>
         </View>
-        <View style={wide ? styles.actionsWide : undefined}>
+        <View style={wide && !desktop ? styles.actionsWide : undefined}>
           <MGButton
             testID="admin-invite-submit"
             label="Enviar convite"
-            fullWidth={!wide}
-            style={wide ? styles.submitWide : undefined}
+            fullWidth={!wide || desktop}
+            style={wide && !desktop ? styles.submitWide : undefined}
             loading={create.isPending}
             onPress={submit}
           />
@@ -251,8 +261,10 @@ function InviteForm({ onSent }: { onSent: (notice: Notice) => void }) {
   )
 }
 
-function InviteItem({ invite, busy, disabled, resending, cancelling, onResend, onCancel }: {
+function InviteItem({ invite, inline = false, busy, disabled, resending, cancelling, onResend, onCancel }: {
   invite: PendingAdminInvite
+  /** 071: dados e ações numa linha (computador). */
+  inline?: boolean
   busy: boolean
   disabled: boolean
   resending: boolean
@@ -268,8 +280,8 @@ function InviteItem({ invite, busy, disabled, resending, cancelling, onResend, o
 
   return (
     <MGCard testID={`admin-invite-${invite.id}`} accessibilityLabel={summary}>
-      <View style={{ gap: space[3] }}>
-        <View style={{ gap: space[1] }}>
+      <View style={inline ? [styles.row, { gap: space[4] }] : { gap: space[3] }}>
+        <View style={inline ? [styles.text, { gap: space[1] }] : { gap: space[1] }}>
           <MGText variant="title" numberOfLines={2}>{title}</MGText>
           <MGText variant="bodySmall" color="secondary" style={styles.email}>{invite.email}</MGText>
           <View style={[styles.badges, { gap: space[2], marginTop: space[1] }]}>
@@ -280,7 +292,7 @@ function InviteItem({ invite, busy, disabled, resending, cancelling, onResend, o
           <MGText variant="caption" color="secondary">{`Enviado em ${formatDay(invite.created_at)} ${sentBy}`.trim()}</MGText>
           <MGText variant="caption" color={invite.expired ? 'warning' : 'secondary'}>{validity}</MGText>
         </View>
-        <View style={[styles.itemActions, { gap: space[2] }]}>
+        <View style={[styles.itemActions, inline ? styles.itemActionsInline : null, { gap: space[2] }]}>
           <MGButton
             testID={`admin-invite-resend-${invite.id}`}
             label="Reenviar"
@@ -290,7 +302,7 @@ function InviteItem({ invite, busy, disabled, resending, cancelling, onResend, o
             disabled={disabled && !busy}
             loading={resending}
             onPress={onResend}
-            style={styles.itemAction}
+            style={inline ? undefined : styles.itemAction}
           />
           <MGButton
             testID={`admin-invite-cancel-${invite.id}`}
@@ -301,7 +313,7 @@ function InviteItem({ invite, busy, disabled, resending, cancelling, onResend, o
             disabled={disabled && !busy}
             loading={cancelling}
             onPress={onCancel}
-            style={styles.itemAction}
+            style={inline ? undefined : styles.itemAction}
           />
         </View>
       </View>
@@ -326,6 +338,10 @@ function AdminItem({ admin }: { admin: AdminTeamMember }) {
 }
 
 const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', alignItems: 'flex-start' },
+  main: { flex: 1, minWidth: 0 },
+  side: { flexShrink: 0 },
+  itemActionsInline: { flexWrap: 'nowrap', flexShrink: 0 },
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0 },

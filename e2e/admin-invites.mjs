@@ -278,7 +278,9 @@ try {
     await password.fill(PASSWORD)
     await guest.getByTestId('accept-invite-submit').click()
     await guest.getByTestId('admin-home').waitFor({ timeout: 30000 })
-    check('AC-03 aceitar entra direto na área de admin', await guest.getByTestId('admin-home').isVisible())
+    // A área de admin remonta uma vez quando a sessão nova entra; espera ficar visível em vez de ler um instante só.
+    await guest.waitForURL(url => new URL(url).pathname === '/admin', { timeout: 15000 }).catch(() => {})
+    check('AC-03 aceitar entra direto na área de admin', await guest.getByTestId('admin-home').waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false) && new URL(guest.url()).pathname === '/admin', guest.url())
     await shot(guest, 'convite-aceito-admin-390')
     await guest.context().close()
   }

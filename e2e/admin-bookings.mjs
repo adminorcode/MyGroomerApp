@@ -182,7 +182,7 @@ try {
   {
     const page = await openPage(browser, { viewport: 'desktop' })
     await loginAdmin(page)
-    check('AC-01 atalho "Atendimentos" no Início', await page.getByTestId('admin-section-bookings-shortcut').isVisible())
+    check('AC-01 "Atendimentos" no menu lateral', await page.getByTestId('admin-section-bookings-nav').filter({ visible: true }).count() === 1)
 
     await gateRoute(page, '**/api/v1/admin/bookings?**', { delayMs: 2500 })
     await page.getByTestId('admin-section-bookings-nav').filter({ visible: true }).first().click()

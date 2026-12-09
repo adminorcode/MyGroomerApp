@@ -4,7 +4,7 @@ import AuthNotice from '../../../components/auth/AuthNotice'
 import { MGBadge, MGButton, MGCard, MGChip, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText, MGTextField } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { useAdminReviews } from '../../../hooks/useAdminReviews'
-import { useWideNavigation } from '../../../navigation/wideNavigation'
+import { useDesktopLayout, useWideNavigation } from '../../../navigation/wideNavigation'
 import { ADMIN_REVIEWS_PAGE_SIZE, AdminReviewItem, AdminReviewNoticeStatus, AdminReviewStatus } from '../../../services/adminReviews.service'
 import { getErrorMessage } from '../../../utils/error'
 import { formatDay, NOTICE_LABEL, RATING_FILTERS } from './adminReviewsModel'
@@ -27,6 +27,7 @@ type Done = { id: string, action: ReviewAction, notice?: AdminReviewNoticeStatus
 export default function AdminReviewsScreen() {
   const { colors, space } = useMGTheme()
   const wide = useWideNavigation()
+  const desktop = useDesktopLayout()
   const [text, setText] = useState('')
   const [provider, setProvider] = useState('')
   const [rating, setRating] = useState<number | null>(null)
@@ -53,7 +54,7 @@ export default function AdminReviewsScreen() {
   const pickStatus = (value: AdminReviewStatus | null) => { setStatus(value); setPage(1) }
 
   return (
-    <MGScreen scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
+    <MGScreen width="wide" scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
       <View style={{ gap: space[1] }}>
         <MGText variant="heading" accessibilityRole="header">Avaliações</MGText>
         <MGText variant="body" color="secondary">
@@ -62,6 +63,9 @@ export default function AdminReviewsScreen() {
       </View>
 
       <View style={{ gap: space[3] }}>
+        {/* 071: no computador, busca, nota e situação ficam numa linha. */}
+        <View style={desktop ? [styles.filterRow, { gap: space[5] }] : { gap: space[3] }}>
+        <View style={desktop ? { width: 360 } : undefined}>
         <MGTextField
           testID="admin-reviews-provider"
           label="Profissional"
@@ -74,7 +78,9 @@ export default function AdminReviewsScreen() {
           maxLength={120}
           returnKeyType="search"
           onSubmitEditing={() => { setProvider(text.trim()); setPage(1) }}
+          compact={desktop}
         />
+        </View>
         <FilterGroup label="Nota" id="admin-reviews-rating-label">
           <MGChip testID="admin-reviews-rating-all" variant="filter" accessibilityRole="radio" label="Todas" accessibilityLabel="Todas as notas" selected={rating === null} onPress={() => pickRating(null)} />
           {RATING_FILTERS.map(value => (
@@ -104,6 +110,7 @@ export default function AdminReviewsScreen() {
             />
           ))}
         </FilterGroup>
+        </View>
         <View style={[styles.row, { gap: space[2], minHeight: 20 }]} accessibilityLiveRegion="polite">
           {searching ? (
             <View testID="admin-reviews-searching" style={[styles.row, { gap: space[2] }]}>
@@ -135,9 +142,10 @@ export default function AdminReviewsScreen() {
         </MGCard>
       ) : data ? (
         <View style={{ gap: space[3] }}>
-          <View role="list" aria-label="Avaliações encontradas" style={{ gap: space[3] }}>
+          {/* 071: no computador, duas avaliações por linha (o texto do tutor continua legível). */}
+          <View role="list" aria-label="Avaliações encontradas" style={desktop ? [styles.grid, { marginHorizontal: -space[2] }] : { gap: space[3] }}>
             {data.items.map(review => (
-              <View key={review.id} role="listitem">
+              <View key={review.id} role="listitem" style={desktop ? { width: '50%', paddingHorizontal: space[2], paddingBottom: space[4] } : undefined}>
                 <ReviewCard
                   review={review}
                   action={panel?.id === review.id ? panel.action : null}
@@ -306,6 +314,8 @@ function ReviewCard({ review, action, done, onOpen, onClose, onDone }: CardProps
 }
 
 const styles = StyleSheet.create({
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   pager: { justifyContent: 'space-between' },

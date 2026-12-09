@@ -132,7 +132,8 @@ export type AdminTabParamList = {
 
 /** 062: fila de validação de cadastros e detalhe do pedido. */
 export type AdminVerificationsStackParamList = {
-    AdminVerifications: undefined
+    /** 071: `pedido` abre o pedido no painel ao lado da fila (computador). */
+    AdminVerifications: { pedido?: string } | undefined
     AdminVerificationDetail: { requestId: string }
 }
 
@@ -150,6 +151,7 @@ export type AdminUsersStackParamList = {
 
 /** 067: pilha da seção Denúncias. */
 export type AdminReportsStackParamList = {
-    AdminReports: undefined
+    /** 071: `denuncia` abre a denúncia no painel ao lado da lista (computador). */
+    AdminReports: { denuncia?: string } | undefined
     AdminReportDetail: { reportId: string }
 }

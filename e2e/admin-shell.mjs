@@ -140,11 +140,13 @@ try {
     const activeColor = await adminTablist(page).getByRole('tab', { name: 'Início', exact: true }).locator('div[dir="auto"]').last().evaluate(el => getComputedStyle(el).color).catch(() => '')
     check('AC-ui 1440: seção ativa em action.link', activeColor === color.action.link, activeColor)
 
-    // AC-04: um atalho por seção além do Início; sem seções, o estado vazio diz isso.
+    // 071: no computador o menu lateral leva às seções; o Início troca os atalhos por "Pede sua atenção".
     const shortcuts = await page.locator('[data-testid$="-shortcut"]').count()
-    const expected = tabs.length - 1
-    check('AC-04 atalhos derivados das seções', shortcuts === expected, `atalhos=${shortcuts} esperado=${expected}`)
-    if (expected === 0) check('AC-04 sem seções liberadas: estado vazio', await page.getByTestId('admin-home-empty').isVisible())
+    check('071 1440: sem atalhos repetindo o menu lateral', shortcuts === 0, `atalhos=${shortcuts}`)
+    check('071 1440: "Pede sua atenção" com cadastros e denúncias', await page.getByTestId('admin-attention').isVisible()
+      && await page.getByTestId('admin-attention-verifications').isVisible() && await page.getByTestId('admin-attention-reports').isVisible())
+    await page.getByTestId('admin-attention-verifications-count').waitFor({ timeout: 15000 })
+    check('071 1440: contagem de cadastros em análise', /^\d+$/.test((await page.getByTestId('admin-attention-verifications-count').innerText()).trim()))
     await shot(page, 'admin-home-1440')
 
     // URL direta e URL de outro papel continuam na área de admin.
