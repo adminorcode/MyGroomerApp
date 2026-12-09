@@ -122,6 +122,8 @@ export type AdminTabParamList = {
     AdminCatalogTab: undefined
     /** 065: Usuários (busca, detalhe, suspender e reativar). */
     AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
+    /** 067: Denúncias (fila, detalhe, arquivar, concluir e suspensão cautelar). */
+    AdminReportsTab: NavigatorScreenParams<AdminReportsStackParamList> | undefined
     /** 070: Equipe (admins ativos e convites). */
     AdminTeamTab: undefined
     /** 066: Avaliações (lista, ocultar e restaurar com motivo). */
@@ -144,4 +146,10 @@ export type AdminBookingsStackParamList = {
 export type AdminUsersStackParamList = {
     AdminUsers: undefined
     AdminUserDetail: { userId: string }
+}
+
+/** 067: pilha da seção Denúncias. */
+export type AdminReportsStackParamList = {
+    AdminReports: undefined
+    AdminReportDetail: { reportId: string }
 }

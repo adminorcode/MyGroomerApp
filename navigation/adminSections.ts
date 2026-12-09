@@ -88,6 +88,16 @@ export const adminSections: AdminSection[] = [
         linking: { path: 'usuarios', screens: { AdminUsers: '', AdminUserDetail: ':userId' } },
         testID: 'admin-section-users',
     },
+    // 067 — Denúncias.
+    {
+        key: 'AdminReportsTab',
+        label: 'Denúncias',
+        description: 'Analise denúncias, arquive, conclua ou suspenda',
+        icon: 'circle-alert',
+        getComponent: () => require('./AdminReportsStackNavigator').default,
+        linking: { path: 'denuncias', screens: { AdminReports: '', AdminReportDetail: ':reportId' } },
+        testID: 'admin-section-reports',
+    },
     // 066 — Avaliações.
     {
         key: 'AdminReviewsTab',

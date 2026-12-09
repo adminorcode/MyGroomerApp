@@ -19,6 +19,7 @@ import { useCreateConversation } from '../../hooks/useConversations'
 import { useRuntime } from '../../context/RuntimeContext'
 import { getErrorMessage } from '../../utils/error'
 import { formatMoney } from '../../utils/formatMoney'
+import ReportAction from '../../components/reports/ReportAction'
 
 type BookingDetailNavigationProp = CompositeNavigationProp<
     StackNavigationProp<BookingsStackParamList, 'BookingDetail'>,
@@ -219,6 +220,8 @@ const BookingDetail = ({ navigation, route }: Props) => {
                                 disabled={isPending}
                             />
                         ) : null}
+                        {/* 067: denunciar o atendimento ou o profissional. */}
+                        <ReportAction context={{ kind: 'booking', bookingId, counterpartName: data.provider_name }} />
                     </View>
                 </ScrollView>
             )}

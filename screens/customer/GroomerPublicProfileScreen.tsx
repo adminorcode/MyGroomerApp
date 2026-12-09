@@ -8,6 +8,7 @@ import ScreenHeader from '../../components/shared/ScreenHeader'
 import GroomerPublicProfileView from '../../components/groomer/GroomerPublicProfileView'
 import { MGButton, MGErrorState, MGIcon, MGScreen, MGText } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
+import ReportAction from '../../components/reports/ReportAction'
 
 type Props = {
     navigation: StackNavigationProp<HomeStackParamList, 'GroomerProfile'>
@@ -87,6 +88,8 @@ export default function GroomerPublicProfileScreen({ navigation, route }: Props)
                 selectedServiceId={selectedServiceId}
                 onSelectService={setSelectedServiceId}
             />
+            {/* 067: denunciar o profissional pelo perfil público. */}
+            <ReportAction context={{ kind: 'provider', providerId: profile.provider_id, providerName: profile.name }} />
             </View>
         </MGScreen>
     )
