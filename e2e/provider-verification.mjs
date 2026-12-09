@@ -5,6 +5,10 @@
 // com `role: provider` e o cadastro completo), porque o cadastro pelo app (passo 1, com anexo)
 // é coberto pelo `mix-04`/`groomer-registration` e não muda aqui. Os passos 2 a 5 do profissional
 // do celular são feitos inteiros pelo app. O do desktop tem cardápio e local gravados pela API.
+//
+// Ticket 062 (épico 060): o profissional do celular nasce com a foto do RG/CNH; o do desktop nasce
+// sem ela. Na revisão, "Enviar para validação" não avança e diz o que falta (AC-01); a foto é
+// enviada pelo cadastro do app, sem certificações (AC-02, opcional) e sem fotos na galeria (AC-03).
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,7 +28,11 @@ const shot057 = async (page, name) => {
   check(`057 AC-09 ${name} sem rolagem horizontal`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   return saveScreenshotTo057(page, name)
 }
-const saveScreenshotTo057 = (page, name) => saveScreenshot(page, path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../Plans', plan057, 'evidencias', `ui-review/b-${name}.png`))
+// Com E2E_EVIDENCE_PLAN (worktree do épico 060), as capturas do 057 vão para o plano em revalidação.
+const saveScreenshotTo057 = (page, name) => saveScreenshot(page, evidenceFile(plan057, `ui-review/b-${name}.png`))
+const shot062 = (page, name) => saveScreenshot(page, evidenceFile(plan, `ui-review/${name}.png`))
+const IDENTITY_MISSING = 'Falta a foto do RG ou da CNH. Adicione no cadastro para enviar à validação.'
+const identityPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lK0AAAAASUVORK5CYII=', 'base64')
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -73,7 +81,7 @@ async function login(email, pass = password) {
   return result.body.token
 }
 
-async function createProvider(account, index) {
+async function createProvider(account, index, { identity = true } = {}) {
   const types = await call('/professional-types/public')
   const typeId = types.body.data[0].id
   const result = await call('/auth/register', {
@@ -88,9 +96,12 @@ async function createProvider(account, index) {
       registration: {
         document: cpf(`${stamp}`.slice(-8) + index),
         experience: 'Atendo em domicílio há cinco anos.',
-        certifications: 'Curso de banho e tosa.',
+        // 062 AC-02: certificações opcionais; o do desktop vai sem.
+        certifications: identity ? 'Curso de banho e tosa.' : '',
         professional_type_ids: [typeId],
-        attachments: [],
+        attachments: identity
+          ? [{ name: 'rg-frente.png', mime_type: 'image/png', size: identityPng.length, base64: identityPng.toString('base64'), kind: 'identity_document' }]
+          : [],
       },
     },
   })
@@ -249,6 +260,7 @@ async function mobileFlow(browser, provider, adminToken) {
   const mon = (await pool.query('SELECT start_minute, end_minute, break_start_minute, break_end_minute FROM provider_weekdays WHERE provider_id = $1 AND weekday = 0', [providerId])).rows[0]
   check('057 AC-04 duas faixas gravadas como início 09:00, fim 18:00 e intervalo 12:00–13:30', mon && mon.start_minute === 540 && mon.end_minute === 1080 && mon.break_start_minute === 720 && mon.break_end_minute === 810, JSON.stringify(mon))
   check('057 AC-01 passo 5 mostra "Passo 5 de 5 · Revisão"', true)
+  check('062 AC-01 revisão mostra "Foto do documento enviada" (cadastro com a foto)', await page.getByText('Foto do documento enviada', { exact: true }).isVisible())
   check('058 AC-01 revisão mostra a nota "A validação é feita por pessoas reais"', await page.getByText('A validação é feita por pessoas reais.', { exact: true }).isVisible())
   const send = button(page, 'Enviar para validação')
   check('058 AC-01 revisão mostra o botão "Enviar para validação"', await send.isVisible())
@@ -380,6 +392,59 @@ async function desktopFlow(browser, provider, adminToken) {
   await shot057(page, 'horarios-passo4-desktop')
   await next.click()
   await page.getByText('Passo 5 de 5 · Revisão', { exact: true }).waitFor({ timeout: 20000 })
+
+  // 062 AC-01: sem a foto do documento, o envio não avança e diz o que falta.
+  const providerIdEarly = await providerIdOf(provider.email)
+  check('062 AC-01 revisão mostra que falta a foto do RG ou da CNH', await page.getByText('Falta a foto do RG ou da CNH.', { exact: true }).isVisible())
+  await button(page, 'Enviar para validação').click()
+  const missing = page.getByRole('alert').filter({ hasText: IDENTITY_MISSING })
+  await missing.first().waitFor({ timeout: 10000 }).catch(() => {})
+  check('062 AC-01 "Enviar para validação" sem a foto não avança e diz o que falta', await missing.count() === 1 && await page.getByRole('heading', { name: 'Cadastro enviado!' }).count() === 0)
+  check('062 AC-01 nenhum pedido criado sem a foto', (await verificationRows(adminToken, providerIdEarly)).length === 0)
+  check('062 AC-03 sem fotos na galeria (D12)', (await pool.query('SELECT count(*)::int AS n FROM provider_gallery_photos WHERE provider_id = $1', [providerIdEarly])).rows[0].n === 0)
+  await shot062(page, 'revisao-sem-documento-1440')
+  for (const [width, label] of [[390, '390'], [320, '320']]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.getByTestId('setup-review-missing-identity').scrollIntoViewIfNeeded()
+    check(`062 AC-ui revisão sem a foto em ${label} sem rolagem horizontal`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    await shot062(page, `revisao-sem-documento-${label}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // A foto entra pelo cadastro (passo 1), como anexo do cadastro.
+  await page.getByRole('button', { name: 'Editar cadastro', exact: true }).click()
+  const identityField = page.getByTestId('identity-document-field').filter({ visible: true }).first()
+  await identityField.waitFor({ timeout: 20000 })
+  const certifications = page.getByRole('textbox', { name: 'Certificações ou formação', exact: true })
+  check('062 AC-02 "Certificações ou formação" sem marca de obrigatório e com "Opcional."', await certifications.count() === 1 && await page.getByText('Opcional.', { exact: true }).filter({ visible: true }).count() >= 1 && await page.getByText('Certificações ou formação *', { exact: true }).count() === 0)
+  const pickIdentity = async (files) => {
+    const chooser = page.waitForEvent('filechooser')
+    await identityField.getByRole('button', { name: /foto do documento/ }).click()
+    await (await chooser).setFiles(files)
+  }
+  await pickIdentity([{ name: 'rg.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') }])
+  await page.getByText('rg.pdf: a foto do documento deve ser JPG ou PNG.', { exact: true }).waitFor({ timeout: 10000 }).catch(() => {})
+  check('062 AC-01 foto do documento em PDF é recusada com mensagem', await page.getByText('rg.pdf: a foto do documento deve ser JPG ou PNG.', { exact: true }).isVisible())
+  await pickIdentity([{ name: 'cnh-frente.png', mimeType: 'image/png', buffer: identityPng }])
+  await identityField.getByText('cnh-frente.png', { exact: true }).waitFor({ timeout: 10000 })
+  check('062 AC-01 a foto escolhida aparece no campo com "Trocar foto do documento"', await identityField.getByRole('button', { name: 'Trocar foto do documento' }).count() === 1)
+  await identityField.scrollIntoViewIfNeeded()
+  await shot062(page, 'cadastro-foto-documento-1440')
+  for (const [width, label] of [[390, '390'], [320, '320']]) {
+    await page.setViewportSize({ width, height: 844 })
+    await identityField.scrollIntoViewIfNeeded()
+    check(`062 AC-ui campo da foto do documento em ${label} sem rolagem horizontal`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    await shot062(page, `cadastro-foto-documento-${label}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const visibleContinue = () => button(page, 'Continuar').filter({ visible: true }).last()
+  await visibleContinue().click()
+  // Aberto pelo "Editar" da revisão, "Continuar" salva e volta à revisão.
+  await page.getByText('Passo 5 de 5 · Revisão', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 20000 })
+  const storedIdentity = await pool.query("SELECT name FROM provider_registration_attachments WHERE provider_id = $1 AND kind = 'identity_document'", [providerIdEarly])
+  check('062 AC-01 a foto é guardada como anexo do cadastro', storedIdentity.rows.length === 1 && storedIdentity.rows[0].name === 'cnh-frente.png')
+  await page.getByText('Foto do documento enviada', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10000 }).catch(() => {})
+  check('062 AC-01 revisão volta mostrando "Foto do documento enviada"', await page.getByText('Foto do documento enviada', { exact: true }).filter({ visible: true }).count() === 1)
   check('058 AC-ui desktop: revisão com nota e botão, sem rolagem horizontal', await page.getByText('A validação é feita por pessoas reais.', { exact: true }).isVisible() && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await page.getByTestId('validation-note').scrollIntoViewIfNeeded()
   await shot(page, 'revisao-enviar-desktop')
@@ -425,7 +490,7 @@ let browser
 try {
   const adminToken = await login('admin@email.com', 'admin')
   const mobile = await createProvider(accounts[0], 1)
-  const desktop = await createProvider(accounts[1], 2)
+  const desktop = await createProvider(accounts[1], 2, { identity: false })
   browser = await launchBrowser()
   await mobileFlow(browser, mobile, adminToken)
   await desktopFlow(browser, desktop, adminToken)

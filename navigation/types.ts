@@ -112,4 +112,12 @@ export type ProviderServicesStackParamList = ProviderEditionStackParamList & {
 export type AdminTabParamList = {
     /** 061: Início do admin (atalhos; o 068 acrescenta as métricas). */
     AdminHomeTab: undefined
+    /** 062: Cadastros (fila de validação). */
+    AdminVerificationsTab: NavigatorScreenParams<AdminVerificationsStackParamList> | undefined
+}
+
+/** 062: fila de validação de cadastros e detalhe do pedido. */
+export type AdminVerificationsStackParamList = {
+    AdminVerifications: undefined
+    AdminVerificationDetail: { requestId: string }
 }

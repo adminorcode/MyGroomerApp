@@ -48,6 +48,16 @@ export const adminSections: AdminSection[] = [
         showOnHome: false,
     },
     // Próximos tickets do épico: acrescente a sua entrada abaixo desta linha.
+    // 062 — Cadastros (fila de validação).
+    {
+        key: 'AdminVerificationsTab',
+        label: 'Cadastros',
+        description: 'Revise documentos e fotos e aprove ou devolva cadastros',
+        icon: 'badge-check',
+        getComponent: () => require('./AdminVerificationsStackNavigator').default,
+        linking: { path: 'cadastros', screens: { AdminVerifications: '', AdminVerificationDetail: ':requestId' } },
+        testID: 'admin-section-verifications',
+    },
 ]
 
 /** Configuração de linking das seções, aninhada em `Admin: { path: 'admin' }` (`navigation/index.tsx`). */
