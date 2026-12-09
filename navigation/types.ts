@@ -112,6 +112,8 @@ export type ProviderServicesStackParamList = ProviderEditionStackParamList & {
 export type AdminTabParamList = {
     /** 061: Início do admin (atalhos; o 068 acrescenta as métricas). */
     AdminHomeTab: undefined
+    /** 063: catálogo (tipos de profissional, categorias e serviços). */
+    AdminCatalogTab: undefined
     /** 065: Usuários (busca, detalhe, suspender e reativar). */
     AdminUsersTab: NavigatorScreenParams<AdminUsersStackParamList> | undefined
 }
