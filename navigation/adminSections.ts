@@ -58,6 +58,36 @@ export const adminSections: AdminSection[] = [
         linking: { path: 'cadastros', screens: { AdminVerifications: '', AdminVerificationDetail: ':requestId' } },
         testID: 'admin-section-verifications',
     },
+    // 064 — Atendimentos (só leitura, D10).
+    {
+        key: 'AdminBookingsTab',
+        label: 'Atendimentos',
+        description: 'Consulte pedidos por status, período ou nome',
+        icon: 'calendar-days',
+        getComponent: () => require('./AdminBookingsStackNavigator').default,
+        linking: { path: 'atendimentos', screens: { AdminBookings: '', AdminBookingDetail: ':bookingId' } },
+        testID: 'admin-section-bookings',
+    },
+    // 063 — Catálogo.
+    {
+        key: 'AdminCatalogTab',
+        label: 'Catálogo',
+        description: 'Tipos de profissional, categorias e serviços',
+        icon: 'grid',
+        getComponent: () => require('../screens/admin/catalog/AdminCatalogScreen').default,
+        linking: 'catalogo',
+        testID: 'admin-section-catalog',
+    },
+    // 065 — Usuários.
+    {
+        key: 'AdminUsersTab',
+        label: 'Usuários',
+        description: 'Busque contas, suspenda e reative com motivo',
+        icon: 'user',
+        getComponent: () => require('./AdminUsersStackNavigator').default,
+        linking: { path: 'usuarios', screens: { AdminUsers: '', AdminUserDetail: ':userId' } },
+        testID: 'admin-section-users',
+    },
 ]
 
 /** Configuração de linking das seções, aninhada em `Admin: { path: 'admin' }` (`navigation/index.tsx`). */
