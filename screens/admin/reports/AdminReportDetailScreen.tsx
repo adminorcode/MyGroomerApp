@@ -6,7 +6,7 @@ import AuthNotice from '../../../components/auth/AuthNotice'
 import { MGBadge, MGButton, MGCard, MGDivider, MGErrorState, MGIcon, MGIconButton, MGScreen, MGText } from '../../../design-system/components'
 import type { MGIconName } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
-import { useAuthorizedImage } from '../../../hooks/useAuthorizedImage'
+import AdminPhotoGallery from '../AdminPhotoGallery'
 import { useAdminReport } from '../../../hooks/useReports'
 import type { AdminReportsStackParamList } from '../../../navigation/types'
 import { useWideNavigation } from '../../../navigation/wideNavigation'
@@ -202,32 +202,19 @@ function StatementCard({ report }: { report: AdminReportDetail }) {
   )
 }
 
-function ReportPhoto({ reportId, photoId, index }: { reportId: string, photoId: string, index: number }) {
-  const { colors, radius } = useMGTheme()
-  const uri = useAuthorizedImage(adminReportPhotoPath(reportId, photoId))
-  return (
-    <View testID={`admin-report-photo-${index}`} style={[styles.photo, { borderRadius: radius.md, borderColor: colors.border.subtle, backgroundColor: colors.surface.canvas }]}>
-      {uri ? (
-        <Image source={{ uri }} resizeMode="contain" style={[styles.photoImage, { borderRadius: radius.md }]} accessibilityLabel={`Foto ${index + 1} da denúncia`} />
-      ) : (
-        <ActivityIndicator accessibilityLabel={`Carregando foto ${index + 1}`} color={colors.action.primary} />
-      )}
-    </View>
-  )
-}
-
 function PhotosCard({ report }: { report: AdminReportDetail }) {
-  const { space } = useMGTheme()
   return (
     <Section title="Fotos" icon="image" testID="admin-report-photos">
       {report.photos.length === 0 ? <Muted testID="admin-report-photos-empty">Nenhuma foto enviada.</Muted> : (
-        <View role="list" aria-label="Fotos da denúncia" style={[styles.wrap, { gap: space[3] }]}>
-          {report.photos.map((photo, index) => (
-            <View key={photo.id} role="listitem">
-              <ReportPhoto reportId={report.id} photoId={photo.id} index={index} />
-            </View>
-          ))}
-        </View>
+        // 072: miniaturas abrem a galeria em tela cheia.
+        <AdminPhotoGallery
+          paths={report.photos.map(photo => adminReportPhotoPath(report.id, photo.id))}
+          title="Fotos da denúncia"
+          photoLabel={index => `Foto ${index + 1} da denúncia`}
+          thumbTestID="admin-report-photo"
+          viewerTestID="admin-report-photo-viewer"
+          size={160}
+        />
       )}
     </Section>
   )

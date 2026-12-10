@@ -195,8 +195,17 @@ try {
   }
   const openCount = groomerDetail.open_bookings.length
   check('AC-04 pedidos abertos listados no detalhe', openCount > 0
-    ? await page.getByTestId('admin-user-open-bookings').getByRole('listitem').count() >= openCount
+    // 072: no computador os pedidos abertos são uma tabela (linhas, sem contar o cabeçalho).
+    ? await page.getByTestId('admin-user-open-bookings').locator('[role="listitem"], [role="row"][aria-label]').count() >= openCount
     : await page.getByTestId('admin-user-open-empty').isVisible(), `abertos ${openCount}`)
+  check('072 ficha em duas colunas no computador: situação à direita dos dados', await (async () => {
+    const contact = await page.getByTestId('admin-user-contact').boundingBox()
+    const situation = await page.getByTestId('admin-user-situation').boundingBox()
+    return contact && situation && situation.x > contact.x + contact.width - 1 && Math.abs(situation.y - contact.y) < 40
+  })())
+  check('072 números do topo: atendimentos e pedidos abertos', await page.getByTestId('admin-user-count-total').isVisible()
+    && (await page.getByTestId('admin-user-count-open').innerText()).includes(String(openCount)))
+  await shot(page, 'usuario-detalhe-1440')
   check('AC-07 histórico vazio antes da ação', await page.getByTestId('admin-user-history-empty').isVisible())
   await tallShot(page, 'usuarios-detalhe-1440')
 

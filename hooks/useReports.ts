@@ -9,8 +9,10 @@ import {
   ReportDecisionResult,
   ReportStatus,
 } from '../services/reports.service'
+import type { AdminReportsFilters } from '../services/reports.service'
 
-export const adminReportsKey = (status: ReportStatus, page: number) => ['admin-reports', status, page] as const
+export const adminReportsKey = (status: ReportStatus, page: number, filters: AdminReportsFilters = {}) =>
+  ['admin-reports', status, page, filters.q?.trim() ?? '', filters.category ?? null] as const
 export const adminReportKey = (reportId: string) => ['admin-report', reportId] as const
 
 /** Denúncia de tutor ou profissional (067, AC-01, AC-02). Não guarda nada em cache: quem denuncia não acompanha. */
@@ -19,9 +21,9 @@ export const useCreateReport = () => useMutation({
 })
 
 /** Fila da equipe (AC-04), por situação. */
-export const useAdminReports = (status: ReportStatus, page = 1) => useQuery({
-  queryKey: adminReportsKey(status, page),
-  queryFn: () => listAdminReports(status, page),
+export const useAdminReports = (status: ReportStatus, page = 1, filters: AdminReportsFilters = {}) => useQuery({
+  queryKey: adminReportsKey(status, page, filters),
+  queryFn: () => listAdminReports(status, page, filters),
   placeholderData: keepPreviousData,
   retry: false,
 })

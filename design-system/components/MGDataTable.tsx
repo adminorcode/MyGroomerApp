@@ -96,7 +96,7 @@ function TableRow({ children, last, onPress, label, testID }: { children: ReactN
   const base: ViewStyle = { ...styles.row, ...styles.body, paddingHorizontal: space[2], borderBottomColor: colors.border.subtle, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }
 
   if (!onPress) {
-    return <View role="row" testID={testID} style={base}>{children}</View>
+    return <View role="row" testID={testID} aria-label={label} style={base}>{children}</View>
   }
   return (
     <Pressable

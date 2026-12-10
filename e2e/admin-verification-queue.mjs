@@ -171,6 +171,18 @@ async function desktopFlow(browser, created, adminToken) {
   check('AC-ui fila 1440 sem rolagem horizontal', await noHorizontalScroll(page))
   await shot(page, 'fila-1440')
 
+  // 072: busca por nome ou e-mail na fila.
+  await page.getByTestId('admin-verifications-search').fill(approve.email.toUpperCase())
+  await page.waitForTimeout(300)
+  const searched = await itemIds(page)
+  check('072 busca por e-mail (sem diferenciar maiúsculas) deixa só o pedido', searched.length === 1 && searched[0] === approve.requestId, searched.join(','))
+  check('072 contagem mostra o recorte', (await page.getByTestId('admin-verifications-count').innerText()).startsWith('1 de '), await page.getByTestId('admin-verifications-count').innerText())
+  await page.getByTestId('admin-verifications-search').fill('ninguém com este nome')
+  check('072 busca sem resultado mostra "Limpar filtros"', await page.getByTestId('admin-verifications-no-results').isVisible())
+  await shot(page, 'fila-busca-sem-resultado-1440')
+  await page.getByTestId('admin-verifications-no-results').getByRole('button', { name: 'Limpar filtros' }).click()
+  check('072 "Limpar filtros" traz a fila de volta', (await itemIds(page)).length === ids.length)
+
   // Detalhe do pedido A.
   await openItem(page, approve.requestId)
   // 071: no computador o pedido abre no painel ao lado, com a fila ainda visível e o item marcado.
@@ -180,8 +192,31 @@ async function desktopFlow(browser, created, adminToken) {
   check('071 computador: pedido na URL', new URL(page.url()).searchParams.get('pedido') === approve.requestId, page.url())
   const detailText = await page.getByTestId('verification-registration').innerText()
   check('AC-05 detalhe mostra os dados do cadastro, com experiência e certificações', detailText.includes(approve.email) && detailText.includes('Atendo banho e tosa em domicílio') && detailText.includes('Curso de banho e tosa (2022).') && /\d{3}\.\d{3}\.\d{3}-\d{2}/.test(detailText), detailText.slice(0, 300))
-  await page.getByTestId('verification-gallery-photo').nth(2).waitFor({ timeout: 15000 })
-  check('AC-05 detalhe mostra as 3 fotos da galeria', await page.getByTestId('verification-gallery-photo').count() === 3)
+  const thumbs = page.locator('[data-testid^="verification-gallery-photo-"]')
+  await thumbs.nth(2).locator('img').waitFor({ timeout: 15000 })
+  check('AC-05 detalhe mostra as 3 fotos da galeria', await thumbs.count() === 3)
+  // 072: a miniatura abre a galeria em tela cheia, com anterior/próxima, setas e Esc.
+  check('072 miniatura é botão com "Abrir foto 1 de 3"', (await thumbs.nth(0).getAttribute('aria-label') ?? '').includes('Abrir foto 1 de 3'))
+  await thumbs.nth(0).click()
+  const viewer = page.getByTestId('verification-gallery-viewer')
+  await viewer.waitFor({ timeout: 5000 })
+  check('072 galeria abre na foto clicada ("1 de 3")', (await page.getByTestId('verification-gallery-viewer-counter').innerText()) === '1 de 3')
+  check('072 galeria mostra a foto grande', await page.getByTestId('verification-gallery-viewer-photo').isVisible())
+  const big = await page.getByTestId('verification-gallery-viewer-photo').boundingBox()
+  check('072 foto ampliada bem maior que a miniatura', big && big.height >= 400, JSON.stringify(big))
+  check('072 "Foto anterior" desabilitado na primeira', await page.getByTestId('verification-gallery-viewer-prev').isDisabled() || await page.getByTestId('verification-gallery-viewer-prev').getAttribute('aria-disabled') === 'true')
+  await page.waitForTimeout(1000)
+  await shot(page, 'galeria-1440')
+  await page.getByTestId('verification-gallery-viewer-next').click()
+  check('072 "Próxima foto" avança para "2 de 3"', (await page.getByTestId('verification-gallery-viewer-counter').innerText()) === '2 de 3')
+  await page.keyboard.press('ArrowRight')
+  check('072 seta para a direita avança para "3 de 3"', (await page.getByTestId('verification-gallery-viewer-counter').innerText()) === '3 de 3')
+  await page.keyboard.press('ArrowLeft')
+  check('072 seta para a esquerda volta para "2 de 3"', (await page.getByTestId('verification-gallery-viewer-counter').innerText()) === '2 de 3')
+  await page.getByTestId('verification-gallery-viewer-thumb-0').click()
+  check('072 miniatura da faixa leva à foto ("1 de 3")', (await page.getByTestId('verification-gallery-viewer-counter').innerText()) === '1 de 3')
+  await page.keyboard.press('Escape')
+  check('072 Esc fecha a galeria', await viewer.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false))
   const history = await page.getByTestId('verification-history').innerText()
   check('AC-05 detalhe mostra o histórico de pedidos', history.includes('Em análise') && history.includes('Este pedido'), history)
   const documentId = (await pool.query("SELECT id FROM provider_registration_attachments WHERE provider_id = $1 AND kind = 'identity_document'", [approve.providerId])).rows[0].id
@@ -253,6 +288,17 @@ async function desktopFlow(browser, created, adminToken) {
   await page.getByTestId('admin-verifications').filter({ visible: true }).first().waitFor()
   await page.waitForTimeout(500)
   check('AC-08 o pedido devolvido sai da fila', !(await itemIds(page)).includes(giveBack.requestId))
+
+  // 072: filtro de situação mostra aprovados e devolvidos.
+  await page.getByTestId('admin-verifications-status-approved').click()
+  await page.getByTestId(`verification-item-${approve.requestId}`).waitFor({ timeout: 10000 })
+  check('072 "Aprovados" lista o pedido aprovado, com a situação', (await page.getByTestId(`verification-item-${approve.requestId}`).innerText()).includes('Aprovado'))
+  await shot(page, 'filtro-aprovados-1440')
+  await page.getByTestId('admin-verifications-status-changes_requested').click()
+  await page.getByTestId(`verification-item-${giveBack.requestId}`).waitFor({ timeout: 10000 })
+  check('072 "Devolvidos" lista o pedido devolvido', (await page.getByTestId(`verification-item-${giveBack.requestId}`).innerText()).includes('Devolvido'))
+  await page.getByTestId('admin-verifications-status-pending').click()
+  await page.waitForTimeout(500)
 
   // AC-09: outra pessoa decide enquanto o detalhe está aberto.
   await openItem(page, race.requestId)
