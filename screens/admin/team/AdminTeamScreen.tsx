@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native'
 import AuthNotice from '../../../components/auth/AuthNotice'
-import { MGBadge, MGButton, MGCard, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText, MGTextField } from '../../../design-system/components'
+import { MGBadge, MGButton, MGCard, MGEmptyState, MGErrorState, MGFilterBar, MGFilterBarItem, MGFilterChips, MGIcon, MGScreen, MGText, MGTextField } from '../../../design-system/components'
+import type { MGFilterChipOption } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { useAdminTeam, useCancelInvite, useCreateInvite, useResendInvite } from '../../../hooks/useAdminInvites'
 import { useDesktopLayout, useWideNavigation } from '../../../navigation/wideNavigation'
@@ -20,6 +21,15 @@ import {
 } from './teamModel'
 
 type Notice = { tone: 'success' | 'error', text: string }
+type Show = 'admins' | 'invites' | null
+
+const SHOW_OPTIONS: MGFilterChipOption<Show>[] = [
+  { value: null, label: 'Todos', accessibilityLabel: 'Admins e convites' },
+  { value: 'admins', label: 'Admins ativos' },
+  { value: 'invites', label: 'Convites pendentes' },
+]
+const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+const matches = (term: string, ...fields: (string | null)[]) => !term || fields.some(field => field && normalize(field).includes(term))
 
 /**
  * Seção Equipe (070): admins ativos, convites pendentes, convidar, reenviar e cancelar.
@@ -35,6 +45,14 @@ export default function AdminTeamScreen() {
   const cancel = useCancelInvite()
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  // 072: busca por nome ou e-mail e filtro entre admins e convites.
+  const [search, setSearch] = useState('')
+  const [show, setShow] = useState<Show>(null)
+  const term = normalize(search)
+  const invites = useMemo(() => (team.data?.invites ?? []).filter(invite => matches(term, invite.name, invite.email)), [team.data, term])
+  const admins = useMemo(() => (team.data?.admins ?? []).filter(admin => matches(term, admin.name, admin.email)), [team.data, term])
+  const filtering = Boolean(term || show)
+  const clearFilters = () => { setSearch(''); setShow(null) }
 
   const onResend = (invite: PendingAdminInvite) => {
     setNotice(null)
@@ -92,15 +110,43 @@ export default function AdminTeamScreen() {
         </MGCard>
       ) : team.data ? (
         <>
+          <MGFilterBar
+            label="Filtrar equipe"
+            testID="admin-team-filters"
+            trailing={filtering ? <MGButton testID="admin-team-clear" label="Limpar filtros" variant="tertiary" size="sm" fullWidth={false} onPress={clearFilters} /> : undefined}
+          >
+            <MGFilterBarItem width={desktop ? 320 : 'grow'}>
+              <MGTextField
+                testID="admin-team-search"
+                label="Buscar por nome ou e-mail"
+                placeholder="Ex.: Ana ou ana@email.com"
+                icon="search"
+                value={search}
+                onChangeText={setSearch}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={120}
+                returnKeyType="search"
+                compact={desktop}
+              />
+            </MGFilterBarItem>
+            <MGFilterBarItem width={desktop ? 'auto' : 'grow'}>
+              <MGFilterChips label="Mostrar" options={SHOW_OPTIONS} value={show} onChange={setShow} testIDPrefix="admin-team-show" />
+            </MGFilterBarItem>
+          </MGFilterBar>
+
+          {show === 'admins' ? null : (
           <View style={{ gap: space[3] }}>
-            <SectionTitle title="Convites pendentes" count={team.data.invites.length} />
-            {team.data.invites.length === 0 ? (
+            <SectionTitle title="Convites pendentes" count={invites.length} />
+            {invites.length === 0 ? (
               <MGCard testID="admin-team-invites-empty">
-                <MGEmptyState title="Nenhum convite pendente" description="Os convites enviados aparecem aqui até a pessoa aceitar ou o convite ser cancelado." />
+                {term && team.data.invites.length > 0
+                  ? <MGEmptyState title="Nenhum convite com esta busca" description="Confira o nome ou o e-mail." />
+                  : <MGEmptyState title="Nenhum convite pendente" description="Os convites enviados aparecem aqui até a pessoa aceitar ou o convite ser cancelado." />}
               </MGCard>
             ) : (
               <View role="list" aria-label="Convites pendentes" style={{ gap: space[3] }}>
-                {team.data.invites.map(invite => (
+                {invites.map(invite => (
                   <View key={invite.id} role="listitem">
                     <InviteItem
                       inline={desktop}
@@ -118,15 +164,20 @@ export default function AdminTeamScreen() {
             )}
           </View>
 
+          )}
+
+          {show === 'invites' ? null : (
           <View style={{ gap: space[3] }}>
-            <SectionTitle title="Admins ativos" count={team.data.admins.length} />
-            {team.data.admins.length === 0 ? (
+            <SectionTitle title="Admins ativos" count={admins.length} />
+            {admins.length === 0 ? (
               <MGCard testID="admin-team-admins-empty">
-                <MGEmptyState title="Nenhum admin ativo" description="O primeiro admin entra pelo convite enviado ao e-mail configurado na API." />
+                {term && team.data.admins.length > 0
+                  ? <MGEmptyState title="Nenhum admin com esta busca" description="Confira o nome ou o e-mail." />
+                  : <MGEmptyState title="Nenhum admin ativo" description="O primeiro admin entra pelo convite enviado ao e-mail configurado na API." />}
               </MGCard>
             ) : (
               <View role="list" aria-label="Admins ativos" style={{ gap: space[3] }}>
-                {team.data.admins.map(admin => (
+                {admins.map(admin => (
                   <View key={admin.id} role="listitem">
                     <AdminItem admin={admin} />
                   </View>
@@ -140,6 +191,7 @@ export default function AdminTeamScreen() {
               </MGText>
             </View>
           </View>
+          )}
         </>
       ) : null}
       </View>

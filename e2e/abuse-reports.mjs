@@ -163,7 +163,8 @@ try {
     await loginAdmin(page)
     check('AC-04 menu do admin tem a seção Denúncias', await page.getByTestId('admin-section-reports-nav').filter({ visible: true }).first().isVisible())
     await gateRoute(page, '**/api/v1/admin/reports?**', { delayMs: 2500 })
-    await openReports(page)
+    // O Início já busca as denúncias abertas: abre a seção pela URL, com o cache vazio.
+    await page.goto(`${new URL(page.url()).origin}/admin/denuncias`)
     await page.getByTestId('admin-reports-loading').waitFor({ timeout: 10000 })
     check('AC-ui carregando: indicador enquanto a fila responde', await page.getByTestId('admin-reports-loading').isVisible())
     await shot(page, 'equipe-carregando-1440')
@@ -386,6 +387,24 @@ try {
       && await top.getByText(/^Enviada em /).isVisible())
     await shot(page, 'equipe-fila-1440')
 
+    // 072: categoria e busca por nome, na API; as abas contam o recorte.
+    const resultIds = () => list.locator('[data-testid^="admin-reports-result-"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-testid')))
+    await page.getByTestId('admin-reports-category-mistreatment').click()
+    await page.getByTestId('admin-reports-tab-open').getByText('Abertas (1)').waitFor({ timeout: 10000 })
+    check('072 categoria "Maus-tratos" deixa só a denúncia de maus-tratos', JSON.stringify(await resultIds()) === JSON.stringify([`admin-reports-result-${bookingReport.id}`]), JSON.stringify(await resultIds()))
+    await page.getByTestId('admin-reports-category-all').click()
+    await page.getByTestId('admin-reports-tab-open').getByText('Abertas (2)').waitFor({ timeout: 10000 })
+    await page.getByTestId('admin-reports-search').fill('ninguém com este nome')
+    const noResults = await page.getByTestId('admin-reports-no-results').waitFor({ timeout: 10000 }).then(() => true, () => false)
+    check('072 busca sem resultado mostra "Limpar filtros" e a aba com 0', noResults && await page.getByTestId('admin-reports-tab-open').getByText('Abertas (0)').isVisible())
+    await shot(page, 'denuncias-busca-sem-resultado-1440')
+    await page.getByTestId('admin-reports-search').fill('tutor de')
+    await page.getByTestId('admin-reports-tab-open').getByText('Abertas (2)').waitFor({ timeout: 10000 })
+    check('072 busca pelo nome de quem denunciou encontra as duas', (await resultIds()).length === 2)
+    await page.getByTestId('admin-reports-clear').click()
+    await page.getByTestId('admin-reports-tab-open').getByText('Abertas (2)').waitFor({ timeout: 10000 })
+    check('072 "Limpar filtros" limpa a busca', await page.getByTestId('admin-reports-search').inputValue() === '')
+
     await top.click()
     await page.getByTestId('admin-report-decision').waitFor({ timeout: 15000 })
     check('AC-05 detalhe: relato completo', await page.getByTestId('admin-report-description').innerText() === BOOKING_TEXT)
@@ -399,6 +418,15 @@ try {
       return img ? img.complete && img.naturalWidth > 0 : getComputedStyle(node).backgroundImage.startsWith('url(')
     })
     check('AC-05 detalhe: foto carregada pelo cliente autenticado', loaded)
+    // 072: a foto abre a galeria em tela cheia.
+    await page.getByTestId('admin-report-photo-0').click()
+    await page.getByTestId('admin-report-photo-viewer').waitFor({ timeout: 5000 })
+    check('072 foto da denúncia abre a galeria ("1 de 1")', await page.getByTestId('admin-report-photo-viewer-counter').innerText() === '1 de 1'
+      && await page.getByTestId('admin-report-photo-viewer-photo').isVisible())
+    await page.waitForTimeout(1000)
+    await shot(page, 'denuncia-galeria-1440')
+    await page.getByTestId('admin-report-photo-viewer-close').click()
+    check('072 "Fechar galeria" fecha', await page.getByTestId('admin-report-photo-viewer').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false))
     check('AC-06 detalhe: sem ação para editar ou apagar o relato', await page.getByRole('button', { name: /Editar|Apagar|Excluir/ }).count() === 0)
     await tallShot(page, 'equipe-detalhe-1440', 2600)
 

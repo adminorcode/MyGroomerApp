@@ -78,8 +78,8 @@ async function confirmDialog(page, action, accept) {
 }
 
 async function inviteByForm(page, name, email) {
-  await page.getByRole('textbox', { name: 'Nome' }).fill(name)
-  await page.getByRole('textbox', { name: 'E-mail' }).fill(email)
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill(name)
+  await page.getByRole('textbox', { name: 'E-mail', exact: true }).fill(email)
   await page.getByTestId('admin-invite-submit').click()
 }
 
@@ -98,7 +98,7 @@ try {
     await page.getByTestId('admin-section-team-nav').filter({ visible: true }).first().click()
     await page.getByTestId('admin-team-loading').waitFor({ timeout: 10000 })
     check('AC-ui carregando: indicador na área da lista', await page.getByTestId('admin-team-loading').isVisible())
-    check('AC-ui carregando: formulário de convite já editável', await page.getByRole('textbox', { name: 'E-mail' }).isEditable())
+    check('AC-ui carregando: formulário de convite já editável', await page.getByRole('textbox', { name: 'E-mail', exact: true }).isEditable())
     await shot(page, 'equipe-carregando-1440')
     await page.unroute('**/api/v1/admin/invites')
     await page.reload()
@@ -134,14 +134,14 @@ try {
   page.on('request', request => {
     if (request.method() === 'POST' && /\/api\/v1\/admin\/invites$/.test(request.url())) invitePosts += 1
   })
-  const emailField = page.getByRole('textbox', { name: 'E-mail' })
+  const emailField = page.getByRole('textbox', { name: 'E-mail', exact: true })
   await emailField.pressSequentially(' Ana @Email.com ')
   check('AC-mascara e-mail mascarado na digitação (sem espaços, minúsculas)', await emailField.inputValue() === 'ana@email.com', await emailField.inputValue())
   await emailField.fill('')
   await page.getByTestId('admin-invite-submit').click()
   check('AC-mascara nome vazio: erro no campo', await page.getByText('Informe o nome.', { exact: true }).isVisible())
   check('AC-mascara e-mail vazio: erro no campo', await page.getByText('Informe o e-mail.', { exact: true }).isVisible())
-  await page.getByRole('textbox', { name: 'Nome' }).fill('Pessoa Convidada')
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Pessoa Convidada')
   await emailField.pressSequentially('ana@email')
   check('AC-mascara e-mail incompleto: erro no campo na digitação', await page.getByText('Informe um e-mail válido.', { exact: true }).isVisible())
   const errorColor = await page.getByText('Informe um e-mail válido.', { exact: true }).evaluate(el => getComputedStyle(el).color)
@@ -178,11 +178,24 @@ try {
   check('AC-05 link obtido do registro local do e-mail', /\/convite\/[0-9a-f]{64}$/.test(firstLink ?? ''), firstLink)
   await tallShot(page, 'equipe-1440')
 
+  // 072: busca por nome ou e-mail e filtro entre admins e convites.
+  await page.getByTestId('admin-team-search').fill(emails.main.toUpperCase())
+  check('072 busca por e-mail deixa o convite e esconde o admin', await pendingList.getByText(emails.main, { exact: true }).isVisible()
+    && await page.getByTestId('admin-team-admins-empty').getByText('Nenhum admin com esta busca').isVisible())
+  await page.getByTestId('admin-team-search').fill('')
+  await page.getByTestId('admin-team-show-admins').click()
+  check('072 "Admins ativos" esconde os convites', await pendingList.count() === 0 && await page.getByRole('list', { name: 'Admins ativos' }).getByText(fixtures.admin.email, { exact: true }).isVisible())
+  await page.getByTestId('admin-team-show-invites').click()
+  check('072 "Convites pendentes" esconde os admins', await page.getByRole('list', { name: 'Admins ativos' }).count() === 0 && await pendingList.isVisible())
+  await shot(page, 'equipe-filtro-convites-1440')
+  await page.getByTestId('admin-team-clear').click()
+  check('072 "Limpar filtros" mostra as duas listas', await pendingList.isVisible() && await page.getByRole('list', { name: 'Admins ativos' }).isVisible())
+
   // Convite pendente repetido: aviso no campo.
   await inviteByForm(page, 'Outra Pessoa', emails.main)
   await page.getByText('Já existe um convite pendente para este e-mail. Use "Reenviar" na lista.', { exact: true }).waitFor({ timeout: 10000 })
   check('AC-01 convite pendente repetido: aviso no campo', true)
-  await page.getByRole('textbox', { name: 'Nome' }).fill('')
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('')
   await emailField.fill('')
 
   // AC-04: reenviar invalida o link anterior.

@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
-import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MGBadge, MGButton, MGCard, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGText } from '../../../design-system/components'
+import { MGBadge, MGButton, MGCard, MGDataTable, MGEmptyState, MGErrorState, MGFilterBar, MGFilterBarItem, MGFilterChips, MGIcon, MGScreen, MGText, MGTextField } from '../../../design-system/components'
+import type { MGDataTableColumn, MGFilterChipOption } from '../../../design-system/components'
+import { isFocusVisible } from '../../../design-system/theme/focusVisible'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
-import { useWideNavigation } from '../../../navigation/wideNavigation'
+import { useDesktopLayout, useWideNavigation } from '../../../navigation/wideNavigation'
 import {
     CatalogError,
     CatalogInput,
@@ -24,6 +26,13 @@ const TOGGLE_MIN_WIDTH = 104
 const catalogKey = (kind: CatalogKind) => ['admin-catalog', kind] as const
 
 type Notice = { tone: 'success' | 'error', text: string }
+type Situation = 'active' | 'inactive' | null
+/** Filtro de categoria dos serviços: id, "sem categoria" ou todas. */
+const NO_CATEGORY = '__none__'
+const TAB_LABEL: Record<CatalogKind, string> = { types: 'Tipos de profissional', categories: 'Categorias', services: 'Serviços' }
+// Celular: as três abas cabem numa linha (320 px).
+const TAB_SHORT: Record<CatalogKind, string> = { types: 'Tipos', categories: 'Categorias', services: 'Serviços' }
+const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 type SheetState = { kind: CatalogKind, item: CatalogItem | null }
 type DialogState = { kind: CatalogKind, item: CatalogItem, mode: 'deactivate' | 'delete' | 'inUse', reason?: string }
 
@@ -33,10 +42,14 @@ type DialogState = { kind: CatalogKind, item: CatalogItem, mode: 'deactivate' | 
  * criar e renomear (AC-02); ativar e desativar com confirmação (AC-03); excluir só sem uso (AC-04).
  */
 export default function AdminCatalogScreen() {
-    const { space } = useMGTheme()
+    const { colors, space } = useMGTheme()
     const wide = useWideNavigation()
-    // 071: em telas largas as três listas ficam lado a lado, com linhas compactas.
-    const columns = useWindowDimensions().width >= 1360
+    const desktop = useDesktopLayout()
+    // 072: uma lista por vez (abas), com busca e filtros, como as outras telas do painel.
+    const [tab, setTab] = useState<CatalogKind>('types')
+    const [search, setSearch] = useState('')
+    const [situation, setSituation] = useState<Situation>(null)
+    const [category, setCategory] = useState<string | null>(null)
     const queryClient = useQueryClient()
     const queries = {
         types: useQuery({ queryKey: catalogKey('types'), queryFn: () => listCatalog('types'), retry: false }),
@@ -187,36 +200,162 @@ export default function AdminCatalogScreen() {
             }
     })()
 
+    const query = queries[tab]
+    const copy = catalogCopy[tab]
+    const items = query.data
+    const term = normalize(search)
+    const filtered = useMemo(() => (items ?? []).filter(item => {
+        if (term && !normalize(item.name).includes(term) && !(tab === 'services' && item.category_name && normalize(item.category_name).includes(term))) return false
+        if (situation === 'active' && !item.is_active) return false
+        if (situation === 'inactive' && item.is_active) return false
+        if (tab === 'services' && category) {
+            if (category === NO_CATEGORY ? item.category_id : item.category_id !== category) return false
+        }
+        return true
+    }), [items, term, situation, category, tab])
+    const filtering = Boolean(term || situation || (tab === 'services' && category))
+    const clearFilters = () => { setSearch(''); setSituation(null); setCategory(null) }
+    const categoryOptions: MGFilterChipOption<string | null>[] = [
+        { value: null, label: 'Todas', accessibilityLabel: 'Todas as categorias' },
+        ...(queries.categories.data ?? []).map(item => ({ value: item.id, label: item.name })),
+        { value: NO_CATEGORY, label: 'Sem categoria' },
+    ]
+    const situationOptions: MGFilterChipOption<Situation>[] = [
+        { value: null, label: copy.feminine ? 'Todas' : 'Todos', accessibilityLabel: 'Todas as situações' },
+        { value: 'active', label: copy.feminine ? 'Ativas' : 'Ativos' },
+        { value: 'inactive', label: copy.feminine ? 'Inativas' : 'Inativos' },
+    ]
+    const handlers = {
+        onEdit: (item: CatalogItem) => openSheet(tab, item),
+        onToggle: (item: CatalogItem) => (item.is_active ? openDialog({ kind: tab, item, mode: 'deactivate' }) : activate(tab, item)),
+        onDelete: (item: CatalogItem) => openDialog({ kind: tab, item, mode: 'delete' }),
+    }
+    const notice = notices[tab]
+    const headingId = `${copy.testID}-heading`
+
     return (
-        <MGScreen width="wide" scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: columns ? space[6] : space[8] }}>
-            <View testID="admin-catalog" style={{ gap: space[1] }}>
-                <MGText variant="heading" accessibilityRole="header">Catálogo</MGText>
-                <MGText variant="body" color="secondary">
-                    Tipos de profissional, categorias e serviços que tutores e profissionais veem no app.
-                </MGText>
+        <MGScreen width="wide" scrollable contentStyle={{ paddingTop: wide ? space[6] : space[5], gap: space[5] }}>
+            <View style={[desktop ? styles.pageHeader : null, { gap: space[3] }]}>
+                <View testID="admin-catalog" style={[styles.flex, { gap: space[1] }]}>
+                    <MGText variant="heading" accessibilityRole="header">Catálogo</MGText>
+                    <MGText variant="body" color="secondary">
+                        Tipos de profissional, categorias e serviços que tutores e profissionais veem no app.
+                    </MGText>
+                </View>
             </View>
 
-            <View style={columns ? [styles.columns, { gap: space[5] }] : { gap: space[8] }}>
-            {KINDS.map(kind => (
-                <View key={kind} style={columns ? styles.column : undefined}>
-                <CatalogSection
-                    copy={catalogCopy[kind]}
-                    wide={wide}
-                    compact={columns}
-                    items={queries[kind].data}
-                    loading={queries[kind].isLoading}
-                    failed={queries[kind].isError}
-                    onRetry={() => queries[kind].refetch()}
-                    notice={notices[kind]}
-                    busyId={rowBusy}
-                    onCreate={() => openSheet(kind, null)}
-                    onEdit={item => openSheet(kind, item)}
-                    onActivate={item => activate(kind, item)}
-                    onDeactivate={item => openDialog({ kind, item, mode: 'deactivate' })}
-                    onDelete={item => openDialog({ kind, item, mode: 'delete' })}
-                />
+            <CatalogTabs
+                short={!desktop}
+                active={tab}
+                counts={{ types: queries.types.data?.length, categories: queries.categories.data?.length, services: queries.services.data?.length }}
+                onChange={kind => { setTab(kind); setCategory(null) }}
+            />
+
+            <View testID={copy.testID} role="tabpanel" aria-labelledby={`admin-catalog-tab-${tab}`} style={{ gap: space[4] }}>
+                {/* 072: a aba já nomeia a lista; aqui ficam a contagem e o botão de criar. */}
+                <View style={[styles.header, { gap: space[3] }]}>
+                    <View style={[styles.flex, { gap: space[0.5] }]}>
+                        <MGText variant="title" accessibilityRole="header" nativeID={headingId}>{copy.title}</MGText>
+                        {items && items.length > 0 ? (
+                            <MGText variant="bodySmall" color="secondary" testID={`${copy.testID}-count`} accessibilityLiveRegion="polite">
+                                {filtering ? `${filtered.length} de ${items.length} · ` : ''}{countLabel(copy, items)}
+                            </MGText>
+                        ) : null}
+                    </View>
+                    <MGButton
+                        testID={`${copy.testID}-new`}
+                        label={copy.newLabel}
+                        variant="primary"
+                        size="sm"
+                        fullWidth={false}
+                        disabled={query.isLoading || query.isError}
+                        iconLeft={<MGIcon name="plus" size={16} color={query.isLoading || query.isError ? colors.state.disabledText : colors.text.inverse} />}
+                        onPress={() => openSheet(tab, null)}
+                    />
                 </View>
-            ))}
+
+                {items && items.length > 0 ? (
+                    <MGFilterBar
+                        label={`Filtrar ${copy.title.toLowerCase()}`}
+                        testID="admin-catalog-filters"
+                        trailing={filtering ? <MGButton testID="admin-catalog-clear" label="Limpar filtros" variant="tertiary" size="sm" fullWidth={false} onPress={clearFilters} /> : undefined}
+                    >
+                        <MGFilterBarItem width={desktop ? 320 : 'grow'}>
+                            <MGTextField
+                                testID="admin-catalog-search"
+                                label={tab === 'services' ? 'Buscar por nome ou categoria' : 'Buscar por nome'}
+                                placeholder={tab === 'types' ? 'Ex.: Groomer' : tab === 'categories' ? 'Ex.: Banho e Tosa' : 'Ex.: Banho'}
+                                icon="search"
+                                value={search}
+                                onChangeText={setSearch}
+                                autoCorrect={false}
+                                maxLength={80}
+                                returnKeyType="search"
+                                compact={desktop}
+                            />
+                        </MGFilterBarItem>
+                        <MGFilterBarItem width={desktop ? 'auto' : 'grow'}>
+                            <MGFilterChips label="Situação" options={situationOptions} value={situation} onChange={setSituation} testIDPrefix="admin-catalog-status" />
+                        </MGFilterBarItem>
+                        {tab === 'services' ? (
+                            <MGFilterBarItem width={desktop ? 'auto' : 'grow'}>
+                                <MGFilterChips label="Categoria" options={categoryOptions} value={category} onChange={setCategory} testIDPrefix="admin-catalog-category" />
+                            </MGFilterBarItem>
+                        ) : null}
+                    </MGFilterBar>
+                ) : null}
+
+                {notice ? <NoticeBanner testID={`${copy.testID}-notice`} notice={notice} /> : null}
+
+                {query.isLoading ? (
+                    <MGCard testID={`${copy.testID}-loading`}>
+                        <View role="progressbar" aria-label={copy.loading} style={[styles.loading, { gap: space[3] }]}>
+                            <ActivityIndicator color={colors.action.primary} />
+                            <MGText variant="bodySmall" color="secondary">{copy.loading}</MGText>
+                        </View>
+                    </MGCard>
+                ) : query.isError ? (
+                    <MGCard testID={`${copy.testID}-error`}>
+                        <MGErrorState message={copy.loadError} onRetry={() => query.refetch()} />
+                    </MGCard>
+                ) : !items || items.length === 0 ? (
+                    <MGCard testID={`${copy.testID}-empty`}>
+                        <MGEmptyState title={copy.emptyTitle} description={copy.emptyDescription} actionLabel={copy.newLabel} onAction={() => openSheet(tab, null)} />
+                    </MGCard>
+                ) : filtered.length === 0 ? (
+                    <MGCard testID={`${copy.testID}-no-results`}>
+                        <MGEmptyState
+                            title="Nada encontrado com estes filtros"
+                            description="Confira o nome ou mude a situação e a categoria."
+                            actionLabel="Limpar filtros"
+                            onAction={clearFilters}
+                        />
+                    </MGCard>
+                ) : desktop ? (
+                    <MGDataTable
+                        testID={`${copy.testID}-table`}
+                        label={copy.title}
+                        columns={catalogColumns(copy, rowBusy, handlers)}
+                        rows={filtered}
+                        rowKey={item => item.id}
+                        rowTestID={item => `${copy.testID}-row-${item.id}`}
+                        rowLabel={item => `${item.name}, ${statusLabel(copy, item).toLowerCase()}`}
+                    />
+                ) : (
+                    <View role="list" aria-labelledby={headingId} style={{ gap: space[2] }}>
+                        {filtered.map(item => (
+                            <CatalogRow
+                                key={item.id}
+                                copy={copy}
+                                item={item}
+                                busy={rowBusy === item.id}
+                                onEdit={() => handlers.onEdit(item)}
+                                onToggle={() => handlers.onToggle(item)}
+                                onDelete={() => handlers.onDelete(item)}
+                            />
+                        ))}
+                    </View>
+                )}
             </View>
 
             <CatalogItemSheet
@@ -247,136 +386,128 @@ export default function AdminCatalogScreen() {
     )
 }
 
-type SectionProps = {
-    copy: CatalogCopy
-    wide: boolean
-    compact?: boolean
-    items?: CatalogItem[]
-    loading: boolean
-    failed: boolean
-    onRetry: () => void
-    notice?: Notice
-    busyId: string | null
-    onCreate: () => void
-    onEdit: (item: CatalogItem) => void
-    onActivate: (item: CatalogItem) => void
-    onDeactivate: (item: CatalogItem) => void
-    onDelete: (item: CatalogItem) => void
+const statusLabel = (copy: CatalogCopy, item: CatalogItem) => (item.is_active ? (copy.feminine ? 'Ativa' : 'Ativo') : (copy.feminine ? 'Inativa' : 'Inativo'))
+
+function countLabel(copy: CatalogCopy, items: CatalogItem[]) {
+    const active = items.filter(item => item.is_active).length
+    const inactive = items.length - active
+    const word = (count: number, on: boolean) => {
+        const base = on ? 'ativ' : 'inativ'
+        return `${count} ${base}${copy.feminine ? 'a' : 'o'}${count === 1 ? '' : 's'}`
+    }
+    return `${word(active, true)} · ${word(inactive, false)}`
 }
 
-function CatalogSection({ copy, wide, compact = false, items, loading, failed, onRetry, notice, busyId, onCreate, onEdit, onActivate, onDeactivate, onDelete }: SectionProps) {
+/** Abas do catálogo: uma lista por vez, com a quantidade de itens de cada uma. */
+function CatalogTabs({ active, counts, onChange, short }: { active: CatalogKind, counts: Partial<Record<CatalogKind, number>>, onChange: (kind: CatalogKind) => void, short: boolean }) {
+    const { colors, space } = useMGTheme()
+    const tabs = (
+        <View role="tablist" aria-label="Listas do catálogo" style={[styles.tabs, short ? styles.tabsGrow : null, { gap: space[1], borderBottomColor: colors.border.subtle }]}>
+            {KINDS.map(kind => (
+                <CatalogTab key={kind} kind={kind} short={short} selected={kind === active} count={counts[kind]} onPress={() => onChange(kind)} />
+            ))}
+        </View>
+    )
+    // Celular estreito (320 px): as abas rolam na horizontal em vez de quebrar linha.
+    return short ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabsGrow}>{tabs}</ScrollView> : tabs
+}
+
+function CatalogTab({ kind, selected, count, onPress, short }: { kind: CatalogKind, selected: boolean, count?: number, onPress: () => void, short: boolean }) {
     const { colors, space, radius } = useMGTheme()
-    const active = items?.filter(item => item.is_active).length ?? 0
-    const inactive = (items?.length ?? 0) - active
-    const headingId = `${copy.testID}-heading`
-
+    const [focused, setFocused] = useState(false)
     return (
-        <View testID={copy.testID} style={{ gap: space[3] }}>
-            <View style={[styles.header, { gap: space[3] }]}>
-                <View style={[styles.headerText, { gap: space[0.5] }]}>
-                    <MGText variant="subheading" accessibilityRole="header" nativeID={headingId}>{copy.title}</MGText>
-                    {items && items.length > 0 ? (
-                        <MGText variant="bodySmall" color="secondary" testID={`${copy.testID}-count`}>
-                            {`${active} ${active === 1 ? (copy.feminine ? 'ativa' : 'ativo') : (copy.feminine ? 'ativas' : 'ativos')} · ${inactive} ${inactive === 1 ? (copy.feminine ? 'inativa' : 'inativo') : (copy.feminine ? 'inativas' : 'inativos')}`}
-                        </MGText>
-                    ) : null}
-                </View>
-                <MGButton
-                    testID={`${copy.testID}-new`}
-                    label={copy.newLabel}
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    disabled={loading || failed}
-                    iconLeft={<MGIcon name="plus" size={16} color={loading || failed ? colors.state.disabledText : colors.action.link} />}
-                    onPress={onCreate}
-                />
-            </View>
-
-            {notice ? (
-                <View
-                    testID={`${copy.testID}-notice`}
-                    role={notice.tone === 'error' ? 'alert' : 'status'}
-                    aria-live="polite"
-                    style={{
-                        flexDirection: 'row',
-                        alignItems: 'flex-start',
-                        gap: space[2],
-                        padding: space[3],
-                        borderRadius: radius.md,
-                        backgroundColor: notice.tone === 'error' ? colors.feedback.errorSurface : colors.feedback.successSurface,
-                    }}
-                >
-                    <MGIcon name={notice.tone === 'error' ? 'circle-alert' : 'check'} size={18} color={notice.tone === 'error' ? colors.feedback.error : colors.feedback.success} />
-                    <MGText variant="bodySmall" style={{ flex: 1, color: colors.text.primary }}>{notice.text}</MGText>
+        <Pressable
+            testID={`admin-catalog-tab-${kind}`}
+            nativeID={`admin-catalog-tab-${kind}`}
+            role="tab"
+            aria-selected={selected}
+            accessibilityState={{ selected }}
+            accessibilityLabel={count === undefined ? TAB_LABEL[kind] : `${TAB_LABEL[kind]}, ${count}`}
+            onPress={onPress}
+            onFocus={event => setFocused(isFocusVisible(event))}
+            onBlur={() => setFocused(false)}
+            style={state => [
+                styles.tab,
+                {
+                    paddingHorizontal: short ? space[2] : space[3],
+                    gap: short ? space[1] : space[2],
+                    borderBottomColor: selected ? colors.text.primary : 'transparent',
+                    backgroundColor: (state as { hovered?: boolean }).hovered && !selected ? colors.surface.canvas : 'transparent',
+                    borderTopLeftRadius: radius.sm,
+                    borderTopRightRadius: radius.sm,
+                },
+                focused ? ({ outlineWidth: 2, outlineStyle: 'solid', outlineColor: colors.focus.ring, outlineOffset: -2 } as unknown as ViewStyle) : null,
+                { cursor: 'pointer' } as unknown as ViewStyle,
+            ]}
+        >
+            <MGText variant="label" style={{ color: selected ? colors.text.primary : colors.text.secondary }} numberOfLines={1}>{short ? TAB_SHORT[kind] : TAB_LABEL[kind]}</MGText>
+            {count !== undefined ? (
+                <View style={[styles.tabCount, { backgroundColor: selected ? colors.text.primary : colors.surface.band, paddingHorizontal: space[2] }]}>
+                    <MGText variant="caption" style={{ color: selected ? colors.text.inverse : colors.text.secondary }}>{String(count)}</MGText>
                 </View>
             ) : null}
+        </Pressable>
+    )
+}
 
-            {loading ? (
-                <MGCard testID={`${copy.testID}-loading`}>
-                    <View role="progressbar" aria-label={copy.loading} style={[styles.loading, { gap: space[3] }]}>
-                        <ActivityIndicator color={colors.action.primary} />
-                        <MGText variant="bodySmall" color="secondary">{copy.loading}</MGText>
-                    </View>
-                </MGCard>
-            ) : failed ? (
-                <MGCard testID={`${copy.testID}-error`}>
-                    <MGErrorState message={copy.loadError} onRetry={onRetry} />
-                </MGCard>
-            ) : !items || items.length === 0 ? (
-                <MGCard testID={`${copy.testID}-empty`}>
-                    <MGEmptyState title={copy.emptyTitle} description={copy.emptyDescription} actionLabel={copy.newLabel} onAction={onCreate} />
-                </MGCard>
-            ) : (
-                <View role="list" aria-labelledby={headingId} style={{ gap: space[2] }}>
-                    {items.map(item => (
-                        <CatalogRow
-                            key={item.id}
-                            copy={copy}
-                            item={item}
-                            wide={wide}
-                            compact={compact}
-                            busy={busyId === item.id}
-                            onEdit={() => onEdit(item)}
-                            onToggle={() => (item.is_active ? onDeactivate(item) : onActivate(item))}
-                            onDelete={() => onDelete(item)}
-                        />
-                    ))}
-                </View>
-            )}
+function NoticeBanner({ notice, testID }: { notice: Notice, testID: string }) {
+    const { colors, space, radius } = useMGTheme()
+    return (
+        <View
+            testID={testID}
+            role={notice.tone === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            style={[styles.notice, {
+                gap: space[2],
+                padding: space[3],
+                borderRadius: radius.md,
+                backgroundColor: notice.tone === 'error' ? colors.feedback.errorSurface : colors.feedback.successSurface,
+            }]}
+        >
+            <MGIcon name={notice.tone === 'error' ? 'circle-alert' : 'check'} size={18} color={notice.tone === 'error' ? colors.feedback.error : colors.feedback.success} />
+            <MGText variant="bodySmall" style={{ flex: 1, color: colors.text.primary }}>{notice.text}</MGText>
         </View>
     )
 }
 
-type RowProps = {
-    copy: CatalogCopy
-    item: CatalogItem
-    wide: boolean
-    compact?: boolean
-    busy: boolean
-    onEdit: () => void
-    onToggle: () => void
-    onDelete: () => void
+type RowHandlers = { onEdit: (item: CatalogItem) => void, onToggle: (item: CatalogItem) => void, onDelete: (item: CatalogItem) => void }
+
+/** 072: colunas da tabela do catálogo no computador. */
+function catalogColumns(copy: CatalogCopy, busyId: string | null, handlers: RowHandlers): MGDataTableColumn<CatalogItem>[] {
+    const columns: MGDataTableColumn<CatalogItem>[] = [
+        { key: 'name', header: 'Nome', flex: 1.4, render: item => <MGText variant="label" numberOfLines={1}>{item.name}</MGText> },
+    ]
+    if (copy.kind === 'services') {
+        columns.push({
+            key: 'category', header: 'Categoria', flex: 1,
+            render: item => <MGText variant="bodySmall" color="secondary" numberOfLines={1}>{item.category_name ?? 'Sem categoria'}</MGText>,
+        })
+    }
+    columns.push(
+        { key: 'status', header: 'Situação', width: 120, render: item => <MGBadge label={statusLabel(copy, item)} tone={item.is_active ? 'success' : 'neutral'} /> },
+        {
+            key: 'actions', header: 'Ações', width: 300, align: 'right',
+            render: item => <RowActions item={item} busy={busyId === item.id} handlers={handlers} />,
+        },
+    )
+    return columns
 }
 
-function CatalogRow({ copy, item, wide, compact = false, busy, onEdit, onToggle, onDelete }: RowProps) {
+function RowActions({ item, busy, handlers, stacked = false }: { item: CatalogItem, busy: boolean, handlers: RowHandlers, stacked?: boolean }) {
     const { colors, space } = useMGTheme()
-    const status = item.is_active ? (copy.feminine ? 'Ativa' : 'Ativo') : (copy.feminine ? 'Inativa' : 'Inativo')
-    const category = copy.kind === 'services' ? (item.category_name ? `Categoria: ${item.category_name}` : 'Sem categoria') : null
-    const actions = (
+    return (
         <View style={[styles.actions, { gap: space[2] }]}>
             <MGButton
                 label="Editar"
                 accessibilityLabel={`Editar ${item.name}`}
                 variant="tertiary"
                 size="sm"
-                iconOnly={compact}
                 fullWidth={false}
                 disabled={busy}
                 iconLeft={<MGIcon name="pencil" size={16} color={busy ? colors.state.disabledText : colors.action.link} />}
-                onPress={onEdit}
+                onPress={() => handlers.onEdit(item)}
                 // Empilhado: o ícone do botão sem contorno alinha com o nome do item.
-                style={wide ? undefined : { marginLeft: -space[3] }}
+                style={stacked ? { marginLeft: -space[3] } : undefined}
             />
             <MGButton
                 label={item.is_active ? 'Desativar' : 'Ativar'}
@@ -388,7 +519,7 @@ function CatalogRow({ copy, item, wide, compact = false, busy, onEdit, onToggle,
                 // (anel preso e foco do teclado perdido). O pedido em curso aparece no indicador e em aria-busy.
                 aria-busy={busy}
                 iconLeft={busy ? <ActivityIndicator size="small" color={colors.action.link} /> : undefined}
-                onPress={busy ? undefined : onToggle}
+                onPress={busy ? undefined : () => handlers.onToggle(item)}
                 // Largura fixa: "Ativar" e "Desativar" mantêm a coluna de ações alinhada entre as linhas.
                 style={{ minWidth: TOGGLE_MIN_WIDTH }}
             />
@@ -401,53 +532,58 @@ function CatalogRow({ copy, item, wide, compact = false, busy, onEdit, onToggle,
                 fullWidth={false}
                 disabled={busy}
                 iconLeft={<MGIcon name="trash-2" size={18} color={busy ? colors.state.disabledText : colors.feedback.error} />}
-                onPress={onDelete}
+                onPress={() => handlers.onDelete(item)}
             />
         </View>
     )
+}
 
+type RowProps = {
+    copy: CatalogCopy
+    item: CatalogItem
+    busy: boolean
+    onEdit: () => void
+    onToggle: () => void
+    onDelete: () => void
+}
+
+/** Celular: cartão por item, com nome, situação, categoria e ações embaixo. */
+function CatalogRow({ copy, item, busy, onEdit, onToggle, onDelete }: RowProps) {
+    const { space } = useMGTheme()
+    const status = statusLabel(copy, item)
+    const category = copy.kind === 'services' ? (item.category_name ? `Categoria: ${item.category_name}` : 'Sem categoria') : null
     return (
         <View role="listitem" testID={`${copy.testID}-row-${item.id}`} aria-label={`${item.name}, ${status.toLowerCase()}`}>
-            <MGCard padding={compact ? space[3] : space[4]}>
-                {compact ? (
-                    // 071: coluna estreita — nome e categoria inteiros em cima; situação e ações embaixo.
-                    <View style={{ gap: space[1] }}>
-                        <MGText variant="title">{item.name}</MGText>
-                        {category ? <MGText variant="bodySmall" color="secondary">{category}</MGText> : null}
-                        <View style={[styles.rowWide, { gap: space[2] }]}>
-                            <View style={styles.rowText}>
-                                <MGBadge label={status} tone={item.is_active ? 'success' : 'neutral'} />
-                            </View>
-                            {actions}
-                        </View>
-                    </View>
-                ) : (
-                <View style={[wide ? styles.rowWide : null, { gap: space[3] }]}>
-                    <View style={[styles.rowText, { gap: space[1] }]}>
+            <MGCard padding={space[4]}>
+                <View style={{ gap: space[3] }}>
+                    <View style={[styles.flex, { gap: space[1] }]}>
                         <View style={[styles.nameLine, { gap: space[2] }]}>
                             <MGText variant="title" style={styles.name}>{item.name}</MGText>
                             <MGBadge label={status} tone={item.is_active ? 'success' : 'neutral'} />
                         </View>
                         {category ? <MGText variant="bodySmall" color="secondary">{category}</MGText> : null}
                     </View>
-                    {actions}
+                    <RowActions item={item} busy={busy} stacked handlers={{ onEdit, onToggle, onDelete }} />
                 </View>
-                )}
             </MGCard>
         </View>
     )
 }
 
 const styles = StyleSheet.create({
-    columns: { flexDirection: 'row', alignItems: 'flex-start' },
-    column: { flex: 1, minWidth: 0 },
+    pageHeader: { flexDirection: 'row', alignItems: 'flex-end' },
+    flex: { flex: 1, minWidth: 0 },
     // Botão "Novo" sempre à direita; o título quebra linha se faltar espaço (320 px).
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    headerText: { flex: 1, minWidth: 0 },
     loading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-    rowWide: { flexDirection: 'row', alignItems: 'center' },
-    rowText: { flex: 1, minWidth: 0 },
     nameLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
     name: { flexShrink: 1 },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+    notice: { flexDirection: 'row', alignItems: 'flex-start' },
+    tabs: { flexDirection: 'row', borderBottomWidth: 1 },
+    // Dentro da rolagem horizontal: a linha de base ocupa a largura toda.
+    tabsGrow: { flexGrow: 1 },
+    tabsScroll: { flexGrow: 0 },
+    tab: { flexDirection: 'row', alignItems: 'center', minHeight: 44, borderBottomWidth: 3, marginBottom: -1 },
+    tabCount: { minWidth: 22, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 })

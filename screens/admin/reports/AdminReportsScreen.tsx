@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
-import { MGBadge, MGButton, MGCard, MGChip, MGEmptyState, MGErrorState, MGIcon, MGScreen, MGSplitView, MGText } from '../../../design-system/components'
+import { MGBadge, MGButton, MGCard, MGChip, MGEmptyState, MGErrorState, MGFilterBar, MGFilterBarItem, MGFilterChips, MGIcon, MGScreen, MGSplitView, MGText, MGTextField } from '../../../design-system/components'
+import type { MGFilterChipOption } from '../../../design-system/components'
 import { useMGTheme } from '../../../design-system/theme/useMGTheme'
 import { useAdminReports } from '../../../hooks/useReports'
 import type { AdminReportsStackParamList } from '../../../navigation/types'
 import { useDesktopLayout, useWideNavigation } from '../../../navigation/wideNavigation'
 import { ReportDetailPane } from './AdminReportDetailScreen'
-import { ADMIN_REPORTS_PAGE_SIZE, AdminReportListItem, ReportStatus } from '../../../services/reports.service'
+import { ADMIN_REPORTS_PAGE_SIZE, AdminReportListItem, ReportCategory, ReportStatus } from '../../../services/reports.service'
 import { getErrorMessage } from '../../../utils/error'
 import { CATEGORY_BADGE, formatDay, formatMoment, PARTY_ROLE_LABEL, STATUS_LABEL, STATUS_ORDER } from './adminReportsModel'
 
@@ -18,6 +19,12 @@ const EMPTY: Record<ReportStatus, { title: string, description: string }> = {
   concluded: { title: 'Nenhuma denúncia concluída', description: 'As denúncias concluídas com motivo ficam nesta lista.' },
 }
 
+const SEARCH_DELAY_MS = 350
+const CATEGORY_OPTIONS: MGFilterChipOption<ReportCategory | null>[] = [
+  { value: null, label: 'Todas', accessibilityLabel: 'Todas as categorias' },
+  ...(Object.keys(CATEGORY_BADGE) as ReportCategory[]).map(value => ({ value, label: CATEGORY_BADGE[value].label })),
+]
+
 /** Seção Denúncias (067, AC-04): abertas com maus-tratos no topo e depois por data; arquivadas e concluídas. */
 export default function AdminReportsScreen() {
   const { colors, space } = useMGTheme()
@@ -25,9 +32,19 @@ export default function AdminReportsScreen() {
   const navigation = useNavigation<StackNavigationProp<AdminReportsStackParamList, 'AdminReports'>>()
   const [status, setStatus] = useState<ReportStatus>('open')
   const [page, setPage] = useState(1)
-  const { data, isPending, isError, error, isFetching, isPlaceholderData, refetch } = useAdminReports(status, page)
+  // 072: busca por nome (de quem denunciou ou foi denunciado) e categoria, na API.
+  const [text, setText] = useState('')
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<ReportCategory | null>(null)
+  useEffect(() => {
+    const timer = setTimeout(() => { setQuery(text.trim()); setPage(1) }, SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [text])
+  const filtering = Boolean(query || category)
+  const clearFilters = () => { setText(''); setQuery(''); setCategory(null); setPage(1) }
+  const { data, isPending, isError, error, isFetching, isPlaceholderData, refetch } = useAdminReports(status, page, { q: query, category })
   const pages = data ? Math.max(1, Math.ceil(data.total / ADMIN_REPORTS_PAGE_SIZE)) : 1
-  const switching = isFetching && isPlaceholderData
+  const switching = text.trim() !== query || (isFetching && isPlaceholderData)
   const desktop = useDesktopLayout()
   const selected = useRoute<RouteProp<AdminReportsStackParamList, 'AdminReports'>>().params?.denuncia
   const select = (reportId: string | undefined) => navigation.setParams({ denuncia: reportId })
@@ -44,7 +61,8 @@ export default function AdminReportsScreen() {
 
   const filters = (
       <View style={{ gap: space[2] }}>
-        <View role="radiogroup" aria-label="Situação das denúncias" style={[styles.wrap, { columnGap: space[2] }]}>
+        <MGText variant="label" nativeID="admin-reports-status-label">Situação</MGText>
+        <View role="radiogroup" aria-labelledby="admin-reports-status-label" style={[styles.wrap, { columnGap: space[2] }]}>
           {STATUS_ORDER.map(option => (
             <MGChip
               key={option}
@@ -57,6 +75,30 @@ export default function AdminReportsScreen() {
             />
           ))}
         </View>
+        <MGFilterBar
+          label="Filtrar denúncias"
+          testID="admin-reports-filters"
+          trailing={filtering ? <MGButton testID="admin-reports-clear" label="Limpar filtros" variant="tertiary" size="sm" fullWidth={false} onPress={clearFilters} /> : undefined}
+        >
+          <MGFilterBarItem width="grow">
+            <MGTextField
+              testID="admin-reports-search"
+              label="Buscar por nome"
+              placeholder="Quem denunciou ou foi denunciado"
+              icon="search"
+              value={text}
+              onChangeText={setText}
+              autoCorrect={false}
+              maxLength={120}
+              returnKeyType="search"
+              onSubmitEditing={() => { setQuery(text.trim()); setPage(1) }}
+              compact={desktop}
+            />
+          </MGFilterBarItem>
+          <MGFilterBarItem width="grow">
+            <MGFilterChips label="Categoria" options={CATEGORY_OPTIONS} value={category} onChange={value => { setCategory(value); setPage(1) }} testIDPrefix="admin-reports-category" />
+          </MGFilterBarItem>
+        </MGFilterBar>
         <View style={[styles.row, { gap: space[2], minHeight: 20 }]} accessibilityLiveRegion="polite">
           {switching ? (
             <View testID="admin-reports-switching" style={[styles.row, { gap: space[2] }]}>
@@ -65,7 +107,7 @@ export default function AdminReportsScreen() {
             </View>
           ) : data ? (
             <MGText testID="admin-reports-count" variant="bodySmall" color="secondary">
-              {data.total === 1 ? `1 denúncia ${STATUS_LABEL[status].badge.toLowerCase()}` : `${data.total} denúncias ${STATUS_LABEL[status].tab.toLowerCase()}`}
+              {data.total === 1 ? `1 denúncia ${STATUS_LABEL[status].badge.toLowerCase()}` : `${data.total} denúncias ${STATUS_LABEL[status].tab.toLowerCase()}`}{filtering ? ' com estes filtros' : ''}
             </MGText>
           ) : null}
         </View>
@@ -82,9 +124,15 @@ export default function AdminReportsScreen() {
           <MGErrorState message={getErrorMessage(error)} onRetry={() => void refetch()} />
         </MGCard>
       ) : data && data.items.length === 0 ? (
-        <MGCard testID="admin-reports-empty">
-          <MGEmptyState title={EMPTY[status].title} description={EMPTY[status].description} />
-        </MGCard>
+        filtering ? (
+          <MGCard testID="admin-reports-no-results">
+            <MGEmptyState title="Nenhuma denúncia com estes filtros" description="Confira o nome, mude a categoria ou a situação." actionLabel="Limpar filtros" onAction={clearFilters} />
+          </MGCard>
+        ) : (
+          <MGCard testID="admin-reports-empty">
+            <MGEmptyState title={EMPTY[status].title} description={EMPTY[status].description} />
+          </MGCard>
+        )
       ) : data ? (
         <View style={{ gap: space[3] }}>
           <View role="list" aria-label="Denúncias" style={{ gap: space[3] }}>

@@ -22,6 +22,7 @@ import { formatDisplayPhone } from '../../../utils/formatPhone'
 import { formatDocument } from '../../provider/documentMask'
 import { formatBytes, formatSubmittedAt, photoCountLabel, STATUS_LABEL } from './verificationFormat'
 import { useProtectedFile } from './useProtectedFile'
+import AdminPhotoGallery from '../AdminPhotoGallery'
 
 type Route = RouteProp<AdminVerificationsStackParamList, 'AdminVerificationDetail'>
 type Navigation = StackNavigationProp<AdminVerificationsStackParamList, 'AdminVerificationDetail'>
@@ -364,33 +365,21 @@ function AttachmentViewer({ requestId, file, attempt }: { requestId: string; fil
 
 /** AC-05 e D12: fotos da galeria; a quantidade não bloqueia. */
 function GallerySection({ requestId, gallery }: { requestId: string; gallery: { id: string }[] }) {
-    const { space } = useMGTheme()
     return (
         <Section title={`Fotos de trabalhos (${gallery.length})`} icon="image" testID="verification-gallery">
             {gallery.length === 0 ? (
                 <MGText variant="bodySmall" color="secondary">Nenhuma foto na galeria do perfil público. A quantidade de fotos não impede a validação.</MGText>
             ) : (
-                <View role="list" aria-label="Fotos de trabalhos" style={[styles.row, styles.wrap, { gap: space[2] }]}>
-                    {gallery.map((photo, index) => <GalleryPhoto key={photo.id} requestId={requestId} photoId={photo.id} index={index} />)}
-                </View>
+                // 072: miniaturas abrem a galeria em tela cheia, com anterior/próxima.
+                <AdminPhotoGallery
+                    paths={gallery.map(photo => verificationGalleryPath(requestId, photo.id))}
+                    title="Fotos de trabalhos"
+                    photoLabel={index => `Foto de trabalho ${index + 1}`}
+                    thumbTestID="verification-gallery-photo"
+                    viewerTestID="verification-gallery-viewer"
+                />
             )}
         </Section>
-    )
-}
-
-function GalleryPhoto({ requestId, photoId, index }: { requestId: string; photoId: string; index: number }) {
-    const { colors, radius } = useMGTheme()
-    const loaded = useProtectedFile(verificationGalleryPath(requestId, photoId))
-    return (
-        <View role="listitem" style={[styles.center, styles.thumb, { borderRadius: radius.md, backgroundColor: colors.surface.canvas, borderColor: colors.border.subtle }]}>
-            {loaded.uri ? (
-                <Image testID="verification-gallery-photo" accessibilityLabel={`Foto de trabalho ${index + 1}`} source={{ uri: loaded.uri }} resizeMode="cover" style={[styles.thumbImage, { borderRadius: radius.md }]} />
-            ) : loaded.error ? (
-                <MGIcon name="image" size={24} color={colors.text.secondary} />
-            ) : (
-                <ActivityIndicator color={colors.action.primary} />
-            )}
-        </View>
     )
 }
 

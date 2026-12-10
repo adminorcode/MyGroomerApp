@@ -54,8 +54,11 @@ export type AdminVerificationDetail = {
 export const VERIFICATION_REASON_MAX = 500
 
 /** Pedidos em análise, do mais antigo para o mais novo (a API ordena). */
-export const getPendingVerifications = async (): Promise<AdminVerificationItem[]> =>
-  (await api.get('/admin/provider-verifications', { params: { status: 'pending' } })).data.data
+export const getPendingVerifications = async (): Promise<AdminVerificationItem[]> => getVerifications('pending')
+
+/** 072: pedidos por situação. Em análise, do mais antigo; decididos, do mais recente (a API ordena). */
+export const getVerifications = async (status: AdminVerificationStatus): Promise<AdminVerificationItem[]> =>
+  (await api.get('/admin/provider-verifications', { params: { status } })).data.data
 
 export const getVerificationDetail = async (requestId: string): Promise<AdminVerificationDetail> =>
   (await api.get(`/admin/provider-verifications/${requestId}`)).data.data

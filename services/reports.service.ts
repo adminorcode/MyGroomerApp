@@ -69,8 +69,14 @@ export type AdminReportDetail = Omit<AdminReportListItem, 'reporter' | 'reported
 
 export const ADMIN_REPORTS_PAGE_SIZE = 20
 
-export async function listAdminReports(status: ReportStatus, page = 1): Promise<AdminReportPage> {
-  const response = await api.get('/admin/reports', { params: { status, page, page_size: ADMIN_REPORTS_PAGE_SIZE } })
+/** 072: busca por nome de quem denunciou ou de quem foi denunciado, e categoria. */
+export type AdminReportsFilters = { q?: string, category?: ReportCategory | null }
+
+export async function listAdminReports(status: ReportStatus, page = 1, filters: AdminReportsFilters = {}): Promise<AdminReportPage> {
+  const params: Record<string, string | number> = { status, page, page_size: ADMIN_REPORTS_PAGE_SIZE }
+  if (filters.q?.trim()) params.q = filters.q.trim()
+  if (filters.category) params.category = filters.category
+  const response = await api.get('/admin/reports', { params })
   return response.data.data
 }
 
