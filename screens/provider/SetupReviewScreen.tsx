@@ -32,8 +32,7 @@ const DAY_SHORT: Record<(typeof WEEKDAY_KEYS)[number], string> = {
 }
 
 const FEE_SENTENCE: Record<string, string> = {
-  included: 'deslocamento incluso',
-  on_request: 'deslocamento sob consulta',
+  included: 'sem taxa de deslocamento',
 }
 
 /** CPF/CNPJ com o meio visível, como no canvas: ***.456.789-** */
@@ -164,7 +163,9 @@ export default function SetupReviewScreen({ navigation }: Props) {
   const fee = FEE_OPTIONS.find(option => option.id === loc?.travel_fee_mode)
   const feeLabel = loc?.travel_fee_mode === 'per_km' && loc.travel_fee_per_km != null
     ? `${formatMoney(loc.travel_fee_per_km)} por km`
-    : loc?.travel_fee_mode ? FEE_SENTENCE[loc.travel_fee_mode] ?? fee?.label : 'taxa não informada'
+    : loc?.travel_fee_mode === 'fixed' && loc.travel_fee_fixed != null
+      ? `deslocamento de ${formatMoney(loc.travel_fee_fixed)}`
+      : loc?.travel_fee_mode ? FEE_SENTENCE[loc.travel_fee_mode] ?? fee?.label : 'taxa não informada'
   const locationLines = [
     loc?.address?.trim() || 'Endereço não informado',
     `${loc?.radius_km != null ? `Até ${loc.radius_km} km` : 'Raio não informado'} · ${feeLabel}`,

@@ -150,9 +150,19 @@ function BookingListCard({ booking, onPress, onReview }: { booking: Booking, onP
                     <MGText variant="bodySmall" numberOfLines={1} style={styles.flex}>
                         {booking.customer_location}
                     </MGText>
-                    {booking.price != null ? (
-                        <MGText variant="subheading" color="support" style={{ fontFamily: fonts.display }}>
-                            {formatMoney(booking.price)}
+                    {/* Plano 059: o total gravado (serviço + deslocamento); sem taxa gravada, o serviço. */}
+                    {booking.travel_fee_mode && booking.total_price == null ? (
+                        <MGText variant="bodySmall" color="support" style={{ fontFamily: fonts.semibold }} accessibilityLabel="Total estimado: A combinar">
+                            A combinar
+                        </MGText>
+                    ) : (booking.total_price ?? booking.price) != null ? (
+                        <MGText
+                            variant="subheading"
+                            color="support"
+                            style={{ fontFamily: fonts.display }}
+                            accessibilityLabel={`${booking.travel_fee_mode ? 'Total estimado' : 'Valor estimado'}: ${formatMoney(booking.total_price ?? booking.price)}`}
+                        >
+                            {formatMoney(booking.total_price ?? booking.price)}
                         </MGText>
                     ) : null}
                 </View>

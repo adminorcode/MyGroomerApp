@@ -26,7 +26,9 @@ import {
   cepDigits,
   feeAmount,
   feeInput,
+  feeNeedsAmount,
   formatCep,
+  savedFeeValue,
 } from './serviceLocationModel'
 import { parseMoney } from './serviceMenuModel'
 
@@ -50,7 +52,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   const [complement, setComplement] = useState('')
   const [radiusKm, setRadiusKm] = useState<RadiusKm | null>(null)
   const [travelFeeMode, setTravelFeeMode] = useState<TravelFeeMode | null>(null)
-  const [travelFeePerKm, setTravelFeePerKm] = useState('')
+  const [travelFeeValue, setTravelFeeValue] = useState('')
   const [hydrated, setHydrated] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [cepError, setCepError] = useState<string | null>(null)
@@ -89,7 +91,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     setComplement(location.data.complement ?? '')
     setRadiusKm(location.data.radius_km)
     setTravelFeeMode(location.data.travel_fee_mode)
-    setTravelFeePerKm(feeInput(location.data.travel_fee_per_km))
+    setTravelFeeValue(feeInput(savedFeeValue(location.data)))
     setHydrated(true)
   }, [location.data, hydrated])
 
@@ -116,12 +118,12 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     postalCode,
     radiusKm,
     travelFeeMode,
-    travelFeePerKm,
+    travelFeeValue,
     located: point != null,
     picked: pickedPoint != null,
   })
-  const perKmParsed = parseMoney(travelFeePerKm)
-  const perKmInvalid = travelFeeMode === 'per_km' && travelFeePerKm.trim() !== '' && (!perKmParsed.ok || perKmParsed.value == null)
+  const feeParsed = parseMoney(travelFeeValue)
+  const feeInvalid = feeNeedsAmount(travelFeeMode) && travelFeeValue.trim() !== '' && (!feeParsed.ok || feeParsed.value == null)
   const waiting = location.isLoading || (location.isFetching && !location.data) || (!!location.data && !hydrated && !location.isError)
 
   const changeAddress = (value: string) => {
@@ -251,7 +253,8 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
         complement: complement.trim() ? complement.trim() : null,
         radius_km: radiusKm,
         travel_fee_mode: travelFeeMode,
-        travel_fee_per_km: feeAmount(travelFeeMode, travelFeePerKm),
+        travel_fee_fixed: travelFeeMode === 'fixed' ? feeAmount(travelFeeMode, travelFeeValue) : null,
+        travel_fee_per_km: travelFeeMode === 'per_km' ? feeAmount(travelFeeMode, travelFeeValue) : null,
       })
       if (fromProfile) {
         setSavedNotice(true)
@@ -462,29 +465,37 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
                 label={option.label}
                 selected={travelFeeMode === option.id}
                 onPress={() => {
+                  // Trocar de modalidade não leva o valor da anterior.
+                  if (option.id !== travelFeeMode) setTravelFeeValue('')
                   setTravelFeeMode(option.id)
-                  if (option.id !== 'per_km') setTravelFeePerKm('')
                   setSavedNotice(false)
                 }}
               />
             ))}
           </View>
-          {travelFeeMode === 'per_km' ? (
+          {feeNeedsAmount(travelFeeMode) ? (
             <MGTextField
+              key={travelFeeMode}
               compact
-              label="Valor por km"
+              label={travelFeeMode === 'fixed' ? 'Valor fixo' : 'Valor por km'}
               required
-              value={moneyDisplay(travelFeePerKm)}
+              value={moneyDisplay(travelFeeValue)}
               onChangeText={value => {
-                setTravelFeePerKm(previous => moneyDraftFromEdit(previous, value))
+                setTravelFeeValue(previous => moneyDraftFromEdit(previous, value))
                 setSavedNotice(false)
               }}
               keyboardType="number-pad"
               placeholder="R$ 0,00"
-              error={perKmInvalid ? 'Informe um valor maior que zero, até R$ 100.000,00.' : undefined}
-              helperText={perKmInvalid ? undefined : 'Cobrado por quilômetro de deslocamento'}
+              error={feeInvalid ? 'Informe um valor maior que zero, até R$ 100.000,00.' : undefined}
+              helperText={feeInvalid
+                ? undefined
+                : travelFeeMode === 'fixed'
+                  ? 'O tutor vê este valor antes de pedir'
+                  : 'O tutor paga ida e volta: km de ida × 2 × valor por km'}
             />
-          ) : null}
+          ) : (
+            <MGText variant="bodySmall" color="secondary">O tutor vê "Sem taxa de deslocamento" no seu perfil.</MGText>
+          )}
         </View>
         {saveError ? (
           <MGText variant="bodySmall" color="error" accessibilityRole="alert">{saveError}</MGText>

@@ -208,8 +208,8 @@ async function mobileFlow(browser, provider, adminToken) {
   const radii = await Promise.all([3, 5, 8, 10].map(km => page.getByRole('radio', { name: new RegExp(`^${km} km`) }).count()))
   check('057 AC-03 raios 3, 5, 8 e 10 km', radii.every(count => count === 1), radii.join(','))
   await page.getByRole('radio', { name: '8 km', exact: true }).click()
-  const fees = await Promise.all(['Inclusa', 'Sob consulta', 'Por km'].map(label => page.getByRole('radio', { name: label, exact: true }).count()))
-  check('057 AC-03 taxas Inclusa, Sob consulta e Por km', fees.every(count => count === 1))
+  const fees = await Promise.all(['Sem taxa', 'Valor fixo', 'Por km'].map(label => page.getByRole('radio', { name: label, exact: true }).count()))
+  check('057 AC-03 taxas Sem taxa, Valor fixo e Por km (plano 059)', fees.every(count => count === 1))
   check('057 AC-03 valor por km fica escondido fora de Por km', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0)
   await page.getByRole('radio', { name: 'Por km', exact: true }).click()
   const perKm = page.getByRole('textbox', { name: 'Valor por km' })
@@ -222,8 +222,8 @@ async function mobileFlow(browser, provider, adminToken) {
   check('057 AC-ui taxa escolhida segue a D-04 (fundo branco, borda 2 px #492F35)', selected === 'rgb(255, 255, 255) 2px rgb(73, 47, 53)', selected)
   await page.locator('iframe[title*="Mapa do atendimento"]').waitFor({ timeout: 25000 }).catch(() => {})
   await shot057(page, 'area-passo3-por-km-mobile')
-  await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
-  check('057 AC-03 escolher Inclusa esconde o valor por km', await perKm.count() === 0)
+  await page.getByRole('radio', { name: 'Sem taxa', exact: true }).click()
+  check('057 AC-03 escolher Sem taxa esconde o valor por km', await perKm.count() === 0)
   await waitEnabled(next)
   await next.click()
 
@@ -369,7 +369,7 @@ async function desktopFlow(browser, provider, adminToken) {
   const located = await call('/providers/service-location', {
     token: provider.token,
     method: 'PUT',
-    body: { address: 'Avenida Paulista, São Paulo', postal_code: '01310100', complement: null, radius_km: 5, travel_fee_mode: 'on_request', travel_fee_per_km: null, ...(point.latitude ? { latitude: point.latitude, longitude: point.longitude } : {}) },
+    body: { address: 'Avenida Paulista, São Paulo', postal_code: '01310100', complement: null, radius_km: 5, travel_fee_mode: 'fixed', travel_fee_fixed: 15, travel_fee_per_km: null, ...(point.latitude ? { latitude: point.latitude, longitude: point.longitude } : {}) },
   })
   if (located.status !== 200) throw new Error(`local ${located.status} ${JSON.stringify(located.body)}`)
 

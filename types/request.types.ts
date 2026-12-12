@@ -1,3 +1,5 @@
+import type { TravelFeeMode } from '../utils/travelFee'
+
 export type RequestGroup = 'pending' | 'accepted' | 'rejected'
 
 export type RequestGroupFilter = RequestGroup | 'all'
@@ -17,6 +19,12 @@ export type IncomingRequest = {
   scheduled_at: string
   customer_location: string | null
   price: number | null
+  /** Plano 059: taxa gravada no pedido; nula em pedidos anteriores. */
+  travel_fee_mode?: TravelFeeMode | null
+  travel_fee_amount?: number | null
+  travel_fee_per_km?: number | null
+  travel_round_trip_km?: number | null
+  total_price?: number | null
   pet_weight_kg: number | null
   pet_photo_url: string | null
   pet_photo_id: string | null

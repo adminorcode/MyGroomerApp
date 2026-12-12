@@ -122,7 +122,8 @@ async function openDetailFromRequests(page) {
   await page.getByRole('button', { name: 'Ver agendamento', exact: true }).click()
   await page.getByText('Detalhes do agendamento', { exact: true }).waitFor({ timeout: 15000 })
   // O cabeçalho aparece durante o carregamento: espera o bilhete (só existe com os dados).
-  await page.getByText('Valor estimado', { exact: true }).last().waitFor({ timeout: 15000 })
+  // Plano 059: pedido com taxa gravada mostra "Total estimado"; pedido antigo, "Valor estimado".
+  await page.getByText(/^(Total|Valor) estimado$/).filter({ visible: true }).last().waitFor({ timeout: 15000 })
 }
 
 // Telas empilhadas permanecem no DOM: a tela de detalhe é empilhada por último, então vale o último visível.
@@ -226,8 +227,15 @@ async function scenarios() {
   check('AC-ui seção Serviço solicitado', await visibleText('Serviço solicitado'))
   check('AC-ui seção Pet com espécie, porte, raça e idade', await visibleText('Espécie') && await visibleText('Porte') && await visibleText('Raça') && await visibleText('Idade'))
   check('AC-ui seção Tutor com telefone e endereço preservados', await visibleText('Tutor') && await visibleText('Telefone') && await visibleText('Endereço'))
-  check('AC-ui valor estimado mostrado', await visibleText('Valor estimado'))
+  check('AC-ui valor estimado mostrado', await visibleText('Total estimado') || await visibleText('Valor estimado'))
   const priceText = await page.evaluate(() => {
+    // Plano 059: pedido com taxa usa o PriceBreakdown (token `numeric`); pedido antigo, o valor de 24 px.
+    const total = [...document.querySelectorAll('[data-testid="provider-booking-price-total"]')].filter(node => node.getClientRects().length > 0).pop()
+    const fromTotal = total && [...total.querySelectorAll('div')].filter(node => node.children.length === 0 && /^R\$/.test(node.textContent || '')).pop()
+    if (fromTotal) {
+      const cs = getComputedStyle(fromTotal)
+      return { color: cs.color, size: cs.fontSize, family: cs.fontFamily }
+    }
     const el = [...document.querySelectorAll('div')].filter(node => node.children.length === 0
       && /^R\$/.test(node.textContent || '')
       && node.getClientRects().length > 0

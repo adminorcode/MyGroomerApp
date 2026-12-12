@@ -234,9 +234,10 @@ async function execute() {
     && await card.getByText(`Tutor: ${item.customer_name}`, { exact: true }).isVisible()
     && await card.getByText(slots.p1.label, { exact: true }).isVisible()
     && await card.getByText(item.customer_location, { exact: true }).isVisible()
-    && await card.getByText('Valor estimado', { exact: true }).isVisible()
-    && await card.getByText(money(item.price), { exact: true }).isVisible(),
-  `${item.pet_name} / ${item.customer_name} / ${item.service_name} / ${slots.p1.label} / ${item.customer_location} / ${money(item.price)}`)
+    // Plano 059: pedido com taxa gravada mostra "Total estimado" (serviço + deslocamento); pedido antigo, "Valor estimado".
+    && await card.getByText(item.travel_fee_mode ? 'Total estimado' : 'Valor estimado', { exact: true }).isVisible()
+    && await card.getByText(money(item.travel_fee_mode ? item.total_price : item.price), { exact: true }).isVisible(),
+  `${item.pet_name} / ${item.customer_name} / ${item.service_name} / ${slots.p1.label} / ${item.customer_location} / ${item.travel_fee_mode} ${money(item.total_price ?? item.price)}`)
   check('AC-02 card pendente oferece Recusar e Aceitar', await card.getByRole('button', { name: /^Recusar solicitação de / }).isVisible() && await card.getByRole('button', { name: /^Aceitar solicitação de / }).isVisible())
   check('AC-02 botões nomeiam o pedido que respondem',
     await card.getByRole('button', { name: `Aceitar solicitação de ${item.pet_name}, ${slots.p1.label}`, exact: true }).isVisible()

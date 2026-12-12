@@ -1,3 +1,4 @@
+import type { PublicTravelFee } from '../utils/travelFee'
 
 export enum PayoutMethod {
     MOBILE_MONEY = 'mobile_money',
@@ -98,6 +99,8 @@ export type PublicProfile = {
     review_count?: number
     attendance_rules?: string | null
     area?: PublicProfileArea | null
+    /** Plano 059: taxa de deslocamento; null sem modalidade gravada. */
+    travel_fee?: PublicTravelFee | null
     schedule?: PublicProfileScheduleDay[]
     gallery?: PublicProfileGalleryPhoto[]
     services: PublicProfileService[]
