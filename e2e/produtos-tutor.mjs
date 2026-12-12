@@ -35,7 +35,7 @@ const tutorEmail = `products-ui-${suffix}@mygroomer.test`, providerEmail = `prod
 const professionalName = 'Profissional dos produtos do tutor'
 let address = 'Avenida Paulista, São Paulo'
 const slotGone = 'Este horário não está mais disponível. Escolha outro horário.'
-const nextStep = 'O profissional precisa aceitar. Nenhuma cobrança foi feita.'
+const nextStep = 'O profissional precisa aceitar. Nenhuma cobrança foi feita: o pagamento é feito ao profissional.'
 const detailsTitle = 'Detalhes do serviço'
 const sendLabel = 'Solicitar agendamento'
 const shotDir = path.dirname(evidenceFile('040-produtos-tutor', 'ui-review/resumo-390.png'))

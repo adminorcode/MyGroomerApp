@@ -54,6 +54,7 @@ try {
     radius_km: currentLocation.data.radius_km,
     travel_fee_mode: currentLocation.data.travel_fee_mode,
     travel_fee_per_km: currentLocation.data.travel_fee_per_km,
+    travel_fee_fixed: currentLocation.data.travel_fee_fixed ?? null,
   })
   // Coordenadas conhecidas da Paulista: não depende do geocodificador externo.
   await apiJson('/providers/service-location', groomer, 'PUT', {

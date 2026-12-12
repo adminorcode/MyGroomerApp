@@ -282,6 +282,7 @@ try {
   restoreLocation = () => apiJson('/providers/service-location', groomer, 'PUT', {
     address: loc.address, postal_code: loc.postal_code, complement: loc.complement, latitude: loc.latitude, longitude: loc.longitude,
     radius_km: loc.radius_km, travel_fee_mode: loc.travel_fee_mode, travel_fee_per_km: loc.travel_fee_per_km,
+    travel_fee_fixed: loc.travel_fee_fixed ?? null,
   })
   await apiJson('/providers/service-location', groomer, 'PUT', {
     address: ADDRESS, postal_code: '01310100', complement: null, radius_km: 8, travel_fee_mode: 'included', travel_fee_per_km: null,

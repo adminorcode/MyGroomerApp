@@ -8,6 +8,7 @@ import ProfileGallery from './ProfileGallery'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
 import { formatMoney } from '../../utils/formatMoney'
 import { areaRadiusLabel, profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
+import { travelFeeProfileLabel } from '../../utils/travelFee'
 import { useProviderReviews } from '../../hooks/useReviews'
 import { PublicProfile, PublicProfileScheduleDay, PublicProfileService } from '../../types/provider.types'
 
@@ -24,6 +25,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
   const photoUrl = uploadedPhoto ?? profile.photo_url ?? null
   const days = scheduleDays(profile.schedule)
   const description = profile.attendance_rules?.trim() ? profile.attendance_rules : null
+  const travelFeeLabel = travelFeeProfileLabel(profile.travel_fee)
   const services = profile.services ?? []
   const reviews = useProviderReviews(profile.user_id)
 
@@ -85,6 +87,17 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
         ) : (
           <MGText variant="body" color="secondary">Área de atendimento ainda não informada.</MGText>
         )}
+        {/* Plano 059: a taxa de deslocamento aparece antes do pedido. */}
+        {travelFeeLabel ? (
+          <MGText
+            testID="public-profile-travel-fee"
+            variant="body"
+            accessibilityLabel={travelFeeLabel}
+            style={{ marginTop: space[2], fontFamily: fonts.semibold }}
+          >
+            {travelFeeLabel}
+          </MGText>
+        ) : null}
       </Section>
 
       <Section icon="scissors" title="Serviços disponíveis">

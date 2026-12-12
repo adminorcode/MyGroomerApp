@@ -12,6 +12,7 @@ import { getErrorMessage } from '../../utils/error'
 import RequestGroupTabs from './RequestGroupTabs'
 import { EMPTY_COPY, pendingTodayHint, pendingTodayTitle, requestDateLabel } from './requestsModel'
 import { scheduleWarningLines } from './scheduleWarnings'
+import { bookingTravelFee } from '../../utils/travelFee'
 
 type Props = {
   navigation: StackNavigationProp<ProviderRequestsStackParamList, 'ProviderRequests'>
@@ -118,6 +119,8 @@ export default function ProviderRequestsScreen({ navigation }: Props) {
             scheduledAtLabel={requestDateLabel(item.scheduled_at)}
             location={item.customer_location}
             price={item.price}
+            travelFee={bookingTravelFee(item)}
+            totalPrice={item.total_price}
             tutorProducts={item.tutor_products}
             conflictLines={scheduleWarningLines(item.schedule_warnings)}
             blocked={respond.isPending}
