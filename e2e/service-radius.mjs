@@ -256,13 +256,16 @@ async function run() {
     await toAvailabilityAndBack(page)
     check('AC-03', true, 'faixa por km salva e abre a disponibilidade')
 
-    await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
+    await page.getByRole('radio', { name: 'Sem taxa', exact: true }).click()
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
     await toAvailabilityAndBack(page)
-    check('AC-03', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0, 'taxa inclusa não pede valor')
+    check('AC-03', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0, 'sem taxa não pede valor')
 
-    await page.getByRole('radio', { name: 'Sob consulta', exact: true }).click()
+    // Plano 059: "Sob consulta" virou "Valor fixo", que pede o valor.
+    await page.getByRole('radio', { name: 'Valor fixo', exact: true }).click()
+    check('AC-03', await disabled(continueButton) && await page.getByRole('textbox', { name: 'Valor fixo' }).isVisible(), 'valor fixo pede o valor')
+    await page.getByRole('textbox', { name: 'Valor fixo' }).pressSequentially('1500')
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
     await toAvailabilityAndBack(page)
@@ -270,8 +273,9 @@ async function run() {
     await page.getByText('Passo 2 de 5 · Serviços', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
     await page.getByRole('button', { name: 'Continuar' }).filter({ visible: true }).click()
     await page.getByText('Passo 3 de 5 · Local', { exact: true }).filter({ visible: true }).waitFor({ timeout: 15000 })
-    await page.locator('[role="radio"][aria-checked="true"]', { hasText: 'Sob consulta' }).filter({ visible: true }).waitFor({ timeout: 15000 })
-    check('AC-03', true, 'sob consulta permanece')
+    await page.locator('[role="radio"][aria-checked="true"]', { hasText: 'Valor fixo' }).filter({ visible: true }).waitFor({ timeout: 15000 })
+    const keptFixed = await page.getByRole('textbox', { name: 'Valor fixo' }).inputValue()
+    check('AC-03', keptFixed === 'R$ 15,00', `valor fixo permanece: ${keptFixed}`)
 
     await complement.fill('')
     await waitEnabled(page)
@@ -293,7 +297,7 @@ async function run() {
 
     await page.getByRole('radio', { name: /^8 km/ }).click()
     await page.getByRole('radio', { name: '10 km', exact: true }).click()
-    await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
+    await page.getByRole('radio', { name: 'Sem taxa', exact: true }).click()
     await waitEnabled(page)
     await page.getByRole('button', { name: 'Continuar' }).click()
     await page.getByText('Passo 4 de 5 · Horários', { exact: true }).filter({ visible: true }).waitFor({ timeout: 25000 })

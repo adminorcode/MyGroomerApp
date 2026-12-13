@@ -9,7 +9,8 @@ import { useGetProviderServiceById } from '../../hooks/useProviders'
 import { usePets } from '../../hooks/usePets'
 import { createBooking, getBookingSlots, BookingSlots } from '../../services/booking.service'
 import { Booking, BookingStatus, CreateBookingResponse } from '../../types/booking.types'
-import { BookingStatusBadge, BookingSummary, BookingSummaryRow, CheckboxRow, StepFooter, SuccessHero } from '../../design-system/patterns'
+import { BookingPaymentRow, BookingStatusBadge, BookingSummary, BookingSummaryRow, CheckboxRow, PriceBreakdown, StepFooter, SuccessHero } from '../../design-system/patterns'
+import { bookingTravelFee, totalLabel, travelFeeRowValue } from '../../utils/travelFee'
 import { MGButton, MGCard, MGEnter, MGErrorState, MGIcon, MGText, MGTextField } from '../../design-system/components'
 import BookingFlowScaffold from '../../components/customer/BookingFlowScaffold'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
@@ -19,7 +20,7 @@ import { getErrorMessage } from '../../utils/error'
 import { bookingClock, bookingDateKey, bookingDateLabel } from './bookingSlotsModel'
 
 const slotGoneMessage = 'Este horário não está mais disponível. Escolha outro horário.'
-const nextStepMessage = 'O profissional precisa aceitar. Nenhuma cobrança foi feita.'
+const nextStepMessage = 'O profissional precisa aceitar. Nenhuma cobrança foi feita: o pagamento é feito ao profissional.'
 const dateLabelOptions: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' }
 
 type Props = {
@@ -55,7 +56,7 @@ const detailsRows = (
 const TUTOR_PRODUCTS_MAX_LENGTH = 500
 const tutorProductsRequired = 'Informe quais produtos você vai fornecer'
 
-const paymentFootnote = 'Sujeito ao porte do pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação.'
+const paymentFootnote = 'Sujeito ao porte do pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação: o pagamento é feito ao profissional.'
 
 function AvailabilityNote() {
   const { colors, space, radius } = useMGTheme()
@@ -212,6 +213,15 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
   const alertMessage = requestError || (blocked ? slotGoneMessage : '')
   // Sem horário disponível não há preço para mostrar: o resumo fica sem o cartão de valor.
   const shownPrice = slotAvailable && slots.data ? slots.data.price : null
+  // Plano 059: serviço, deslocamento e total vêm da API; sem modalidade gravada, só o serviço.
+  const feeRow = travelFeeRowValue(slots.data?.travel_fee)
+  const paymentRows: BookingPaymentRow[] | undefined = shownPrice != null && feeRow
+    ? [
+        { label: 'Serviço', value: formatMoney(shownPrice), testID: 'booking-summary-service' },
+        { label: 'Deslocamento', value: feeRow.value, detail: feeRow.detail, testID: 'booking-summary-travel' },
+      ]
+    : undefined
+  const shownTotal = feeRow ? slots.data?.total_price ?? null : shownPrice
   return flow(
     <>
       <BookingSummary ticket title="Detalhes do serviço" paymentTitle="Valor do atendimento" rows={detailsRows(
@@ -221,7 +231,13 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
         scheduledAt,
         customerLocation,
       )} {...(shownPrice != null
-        ? { totalLabel: 'Valor estimado', totalValue: formatMoney(shownPrice), footnote: paymentFootnote }
+        ? {
+            totalLabel: feeRow ? 'Total estimado' : 'Valor estimado',
+            totalValue: totalLabel(shownTotal),
+            totalIsText: shownTotal == null,
+            paymentRows,
+            footnote: paymentFootnote,
+          }
         : {})} />
       <MGCard padding={space[4]} testID="tutor-products">
         <CheckboxRow
@@ -275,7 +291,7 @@ export default function BookingRequestScreen({ navigation, route }: Props) {
  * não de volta ao resumo. Os destinos são os do app: lista de agendamentos e início.
  */
 function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Props['navigation'] }) {
-  const { colors, space, radius, fonts } = useMGTheme()
+  const { colors, space, radius } = useMGTheme()
   const booking = sent.booking
   const leaving = useRef(false)
   const date = bookingDateKey(booking.scheduled_at)
@@ -334,10 +350,15 @@ function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Prop
                 {booking.tutor_products?.trim() ? (
                   <SentRow icon="package" label="Seus produtos" value={booking.tutor_products.trim()} />
                 ) : null}
-                <View accessible accessibilityLabel={`Valor estimado: ${formatMoney(booking.price)}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space[3], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
-                  <MGText variant="bodySmall" color="secondary">Valor estimado</MGText>
-                  <MGText variant="subheading" color="support" style={{ fontFamily: fonts.display }}>{formatMoney(booking.price)}</MGText>
+                {/* Plano 059: os valores gravados no pedido, não os da consulta de horários. */}
+                <View style={{ paddingTop: space[1], borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+                  <PriceBreakdown
+                    testID="booking-sent-price"
+                    servicePrice={booking.price}
+                    fee={bookingTravelFee(booking)}
+                    total={booking.total_price}
+                    totalSize="subheading"
+                  />
                 </View>
               </View>
               <View accessible accessibilityLabel={`Próximo passo: ${nextStepMessage}`}

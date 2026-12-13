@@ -2,7 +2,7 @@ import { parseMoney, moneyToInput } from './serviceMenuModel'
 
 export const RADIUS_OPTIONS = [3, 5, 8, 10] as const
 export type RadiusKm = (typeof RADIUS_OPTIONS)[number]
-export type TravelFeeMode = 'included' | 'on_request' | 'per_km'
+export type TravelFeeMode = 'included' | 'fixed' | 'per_km'
 
 export type ServiceLocation = {
   address: string | null
@@ -13,6 +13,7 @@ export type ServiceLocation = {
   label: string | null
   radius_km: RadiusKm | null
   travel_fee_mode: TravelFeeMode | null
+  travel_fee_fixed: number | null
   travel_fee_per_km: number | null
 }
 
@@ -23,10 +24,15 @@ export type LocatedPoint = {
 }
 
 export const FEE_OPTIONS: { id: TravelFeeMode; label: string }[] = [
-  { id: 'included', label: 'Inclusa' },
-  { id: 'on_request', label: 'Sob consulta' },
+  { id: 'included', label: 'Sem taxa' },
+  { id: 'fixed', label: 'Valor fixo' },
   { id: 'per_km', label: 'Por km' },
 ]
+
+/** Modalidades que exigem um valor em reais (plano 059). */
+export function feeNeedsAmount(mode: TravelFeeMode | null): mode is 'fixed' | 'per_km' {
+  return mode === 'fixed' || mode === 'per_km'
+}
 
 export function cepDigits(value: string) {
   return value.replace(/\D/g, '').slice(0, 8)
@@ -44,7 +50,7 @@ export function canSaveLocation(input: {
   picked: boolean
   radiusKm: RadiusKm | null
   travelFeeMode: TravelFeeMode | null
-  travelFeePerKm: string
+  travelFeeValue: string
   located: boolean
 }) {
   if (input.address.trim().length < 3 && cepDigits(input.postalCode).length !== 8) return false
@@ -52,17 +58,25 @@ export function canSaveLocation(input: {
   if (input.radiusKm == null) return false
   if (!input.travelFeeMode) return false
   if (!input.located) return false
-  if (input.travelFeeMode === 'per_km') {
-    const parsed = parseMoney(input.travelFeePerKm)
+  if (feeNeedsAmount(input.travelFeeMode)) {
+    const parsed = parseMoney(input.travelFeeValue)
     if (!parsed.ok || parsed.value == null || parsed.value <= 0) return false
   }
   return true
 }
 
+/** Valor da modalidade ativa; a outra modalidade nunca recebe valor. */
 export function feeAmount(mode: TravelFeeMode | null, value: string) {
-  if (mode !== 'per_km') return null
+  if (!feeNeedsAmount(mode)) return null
   const parsed = parseMoney(value)
   return parsed.ok ? parsed.value : null
+}
+
+/** Valor salvo da modalidade, para preencher o campo ao reabrir a tela. */
+export function savedFeeValue(location: Pick<ServiceLocation, 'travel_fee_mode' | 'travel_fee_fixed' | 'travel_fee_per_km'>) {
+  if (location.travel_fee_mode === 'fixed') return location.travel_fee_fixed
+  if (location.travel_fee_mode === 'per_km') return location.travel_fee_per_km
+  return null
 }
 
 export function feeInput(value: number | null) {

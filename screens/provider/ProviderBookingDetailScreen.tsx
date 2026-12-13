@@ -27,7 +27,8 @@ import PetCareSection from '../../components/pet/PetCareSection'
 import RescheduleBookingSheet from './RescheduleBookingSheet'
 import ReportAction from '../../components/reports/ReportAction'
 import { getErrorMessage } from '../../utils/error'
-import { ScheduleConflictNotice } from '../../design-system/patterns'
+import { PriceBreakdown, ScheduleConflictNotice } from '../../design-system/patterns'
+import { bookingTravelFee } from '../../utils/travelFee'
 import { scheduleWarningLines } from './scheduleWarnings'
 import { FactGrid, InfoSection, IconLine, PetAvatar, StatusBadge, TaskHeader, bookingStatusBadge, formatAgeYears } from './providerDetailParts'
 
@@ -288,13 +289,28 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
 
           <InfoSection title="Serviço solicitado">
             <MGCard padding={space[4]}>
-              <View style={[styles.serviceRow, { gap: space[3] }]}>
-                <MGText variant="body" style={{ flex: 1, minWidth: 160 }}>{serviceLine}</MGText>
-                <View accessible accessibilityLabel={`Valor estimado ${formatMoney(data.price)}`} style={{ alignItems: 'flex-end' }}>
-                  <MGText variant="caption" color="secondary">Valor estimado</MGText>
-                  <MGText style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: colors.support.default, fontVariant: ['tabular-nums'] }}>{formatMoney(data.price)}</MGText>
+              {bookingTravelFee(data) ? (
+                // Plano 059: serviço, deslocamento e total gravados no pedido.
+                <View style={{ gap: space[2] }}>
+                  <MGText variant="body">{serviceLine}</MGText>
+                  <View style={{ borderTopWidth: 1, borderTopColor: colors.border.subtle }}>
+                    <PriceBreakdown
+                      testID="provider-booking-price"
+                      servicePrice={data.price}
+                      fee={bookingTravelFee(data)}
+                      total={data.total_price}
+                    />
+                  </View>
                 </View>
-              </View>
+              ) : (
+                <View style={[styles.serviceRow, { gap: space[3] }]}>
+                  <MGText variant="body" style={{ flex: 1, minWidth: 160 }}>{serviceLine}</MGText>
+                  <View accessible accessibilityLabel={`Valor estimado ${formatMoney(data.price)}`} style={{ alignItems: 'flex-end' }}>
+                    <MGText variant="caption" color="secondary">Valor estimado</MGText>
+                    <MGText style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: colors.support.default, fontVariant: ['tabular-nums'] }}>{formatMoney(data.price)}</MGText>
+                  </View>
+                </View>
+              )}
             </MGCard>
           </InfoSection>
 
