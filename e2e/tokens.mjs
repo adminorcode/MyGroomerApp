@@ -28,5 +28,6 @@ export const font = {
   display: 'Nunito-ExtraBold',
   regular: 'NunitoSans-Regular',
   semibold: 'NunitoSans-SemiBold',
+  italic: 'NunitoSans-Italic',
   extrabold: 'NunitoSans-ExtraBold',
 }

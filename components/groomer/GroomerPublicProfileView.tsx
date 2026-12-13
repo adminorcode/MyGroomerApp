@@ -94,7 +94,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
             variant="bodySmall"
             color="secondary"
             accessibilityLabel={travelFeeLabel}
-            style={{ marginTop: space[2], fontStyle: 'italic' }}
+            style={{ marginTop: space[2], fontFamily: fonts.italic, fontWeight: 'normal' }}
           >
             {travelFeeLabel}
           </MGText>

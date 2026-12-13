@@ -11,6 +11,8 @@ export const fonts = {
     medium: 'NunitoSans-Medium',
     semibold: 'NunitoSans-SemiBold',
     bold: 'NunitoSans-Bold',
+    /** Nunito Sans 400 itálico: textos de apoio em itálico (plano 059). */
+    italic: 'NunitoSans-Italic',
     /** Nunito Sans 800: opção selecionada (D-04). */
     extrabold: 'NunitoSans-ExtraBold',
     /** Nunito 800: display, títulos, preço e logotipo (D-02). */

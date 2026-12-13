@@ -18,7 +18,7 @@ import {
   startRun,
 } from './harness.mjs'
 import { apiUrl } from './harness.mjs'
-import { color } from './tokens.mjs'
+import { color, font } from './tokens.mjs'
 
 const require = createRequire(import.meta.url)
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../API')
@@ -267,11 +267,12 @@ async function profileLabels() {
     await shot(page, shotName, line)
     const look = await line.evaluate(el => {
       const s = getComputedStyle(el)
-      return { style: s.fontStyle, size: parseFloat(s.fontSize), color: s.color }
+      return { family: s.fontFamily, size: parseFloat(s.fontSize), color: s.color }
     })
     const bodySize = await page.getByText(/Raio de até/).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))
-    check(`AC-ui linha da taxa em itálico, menor que o texto do cartão e em text.secondary (${mode})`,
-      look.style === 'italic' && look.size < bodySize && look.color === color.text.secondary, JSON.stringify({ ...look, bodySize }))
+    const italicLoaded = await page.evaluate(f => document.fonts.check(`14px "${f}"`) && [...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded'), font.italic)
+    check(`AC-ui linha da taxa na Nunito Sans Italic carregada, menor que o texto do cartão e em text.secondary (${mode})`,
+      look.family.includes(font.italic) && italicLoaded && look.size < bodySize && look.color === color.text.secondary, JSON.stringify({ ...look, bodySize, italicLoaded }))
     if (mode === 'per_km') {
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: width === 320 ? 844 : 900 })
