@@ -1,5 +1,6 @@
 import { BookingStatus, CreateBookingInput, CreateBookingResponse } from "../types/booking.types"
 import api from "./api"
+import type { TravelFeeQuote } from "../utils/travelFee"
 
 export type BookingSlots = {
     slots: string[]
@@ -7,6 +8,10 @@ export type BookingSlots = {
     price: number
     /** Plano 036: deslocamento estimado de ida (igual à volta) usado no bloco do horário. */
     travel_minutes: number | null
+    /** Plano 059: taxa calculada pela API; null sem modalidade gravada. */
+    travel_fee?: TravelFeeQuote | null
+    /** Plano 059: serviço + deslocamento; null quando o por km ficou a combinar. */
+    total_price?: number | null
     timezone: 'America/Sao_Paulo'
 }
 

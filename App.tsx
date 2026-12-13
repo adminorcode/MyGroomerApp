@@ -37,6 +37,7 @@ export default function App() {
     [fonts.medium]: require('./assets/fonts/NunitoSans-Medium.ttf'),
     [fonts.semibold]: require('./assets/fonts/NunitoSans-SemiBold.ttf'),
     [fonts.bold]: require('./assets/fonts/NunitoSans-Bold.ttf'),
+    [fonts.italic]: require('./assets/fonts/NunitoSans-Italic.ttf'),
     [fonts.extrabold]: require('./assets/fonts/NunitoSans-ExtraBold.ttf'),
     [fonts.display]: require('./assets/fonts/Nunito-ExtraBold.ttf'),
   })
