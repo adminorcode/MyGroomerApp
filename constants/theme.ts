@@ -11,6 +11,8 @@ export const fonts = {
     medium: 'NunitoSans-Medium',
     semibold: 'NunitoSans-SemiBold',
     bold: 'NunitoSans-Bold',
+    /** Nunito Sans 400 itálico: textos de apoio em itálico (plano 059). */
+    italic: 'NunitoSans-Italic',
     /** Nunito Sans 800: opção selecionada (D-04). */
     extrabold: 'NunitoSans-ExtraBold',
     /** Nunito 800: display, títulos, preço e logotipo (D-02). */
@@ -36,6 +38,8 @@ export const typography = {
 
 export const layout = {
     contentMaxWidth: 720,
+    /** 071: telas de painel (área de admin) no computador usam esta largura máxima. */
+    adminMaxWidth: 1440,
     formMaxWidth: 480,
     tabBarHeight: 72,
     screenPadding: space[4],

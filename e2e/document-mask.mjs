@@ -78,7 +78,7 @@ try {
   check('PM-03 colar com +55 e máscara não duplica pontuação', await field('Telefone').inputValue() === '(11) 98765-4321', await field('Telefone').inputValue())
   await field('E-mail').fill('document-mask@mygroomer.test')
   await field('Experiência').fill('Atendimento domiciliar há cinco anos.')
-  await field('Certificações').fill('Curso profissional de banho e tosa.')
+  await field('Certificações ou formação').fill('Curso profissional de banho e tosa.')
   await field('Senha').fill('LocalTest#2026')
   await page.getByRole('checkbox', { name: 'Groomer', exact: true }).click()
   let sent

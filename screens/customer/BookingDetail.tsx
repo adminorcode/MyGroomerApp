@@ -13,12 +13,15 @@ import type { MGIconName } from '../../design-system/components'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { radius, space } from '../../design-system/tokens'
 import BookingStatusBadge from '../../design-system/patterns/BookingStatusBadge'
+import PriceBreakdown from '../../design-system/patterns/PriceBreakdown'
+import { bookingTravelFee } from '../../utils/travelFee'
 import { BookingStatus } from '../../types/booking.types'
 import { formatDateTime } from '../../utils/formatDate'
 import { useCreateConversation } from '../../hooks/useConversations'
 import { useRuntime } from '../../context/RuntimeContext'
 import { getErrorMessage } from '../../utils/error'
 import { formatMoney } from '../../utils/formatMoney'
+import ReportAction from '../../components/reports/ReportAction'
 
 type BookingDetailNavigationProp = CompositeNavigationProp<
     StackNavigationProp<BookingsStackParamList, 'BookingDetail'>,
@@ -140,13 +143,14 @@ const BookingDetail = ({ navigation, route }: Props) => {
                                 {`com ${data.provider_name}`}
                             </MGText>
                         </View>
-                        <View
-                            accessible
-                            accessibilityLabel={`Valor estimado: ${formatMoney(data.price)}`}
-                            style={[styles.priceRow, { borderTopColor: colors.border.subtle }]}
-                        >
-                            <MGText variant="bodySmall" color="secondary">Valor estimado</MGText>
-                            <MGText variant="numeric" color="support">{formatMoney(data.price)}</MGText>
+                        {/* Plano 059: serviço, deslocamento e total gravados no pedido. */}
+                        <View style={[styles.priceRow, { borderTopColor: colors.border.subtle }]}>
+                            <PriceBreakdown
+                                testID="booking-detail-price"
+                                servicePrice={data.price}
+                                fee={bookingTravelFee(data)}
+                                total={data.total_price}
+                            />
                         </View>
                     </MGCard>
 
@@ -219,6 +223,8 @@ const BookingDetail = ({ navigation, route }: Props) => {
                                 disabled={isPending}
                             />
                         ) : null}
+                        {/* 067: denunciar o atendimento ou o profissional. */}
+                        <ReportAction context={{ kind: 'booking', bookingId, counterpartName: data.provider_name }} />
                     </View>
                 </ScrollView>
             )}
@@ -245,12 +251,9 @@ const styles = StyleSheet.create({
         marginBottom: space[3],
     },
     priceRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
         borderTopWidth: 1,
         marginTop: space[3],
-        paddingTop: space[3],
+        paddingTop: space[1],
     },
     infoRow: {
         flexDirection: 'row',

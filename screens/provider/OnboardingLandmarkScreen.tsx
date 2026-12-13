@@ -23,6 +23,12 @@ export function ProfessionalRegistrationStepScreen({ navigation }: RegistrationP
     const menu = await getProviderMenu()
     // Refresh the available professions while preserving edits made in the service step.
     menuDraft.refreshTypes(menu.data.types)
+    // Ticket 062: aberto pelo "Editar" da revisão (ex.: para enviar a foto do documento), volta à revisão.
+    const routes = navigation.getState()?.routes ?? []
+    if (routes[routes.length - 2]?.name === 'SetupReview') {
+      navigation.goBack()
+      return
+    }
     navigation.navigate('ServiceMenu')
   }
   return <ProfessionalRegistrationForm authenticated tealHeader onBack={() => navigation.goBack()} onExit={() => {

@@ -193,12 +193,13 @@ async function runMainFlow(browser) {
   const coverageStroke = await frame.locator('.mg-radius').first().getAttribute('stroke')
   check('CMP-16 cobertura do raio usa action.link', (coverageStroke ?? '').toLowerCase() === '#b01256', coverageStroke ?? 'sem stroke')
 
-  // Taxa (D-02): Inclusa, Sob consulta e Por km; o valor por km só em Por km, com máscara.
-  const fees = await Promise.all(['Inclusa', 'Sob consulta', 'Por km'].map(label => page.getByRole('radio', { name: label, exact: true }).count()))
-  check('057 AC-03 taxas Inclusa, Sob consulta e Por km', fees.every(count => count === 1))
+  // Taxa (plano 059): Sem taxa, Valor fixo e Por km; cada valor só na própria modalidade, com máscara.
+  const fees = await Promise.all(['Sem taxa', 'Valor fixo', 'Por km'].map(label => page.getByRole('radio', { name: label, exact: true }).count()))
+  const oldFees = await Promise.all(['Inclusa', 'Sob consulta'].map(label => page.getByRole('radio', { name: label, exact: true }).count()))
+  check('059 AC-01 taxas Sem taxa, Valor fixo e Por km, sem Inclusa e Sob consulta', fees.every(count => count === 1) && oldFees.every(count => count === 0))
   check('057 AC-03 valor por km escondido antes de Por km', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0)
-  await page.getByRole('radio', { name: 'Sob consulta', exact: true }).click()
-  check('057 AC-03 Sob consulta não pede valor', await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0)
+  await page.getByRole('radio', { name: 'Valor fixo', exact: true }).click()
+  check('059 AC-01 Valor fixo pede o valor fixo, não o por km', await page.getByRole('textbox', { name: 'Valor fixo' }).count() === 1 && await page.getByRole('textbox', { name: 'Valor por km' }).count() === 0)
   await page.getByRole('radio', { name: 'Por km', exact: true }).click()
   const perKm = page.getByRole('textbox', { name: 'Valor por km' })
   await perKm.pressSequentially('350')
@@ -211,8 +212,8 @@ async function runMainFlow(browser) {
   await perKm.pressSequentially('350')
   await shot(page, 'endereco-base-por-km')
 
-  await page.getByRole('radio', { name: 'Inclusa', exact: true }).click()
-  check('057 AC-03 Inclusa esconde o valor por km', await perKm.count() === 0)
+  await page.getByRole('radio', { name: 'Sem taxa', exact: true }).click()
+  check('057 AC-03 Sem taxa esconde o valor por km', await perKm.count() === 0)
   const continueButton = button(page, 'Continuar')
   await waitEnabled(page)
   const continueBox = await boxOf(continueButton)
@@ -275,7 +276,7 @@ async function runMapFlows(browser) {
   await openLocation(failing)
   await fillLocation(failing)
   await selectRadius(failing, 5)
-  await failing.getByRole('radio', { name: 'Inclusa', exact: true }).click()
+  await failing.getByRole('radio', { name: 'Sem taxa', exact: true }).click()
   const unavailable = failing.getByLabel('Mapa indisponível')
   await unavailable.waitFor({ timeout: 20000 })
   check('AC-08 erro do mapa explica com texto e mantém o ponto', await failing.getByText('O mapa não carregou. O ponto continua no endereço escolhido.', { exact: true }).count() > 0)

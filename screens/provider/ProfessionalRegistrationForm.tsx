@@ -9,7 +9,7 @@ import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { clearRegistrationDraft, loadRegistrationDraft, saveRegistrationDraft } from '../../services/professionalRegistrationDraft'
 import { getProfessionalRegistration, getPublicProfessionalTypes, saveProfessionalRegistration } from '../../services/professionalRegistration.service'
 import { getErrorMessage } from '../../utils/error'
-import { emptyRegistration, FILE_TYPES, MAX_FILES, MAX_FILE_SIZE, ProfessionalRegistration, registrationErrors, registrationPayload, RegistrationAttachment } from './professionalRegistrationModel'
+import { emptyRegistration, evidenceOf, FILE_TYPES, IDENTITY_FILE_TYPES, identityDocumentOf, isIdentityDocument, MAX_FILES, MAX_FILE_SIZE, ProfessionalRegistration, registrationErrors, registrationPayload, RegistrationAttachment } from './professionalRegistrationModel'
 import { useAuthStore } from '../../store/authStore'
 import ProfessionalDocumentField from './ProfessionalDocumentField'
 import MGArtwork from '../../design-system/components/MGArtwork'
@@ -17,6 +17,7 @@ import { OptionCard, StepFooter, StepProgress } from '../../design-system/patter
 import AuthTaskLayout from '../../components/auth/AuthTaskLayout'
 import PasswordField from '../../components/auth/PasswordField'
 import PhoneField from '../../components/auth/PhoneField'
+import { APP_NAME } from '../../constants/brand'
 
 type Props = {
   authenticated?: boolean
@@ -33,6 +34,12 @@ type Props = {
 function FieldRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   const { space } = useMGTheme()
   return <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}><View style={{ paddingTop: space[1] }}>{icon}</View><View style={{ flex: 1, minWidth: 0 }}>{children}</View></View>
+}
+
+/** Tamanho legível: arquivos pequenos em KB (antes apareciam como "0 MB"). */
+function fileSizeLabel(size: number) {
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024)).toLocaleString('pt-BR')} KB`
+  return `${(size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MB`
 }
 
 async function attachmentFromAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<RegistrationAttachment> {
@@ -73,6 +80,8 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const [readingFiles, setReadingFiles] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
+  const [identityError, setIdentityError] = useState<string | null>(null)
+  const [readingIdentity, setReadingIdentity] = useState(false)
   const [draftError, setDraftError] = useState<string | null>(null)
   const [initializing, setInitializing] = useState(!authenticated)
   const [restored, setRestored] = useState(false)
@@ -119,7 +128,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const iconProps = { size: space[6], color: colors.text.primary, strokeWidth: 1.8 }
 
   const save = async (mode: 'draft' | 'continue') => {
-    if (busy || readingFiles || initializing) return
+    if (busy || readingFiles || readingIdentity || initializing) return
     setError(null)
     // A temporary catalog failure must not erase the selection from a saved draft.
     const payload = registrationPayload({ ...value, professional_type_ids: types.data ? availableSelection : value.professional_type_ids })
@@ -158,7 +167,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
       const failures: string[] = []
       for (const asset of result.assets) {
         try {
-          if (value.attachments.length + accepted.length >= MAX_FILES) throw new Error('Você pode anexar até 5 arquivos. Remova um para selecionar outro.')
+          if (evidenceOf(value).length + accepted.length >= MAX_FILES) throw new Error('Você pode anexar até 5 arquivos. Remova um para selecionar outro.')
           accepted.push(await attachmentFromAsset(asset))
         } catch (caught) { failures.push(getErrorMessage(caught)) }
         finally { if (Platform.OS === 'web' && asset.uri.startsWith('blob:')) URL.revokeObjectURL(asset.uri) }
@@ -168,6 +177,28 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
     } catch (caught) { setFileError(getErrorMessage(caught)) }
     finally { setReadingFiles(false) }
   }
+
+  // Ticket 062 (D11): foto do RG ou da CNH, uma só, JPG ou PNG. Trocar substitui a anterior.
+  const selectIdentity = async () => {
+    setIdentityError(null)
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: IDENTITY_FILE_TYPES, multiple: false, copyToCacheDirectory: true, base64: false })
+      if (result.canceled || !result.assets?.[0]) return
+      const asset = result.assets[0]
+      setReadingIdentity(true)
+      try {
+        const file = await attachmentFromAsset(asset)
+        if (!IDENTITY_FILE_TYPES.includes(file.mime_type)) throw new Error(`${asset.name}: a foto do documento deve ser JPG ou PNG.`)
+        setValue(previous => ({ ...previous, attachments: [...previous.attachments.filter(item => !isIdentityDocument(item)), { ...file, kind: 'identity_document' }] }))
+      } finally {
+        if (Platform.OS === 'web' && asset.uri.startsWith('blob:')) URL.revokeObjectURL(asset.uri)
+      }
+    } catch (caught) { setIdentityError(getErrorMessage(caught)) }
+    finally { setReadingIdentity(false) }
+  }
+  const identity = identityDocumentOf(value)
+  const evidence = evidenceOf(value)
+  const fileBusy = !!busy || readingFiles || readingIdentity
 
   const awaitingAccount = authenticated && (registration.isLoading || (!loadedAccount.current && !!registration.data))
   // Revisão UI (027): a orientação de tipo só vale quando o formulário está visível (não em carregamento nem erro).
@@ -185,7 +216,24 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
       {row(<Phone {...iconProps} />, <PhoneField required value={value.phone_number} editable={!busy} onChange={next => update('phone_number', next)} onBlur={() => touch('phone_number')} error={fieldError('phone_number')} />)}
       {row(<Mail {...iconProps} />, <MGTextField required label="E-mail" placeholder="seuemail@exemplo.com" value={value.email} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} editable={!authenticated && !registeredEmail && !busy} onChangeText={next => update('email', next)} onBlur={() => touch('email')} error={fieldError('email')} helperText={authenticated || registeredEmail ? 'E-mail de acesso da sua conta.' : undefined} />)}
       {row(<PawPrint {...iconProps} />, <View><MGTextField required label="Experiência" placeholder="Conte há quanto tempo trabalha na área, seus principais serviços e diferenciais." value={value.experience} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('experience', next)} onBlur={() => touch('experience')} error={fieldError('experience')} compact />{counter(value.experience.length)}</View>)}
-      {row(<Award {...iconProps} />, <View><MGTextField required label="Certificações" placeholder="Liste seus cursos, formações ou certificações relevantes." value={value.certifications} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('certifications', next)} onBlur={() => touch('certifications')} error={fieldError('certifications')} compact />{counter(value.certifications.length)}</View>)}
+      {row(<IdCard {...iconProps} />, (
+        <View testID="identity-document-field" style={{ padding: space[4], gap: space[3], marginBottom: space[4], borderWidth: 1, borderColor: colors.border.control, borderRadius: radius.md, backgroundColor: colors.surface.default }}>
+          <View style={{ gap: space[1] }}>
+            <MGText variant="title">Foto do RG ou da CNH</MGText>
+            <MGText variant="bodySmall">Obrigatória para enviar o cadastro à validação. Só a equipe do {APP_NAME} vê esta foto.</MGText>
+            <MGText variant="caption" color="secondary">JPG ou PNG · até 10 MB · frente do documento, legível</MGText>
+          </View>
+          {identity ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <View style={{ flex: 1, minWidth: 0 }}><MGText variant="bodySmall" style={{ flexShrink: 1 }}>{identity.name}</MGText><MGText variant="caption" color="secondary">{fileSizeLabel(identity.size)}</MGText></View>
+              <MGIconButton accessibilityLabel={`Remover a foto do documento ${identity.name}`} disabled={fileBusy} onPress={() => update('attachments', value.attachments.filter(item => !isIdentityDocument(item)))} icon={<Trash2 color={colors.feedback.error} size={space[5]} />} />
+            </View>
+          ) : null}
+          <MGButton label={identity ? 'Trocar foto do documento' : 'Enviar foto do documento'} variant="secondary" disabled={fileBusy} loading={readingIdentity} onPress={() => { void selectIdentity() }} />
+          {identityError ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{identityError}</MGText> : null}
+        </View>
+      ))}
+      {row(<Award {...iconProps} />, <View><MGTextField label="Certificações ou formação" helperText="Opcional." placeholder="Liste seus cursos, formações ou certificações relevantes." value={value.certifications} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('certifications', next)} onBlur={() => touch('certifications')} error={fieldError('certifications')} compact />{counter(value.certifications.length)}</View>)}
       <View style={{ gap: space[2], marginBottom: space[4] }}>
         <MGText variant="label">Tipos de atuação *</MGText>
         {types.isLoading || types.isError ? null : !types.data?.length ? <MGText variant="bodySmall" color="secondary">Nenhum tipo de atuação disponível no momento. Tente novamente mais tarde.</MGText> : (
@@ -200,10 +248,10 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
         {fieldError('professional_type_ids') ? <MGText variant="caption" color="error">{fieldError('professional_type_ids')}</MGText> : null}
       </View>
       <View style={{ padding: space[4], gap: space[3], borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border.control, borderRadius: radius.md, backgroundColor: colors.surface.default }}>
-        <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}><FileUp size={space[8]} color={colors.text.primary} /><View style={{ flex: 1, gap: space[1] }}><MGText variant="title">Anexar evidências</MGText><MGText variant="bodySmall" >Envie certificados, diplomas ou outros comprovantes da sua experiência.</MGText><MGText variant="caption" color="secondary">JPG, PNG ou PDF · até 10 MB por arquivo · máximo de 5 arquivos</MGText></View></View>
-        <MGButton label="Selecionar arquivos" variant="secondary" disabled={!!busy || readingFiles || value.attachments.length >= MAX_FILES} loading={readingFiles} onPress={() => { void selectFiles() }} />
+        <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}><FileUp size={space[8]} color={colors.text.primary} /><View style={{ flex: 1, gap: space[1] }}><MGText variant="title">Anexar evidências (opcional)</MGText><MGText variant="bodySmall" >Envie certificados, diplomas ou outros comprovantes da sua experiência.</MGText><MGText variant="caption" color="secondary">JPG, PNG ou PDF · até 10 MB por arquivo · máximo de 5 arquivos</MGText></View></View>
+        <MGButton label="Selecionar arquivos" variant="secondary" disabled={fileBusy || evidence.length >= MAX_FILES} loading={readingFiles} onPress={() => { void selectFiles() }} />
         {readingFiles ? <MGText accessibilityLiveRegion="polite" variant="bodySmall" color="info">Lendo os arquivos selecionados…</MGText> : null}
-        {value.attachments.map((attachment, index) => <View key={attachment.id ?? `${index}-${attachment.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><View style={{ flex: 1 }}><MGText variant="bodySmall" style={{ flexShrink: 1 }}>{attachment.name}</MGText><MGText variant="caption" color="secondary">{(attachment.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MB</MGText></View><MGIconButton accessibilityLabel={`Remover ${attachment.name}`} disabled={!!busy || readingFiles} onPress={() => update('attachments', value.attachments.filter((_, itemIndex) => itemIndex !== index))} icon={<Trash2 color={colors.feedback.error} size={space[5]} />} /></View>)}
+        {evidence.map((attachment, index) => <View key={attachment.id ?? `${index}-${attachment.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><View style={{ flex: 1 }}><MGText variant="bodySmall" style={{ flexShrink: 1 }}>{attachment.name}</MGText><MGText variant="caption" color="secondary">{fileSizeLabel(attachment.size)}</MGText></View><MGIconButton accessibilityLabel={`Remover ${attachment.name}`} disabled={!!busy || readingFiles} onPress={() => update('attachments', value.attachments.filter(item => item !== attachment))} icon={<Trash2 color={colors.feedback.error} size={space[5]} />} /></View>)}
         {fileError ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{fileError}</MGText> : null}
       </View>
       {!authenticated ? <View style={{ marginTop: space[5] }}><PasswordField required label="Senha" value={password} autoComplete={registeredEmail ? 'current-password' : 'new-password'} textContentType={registeredEmail ? 'password' : 'newPassword'} editable={!busy} toggleDisabled={!!busy} onChangeText={setPassword} onBlur={() => touch('password')} error={fieldError('password')} helperText={registeredEmail ? 'Use a senha definida ao criar esta conta. Ela não é salva no rascunho.' : '8 ou mais caracteres, com maiúscula, minúscula, número e símbolo. A senha não é salva no rascunho.'} compact /></View> : null}
@@ -216,7 +264,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
       {draftError ? <MGText accessibilityRole="alert" variant="bodySmall" color="error">{draftError}</MGText> : null}
     </>
   )
-  const humanReview = <View style={{ flexDirection: 'row', gap: space[3], padding: space[4], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.default }}><ShieldCheck size={space[8]} color={colors.text.primary} /><View style={{ flex: 1, gap: space[1] }}><MGText variant="title">Validação feita por pessoas reais</MGText><MGText variant="bodySmall" >Seus dados e certificações serão analisados pela nossa equipe. Continuar não torna seu perfil verificado.</MGText></View></View>
+  const humanReview = <View style={{ flexDirection: 'row', gap: space[3], padding: space[4], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.default }}><ShieldCheck size={space[8]} color={colors.text.primary} /><View style={{ flex: 1, gap: space[1] }}><MGText variant="title">Validação feita por pessoas reais</MGText><MGText variant="bodySmall" >Seus dados, a foto do documento e as fotos dos seus trabalhos serão analisados pela nossa equipe. Continuar não torna seu perfil verificado.</MGText></View></View>
   const statusMessages = (
     <>
       {error ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{error}</MGText> : null}

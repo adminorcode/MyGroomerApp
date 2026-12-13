@@ -49,5 +49,6 @@ export const palette = {
     info: '#004F7C',
     infoSurface: '#CDDFEF',
   },
-  overlay: { scrim: 'rgba(16,12,13,0.48)' },
+  // viewer: fundo da galeria de fotos em tela cheia (072), quase opaco para a foto ganhar contraste.
+  overlay: { scrim: 'rgba(16,12,13,0.48)', viewer: 'rgba(16,12,13,0.94)' },
 } as const

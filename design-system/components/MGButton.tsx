@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -10,6 +10,7 @@ import {
 import MGText from './MGText'
 import { control, type MGControlSize } from '../tokens'
 import { useMGTheme } from '../theme/useMGTheme'
+import { isFocusVisible } from '../theme/focusVisible'
 
 export type MGButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'destructive'
 
@@ -50,6 +51,11 @@ export default function MGButton({
   const { colors, space, elevation } = useMGTheme()
   const [focused, setFocused] = useState(false)
   const blocked = disabled || loading
+  // O navegador tira o foco de um botão que fica desabilitado sem disparar `blur`;
+  // sem isto o anel ficava preso e vários botões mostravam foco ao mesmo tempo.
+  useEffect(() => {
+    if (blocked) setFocused(false)
+  }, [blocked])
   const flat = typeof style === 'function' ? undefined : StyleSheet.flatten(style)
   // Telas legadas que pedem outra altura continuam valendo; o padrão vem do tamanho.
   const askedHeight = typeof flat?.height === 'number'
@@ -127,7 +133,8 @@ export default function MGButton({
       aria-busy={loading}
       disabled={blocked}
       onFocus={(event) => {
-        setFocused(true)
+        // Anel só no foco de teclado, como o MGChip (clique com o mouse não mostra o anel).
+        setFocused(isFocusVisible(event))
         onFocus?.(event)
       }}
       onBlur={(event) => {

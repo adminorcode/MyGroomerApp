@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { RequestGroup } from '../../types/request.types'
 import { formatMoney } from '../../utils/formatMoney'
+import { TOTAL_TO_AGREE, TravelFeeQuote, totalLabel, travelFeeShortLabel } from '../../utils/travelFee'
 import MGAvatar from '../components/MGAvatar'
 import MGBadge, { MGBadgeTone } from '../components/MGBadge'
 import MGButton from '../components/MGButton'
@@ -33,6 +34,13 @@ export type RequestCardProps = {
   scheduledAtLabel: string
   location?: string | null
   price?: number | null
+  /**
+   * Plano 059: taxa de deslocamento gravada no pedido. Com ela, o rodapé mostra o total estimado
+   * (serviço + deslocamento) e uma linha curta do deslocamento. Sem ela (pedido antigo), só o valor.
+   */
+  travelFee?: TravelFeeQuote | null
+  /** Serviço + deslocamento gravados; null quando o por km ficou a combinar. */
+  totalPrice?: number | null
   /** Plano 040: produtos que o tutor prefere que sejam usados. */
   tutorProducts?: string | null
   /** Plano 036: frases de possível conflito na agenda, enquanto houver chance de conflito. */
@@ -57,6 +65,8 @@ export default function RequestCard({
   scheduledAtLabel,
   location,
   price,
+  travelFee = null,
+  totalPrice,
   tutorProducts,
   conflictLines = [],
   group,
@@ -130,14 +140,33 @@ export default function RequestCard({
         ) : null}
         <MGDivider space={space[3]} />
         <View style={[styles.footer, { gap: space[3] }]}>
-          <View style={styles.price}>
-            <MGText variant="caption" color="secondary">Valor estimado</MGText>
-            {price == null ? (
-              <MGText variant="title">Valor não informado</MGText>
-            ) : (
-              <MGText style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 28, color: colors.support.default, fontVariant: ['tabular-nums'] }}>{formatMoney(price)}</MGText>
-            )}
-          </View>
+          {travelFee && price != null ? (
+            <View
+              style={styles.price}
+              testID="request-card-total"
+              accessible
+              accessibilityLabel={`Total estimado: ${totalLabel(totalPrice)}. Serviço ${formatMoney(price)} · ${travelFeeShortLabel(travelFee)}`}
+            >
+              <MGText variant="caption" color="secondary">Total estimado</MGText>
+              {totalPrice == null ? (
+                <MGText variant="body" color="support" style={{ fontFamily: fonts.semibold }}>{TOTAL_TO_AGREE}</MGText>
+              ) : (
+                <MGText style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 28, color: colors.support.default, fontVariant: ['tabular-nums'] }}>{formatMoney(totalPrice)}</MGText>
+              )}
+              <MGText variant="caption" color="secondary" testID="request-card-travel">
+                {`Serviço ${formatMoney(price)} · ${travelFeeShortLabel(travelFee)}`}
+              </MGText>
+            </View>
+          ) : (
+            <View style={styles.price}>
+              <MGText variant="caption" color="secondary">Valor estimado</MGText>
+              {price == null ? (
+                <MGText variant="title">Valor não informado</MGText>
+              ) : (
+                <MGText style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 28, color: colors.support.default, fontVariant: ['tabular-nums'] }}>{formatMoney(price)}</MGText>
+              )}
+            </View>
+          )}
           {canRespond ? (
             <View style={[styles.actions, { gap: space[2] }]}>
               <MGButton

@@ -1,3 +1,4 @@
+import type { TravelFeeMode } from '../utils/travelFee'
 import { ScheduleWarning } from './request.types'
 import { PressableProps, StyleProp, ViewStyle } from "react-native"
 
@@ -37,6 +38,13 @@ export interface Booking {
     customer_longitude?: number
     /** Plano 040: produtos que o tutor vai levar; nulo quando a opção ficou desligada. */
     tutor_products?: string | null
+    /** Plano 059: taxa gravada no pedido; ausente em pedidos anteriores. */
+    travel_fee_mode?: TravelFeeMode | null
+    travel_fee_amount?: number | null
+    travel_fee_per_km?: number | null
+    travel_round_trip_km?: number | null
+    /** Plano 059: serviço + deslocamento gravados; null quando o por km ficou a combinar. */
+    total_price?: number | null
     /** Plano 036: só para o profissional, enquanto houver chance de conflito. */
     schedule_warnings?: ScheduleWarning[]
     created_at: Date

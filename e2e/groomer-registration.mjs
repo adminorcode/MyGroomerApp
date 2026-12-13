@@ -46,7 +46,7 @@ async function fillValid(page) {
   await field(page, 'Telefone').fill('(11) 98765-4321')
   await field(page, 'E-mail').fill(email)
   await field(page, 'Experiência').fill('Trabalho com banho, tosa e cuidados em domicílio há cinco anos.')
-  await field(page, 'Certificações').fill('Curso de banho e tosa e primeiros socorros para pets.')
+  await field(page, 'Certificações ou formação').fill('Curso de banho e tosa e primeiros socorros para pets.')
   await field(page, 'Senha').fill(password)
 }
 async function chooseFiles(page, files) {
@@ -112,7 +112,7 @@ async function run() {
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
   check('AC-01 telefone inválido visível', await page.getByText('Informe um telefone brasileiro válido com DDD.', { exact: true }).isVisible())
   await field(page, 'Telefone').fill('(11) 98765-4321')
-  for (const name of ['Experiência', 'Certificações']) {
+  for (const name of ['Experiência', 'Certificações ou formação']) {
     await field(page, name).fill('a'.repeat(501))
     check(`AC-02 ${name} limita 500`, (await field(page, name).inputValue()).length === 500)
   }
@@ -122,6 +122,20 @@ async function run() {
   await page.getByRole('checkbox', { name: typeName, exact: true }).click()
   await page.getByRole('checkbox', { name: typeName, exact: true, checked: true }).waitFor()
   check('AC-06 seleção múltipla acessível', await page.getByRole('checkbox', { name: 'Groomer', exact: true }).isChecked() && await page.getByRole('checkbox', { name: typeName, exact: true }).isChecked())
+  // Ticket 062 (D13): "Certificações ou formação" é opcional — vazio não gera erro.
+  // Só toca e sai do campo: com o resto válido, "Continuar" já criaria a conta.
+  await field(page, 'Certificações ou formação').fill('')
+  await field(page, 'Certificações ou formação').blur()
+  check('062 AC-02 certificações vazias não geram erro', await page.getByText('Informe suas certificações ou formação.', { exact: true }).count() === 0 && await page.getByText('Certificações ou formação *', { exact: true }).count() === 0)
+  await field(page, 'Certificações ou formação').fill('Curso de banho e tosa e primeiros socorros para pets.')
+  // Ticket 062 (D11): foto do RG ou da CNH no cadastro, separada das evidências.
+  const identityChooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Enviar foto do documento', exact: true }).click()
+  await (await identityChooser).setFiles([{ name: 'rg.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lK0AAAAASUVORK5CYII=', 'base64') }])
+  await page.getByRole('button', { name: 'Remover a foto do documento rg.png' }).waitFor({ timeout: 10000 })
+  check('062 AC-01 foto do documento aparece no campo próprio', await page.getByRole('button', { name: 'Trocar foto do documento', exact: true }).count() === 1)
+  await page.getByTestId('identity-document-field').scrollIntoViewIfNeeded()
+  await shot(page, '04a-identity-document-mobile')
   await chooseFiles(page, [{ name: 'arquivo.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('invalid') }])
   await page.getByText('arquivo.exe: selecione um arquivo JPG, PNG ou PDF.', { exact: true }).waitFor()
   check('AC-03 tipo inválido recusado', await page.getByRole('button', { name: /Remover arquivo.exe/ }).count() === 0)
@@ -139,6 +153,7 @@ async function run() {
   await chooseFiles(page, files)
   await page.getByRole('button', { name: /Remover curso.jpg/ }).waitFor({ timeout: 10000 })
   check('AC-03 três formatos aceitos', await page.getByRole('button', { name: /Remover (certificado.pdf|evidencia.png|curso.jpg)/ }).count() === 3)
+  check('062 as evidências não contam a foto do documento (botão de evidências segue ativo)', await page.getByRole('button', { name: 'Selecionar arquivos', exact: true }).isEnabled())
   await shot(page, '04-attachments-mobile')
   await page.getByRole('link', { name: 'Salvar e terminar depois', exact: true }).click()
   await page.getByRole('button', { name: 'Sou profissional' }).waitFor()
@@ -194,12 +209,13 @@ async function run() {
   check('AC-05 conta permanece não verificada', account.rows.length === 1 && account.rows[0].is_verified === false)
   const links = await pool.query('SELECT professional_type_id FROM provider_professional_types WHERE provider_id=$1', [providerId])
   check('AC-06 dois tipos persistidos', links.rows.length === 2 && links.rows.some(row => row.professional_type_id === types[0]) && links.rows.some(row => row.professional_type_id === groomerType.id))
-  const stored = await pool.query('SELECT name,size,octet_length(content) AS bytes FROM provider_registration_attachments WHERE provider_id=$1', [providerId])
-  check('AC-03 três conteúdos persistidos privados', stored.rows.length === 3 && stored.rows.every(row => row.size === row.bytes))
+  const stored = await pool.query('SELECT name,size,kind,octet_length(content) AS bytes FROM provider_registration_attachments WHERE provider_id=$1', [providerId])
+  check('AC-03 três evidências e a foto do documento persistidas privadas', stored.rows.length === 4 && stored.rows.every(row => row.size === row.bytes) && stored.rows.filter(row => row.kind === 'identity_document').map(row => row.name).join() === 'rg.png', JSON.stringify(stored.rows.map(row => [row.name, row.kind])))
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await field(page, 'Experiência').waitFor()
   check('AC-01 máscara de CPF aplicada aos dados autenticados', await field(page, 'CPF / CNPJ').inputValue() === '529.982.247-25')
   check('AC-04 G02 autenticada recupera arquivos', await page.getByRole('button', { name: /Remover certificado.pdf/ }).count() === 1 && !(await field(page, 'E-mail').isEditable()))
+  check('062 AC-01 cadastro autenticado recupera a foto do documento', await page.getByRole('button', { name: 'Remover a foto do documento rg.png' }).count() === 1)
   check('AC-05 aviso de análise humana', await page.getByText('Validação feita por pessoas reais', { exact: true }).isVisible())
   await page.getByRole('button', { name: 'Voltar', exact: true }).scrollIntoViewIfNeeded()
   await shot(page, '12-authenticated-top')
@@ -224,7 +240,7 @@ async function run() {
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
   await page.getByRole('button', { name: 'Adicionar serviço', exact: true }).waitFor()
   const removed = await pool.query('SELECT count(*)::int AS count FROM provider_registration_attachments WHERE provider_id=$1', [providerId])
-  check('AC-03 remoção persistida no Continue', removed.rows[0].count === 2)
+  check('AC-03 remoção persistida no Continue (2 evidências e a foto do documento)', removed.rows[0].count === 3)
 
   for (const mode of ['empty', 'error']) {
     const state = await openPage(browser)
@@ -258,7 +274,7 @@ async function run() {
   check('UI contraste de label AA', ratio >= 4.5, `ratio=${ratio.toFixed(2)}`)
   await desktop.setViewportSize({ width: 320, height: 760 })
   await shot(desktop, '08-narrow-top')
-  await field(desktop, 'Certificações').scrollIntoViewIfNeeded()
+  await field(desktop, 'Certificações ou formação').scrollIntoViewIfNeeded()
   await shot(desktop, '09-narrow-fields')
   await desktop.getByText('Validação feita por pessoas reais', { exact: true }).scrollIntoViewIfNeeded()
   await shot(desktop, '10-narrow-footer')

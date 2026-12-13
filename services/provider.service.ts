@@ -189,6 +189,7 @@ export const saveServiceLocation = async (location: {
     complement: string | null
     radius_km: number
     travel_fee_mode: string
+    travel_fee_fixed: number | null
     travel_fee_per_km: number | null
     latitude?: number
     longitude?: number

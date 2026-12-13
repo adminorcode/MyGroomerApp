@@ -33,3 +33,12 @@ export { default as MGDivider } from './MGDivider'
 
 export { default as MGAvatar } from './MGAvatar'
 export type { MGAvatarKind } from './MGAvatar'
+
+export { default as MGDataTable } from './MGDataTable'
+export type { MGDataTableColumn } from './MGDataTable'
+export { default as MGFilterBar, MGFilterBarItem } from './MGFilterBar'
+export { default as MGSplitView } from './MGSplitView'
+export { default as MGImageViewer } from './MGImageViewer'
+export type { MGImageViewerPhoto } from './MGImageViewer'
+export { default as MGFilterChips } from './MGFilterChips'
+export type { MGFilterChipOption } from './MGFilterChips'

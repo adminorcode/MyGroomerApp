@@ -1,9 +1,13 @@
+/** Ticket 062 (D11): `identity_document` é a foto do RG ou da CNH; o resto é evidência. */
+export type RegistrationAttachmentKind = 'evidence' | 'identity_document'
+
 export type RegistrationAttachment = {
   id?: string
   name: string
   mime_type: string
   size: number
   base64?: string
+  kind?: RegistrationAttachmentKind
 }
 
 export type ProfessionalRegistration = {
@@ -30,6 +34,13 @@ export const emptyRegistration: ProfessionalRegistration = {
 export const MAX_FILE_SIZE = 10 * 1024 * 1024
 export const MAX_FILES = 5
 export const FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
+/** A foto do documento é imagem (JPG ou PNG), uma só. */
+export const IDENTITY_FILE_TYPES = ['image/jpeg', 'image/png']
+export const IDENTITY_MISSING_MESSAGE = 'Falta a foto do RG ou da CNH. Adicione no cadastro para enviar à validação.'
+
+export const isIdentityDocument = (file: RegistrationAttachment) => file.kind === 'identity_document'
+export const identityDocumentOf = (value: { attachments: RegistrationAttachment[] }) => value.attachments.find(isIdentityDocument) ?? null
+export const evidenceOf = (value: { attachments: RegistrationAttachment[] }) => value.attachments.filter(file => !isIdentityDocument(file))
 
 export function normalizePhone(value: string) {
   const digits = value.replace(/\D/g, '')
@@ -58,7 +69,7 @@ export function registrationErrors(value: ProfessionalRegistration, password?: s
   if (!/^\+55[1-9]{2}(?:[2-5]\d{7}|9\d{8})$/.test(normalizePhone(value.phone_number))) errors.phone_number = 'Informe um telefone brasileiro válido com DDD.'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email.trim())) errors.email = 'Informe um e-mail válido.'
   if (!value.experience.trim()) errors.experience = 'Conte sua experiência profissional.'
-  if (!value.certifications.trim()) errors.certifications = 'Informe suas certificações ou formação.'
+  // D13 (ticket 062): "Certificações ou formação" é opcional.
   if (!value.professional_type_ids.length) errors.professional_type_ids = 'Selecione pelo menos um tipo de atuação.'
   if (password !== undefined && (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password))) {
     errors.password = 'Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.'
@@ -71,6 +82,7 @@ export function registrationPayload(value: ProfessionalRegistration): Profession
     name: value.name.trim(), email: value.email.trim().toLowerCase(),
     phone_number: normalizePhone(value.phone_number), document: value.document.replace(/\D/g, ''),
     experience: value.experience.trim(), certifications: value.certifications.trim(),
-    professional_type_ids: value.professional_type_ids, attachments: value.attachments,
+    professional_type_ids: value.professional_type_ids,
+    attachments: value.attachments.map(file => ({ ...file, kind: file.kind ?? 'evidence' })),
   }
 }
