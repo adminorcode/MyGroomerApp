@@ -265,6 +265,13 @@ async function profileLabels() {
     const text = norm(await line.innerText())
     check(`AC-02 perfil público em ${mode}: "${expected}"`, norm(text) === norm(expected) && norm(await ariaOf(line)) === norm(expected), text)
     await shot(page, shotName, line)
+    const look = await line.evaluate(el => {
+      const s = getComputedStyle(el)
+      return { style: s.fontStyle, size: parseFloat(s.fontSize), color: s.color }
+    })
+    const bodySize = await page.getByText(/Raio de até/).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+    check(`AC-ui linha da taxa em itálico, menor que o texto do cartão e em text.secondary (${mode})`,
+      look.style === 'italic' && look.size < bodySize && look.color === color.text.secondary, JSON.stringify({ ...look, bodySize }))
     if (mode === 'per_km') {
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: width === 320 ? 844 : 900 })
