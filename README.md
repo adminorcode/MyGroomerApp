@@ -229,11 +229,23 @@ Profiles in `eas.json`:
 
 - **development** — internal distribution, development client
 - **preview** — internal distribution
+- **homolog** — APK instalável, distribuição interna, apontando para a homolog
 - **production** — auto-increment version
 
 ```bash
 npx eas build --profile development --platform android
 ```
+
+#### APK de homolog (Android)
+
+O projeto EAS é `@arcegax/tiodepet`. O perfil `homolog` embute `EXPO_PUBLIC_API_URL` e `EXPO_PUBLIC_SOCKET_URL` de `https://tiodepet-homolog.arcegax.com.br`. Ele usa `APP_VARIANT=homolog`, que em `app.config.ts` muda o pacote para `br.com.tiodepet.app.homolog` e o nome para "Tio de Pet (homolog)". Assim o app de homolog convive com o de produção (`br.com.tiodepet.app`) no mesmo aparelho.
+
+1. Faça login uma vez com uma conta que tenha acesso ao projeto: `npx eas-cli login` (confira com `npx eas-cli whoami`).
+2. Gere o APK: `npx eas-cli build -p android --profile homolog`. O build roda na nuvem da Expo, sem Android SDK local. O `versionCode` sobe sozinho.
+3. No fim, o EAS mostra um link e um QR code. Abra no celular, baixe o `.apk` e permita "instalar apps desconhecidos" para o navegador.
+4. O keystore fica guardado no EAS. Não gere outro: um APK assinado com outra chave não instala por cima do anterior.
+
+O mapa nativo usa MapLibre com os tiles da Geoapify, os mesmos da web. Não há SDK nem chave do Google Maps. O `.env` local (localhost) está no `.gitignore` e não vai para o build.
 
 ---
 

@@ -20,11 +20,3 @@ export function zoomForRadius(latitude: number, radiusKm: number | null) {
   const snapped = Math.round(raw * 4) / 4
   return Math.max(3, Math.min(17, snapped))
 }
-
-export function regionForRadius(latitude: number, longitude: number, radiusKm: number | null) {
-  const zoom = zoomForRadius(latitude, radiusKm)
-  const metersPerPixel = metersPerPixelAtEquator * Math.cos((latitude * Math.PI) / 180) / 2 ** zoom
-  const latitudeDelta = (metersPerPixel * mapHeightPx) / 111320
-  const longitudeDelta = latitudeDelta / Math.max(0.2, Math.cos((latitude * Math.PI) / 180))
-  return { latitude, longitude, latitudeDelta, longitudeDelta }
-}

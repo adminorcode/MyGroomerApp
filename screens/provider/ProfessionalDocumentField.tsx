@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { Ref, useRef, useState } from 'react'
+import type { TextInput } from 'react-native'
 import { MGTextField } from '../../design-system/components'
 import { editDocument, formatDocument } from './documentMask'
 
@@ -8,13 +9,15 @@ type Props = {
   onBlur: () => void
   editable: boolean
   error?: string
+  ref?: Ref<TextInput>
 }
 
-export default function ProfessionalDocumentField({ value, onChange, onBlur, editable, error }: Props) {
+export default function ProfessionalDocumentField({ value, onChange, onBlur, editable, error, ref }: Props) {
   const [selection, setSelection] = useState<{ start: number; end: number }>()
   const lastKey = useRef('')
   return (
     <MGTextField
+      ref={ref}
       required
       label="CPF / CNPJ"
       value={formatDocument(value)}

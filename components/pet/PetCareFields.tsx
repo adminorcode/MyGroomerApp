@@ -93,8 +93,9 @@ export default function PetCareFields({ control, setValue, errors, open, onToggl
                                 <Controller
                                     control={control}
                                     name={`care.${type.kind}.detail`}
-                                    render={({ field: { onChange, onBlur, value } }) => (
+                                    render={({ field: { onChange, onBlur, value, ref } }) => (
                                         <MGTextField
+                                            ref={ref}
                                             testID={`pet-care-${type.kind}-detail`}
                                             label={type.detailLabel}
                                             accessibilityLabel={type.detailLabel}

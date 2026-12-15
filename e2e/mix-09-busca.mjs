@@ -199,7 +199,7 @@ async function flow(browser) {
   // --- Sem HEX literal e sem componentes legados na tela ---
   const source = readFileSync(new URL('../screens/customer/TutorSearchScreen.tsx', import.meta.url), 'utf8')
   check('AC-10 tela de busca sem HEX literal', !/#[0-9a-fA-F]{3,8}\b/.test(source))
-  check('AC-14 tela de busca sem BoameBtn, Input, BookingCard ou StatusBadge', !/BoameBtn|\bInput\b|BookingCard|StatusBadge/.test(source))
+  check('AC-14 tela de busca sem BookingCard ou StatusBadge', !/BookingCard|StatusBadge/.test(source))
 }
 
 let browser

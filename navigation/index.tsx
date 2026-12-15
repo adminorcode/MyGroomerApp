@@ -13,7 +13,7 @@ import * as Linking from 'expo-linking'
 import { useSyncUnreadFromConversations, useUnreadMessagesListener } from '../hooks/useUnreadMessages'
 import { useMGTheme } from '../design-system/theme/useMGTheme'
 import { RootParamList } from './types'
-import { APP_SCHEME } from '../constants/brand'
+import { APP_LINK_HOST, APP_SCHEME } from '../constants/brand'
 import { AuthenticatedChromeContext } from './authenticatedChrome'
 
 export const navigationRef = createNavigationContainerRef<RootParamList>()
@@ -21,7 +21,8 @@ export const navigationRef = createNavigationContainerRef<RootParamList>()
 const prefix = Linking.createURL('/')
 
 const linking: LinkingOptions<RootParamList> = {
-    prefixes: [prefix, `${APP_SCHEME}://`],
+    // O link https do e-mail abre o app pelo App Link; o caminho segue a mesma configuração.
+    prefixes: [prefix, `${APP_SCHEME}://`, ...(APP_LINK_HOST ? [`https://${APP_LINK_HOST}`] : [])],
     config: {
         screens: {
             Auth: {

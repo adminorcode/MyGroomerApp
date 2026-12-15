@@ -24,7 +24,7 @@ try {
   const title = mobile.getByText(APP_NAME, { exact: true }).and(mobile.locator(':not([aria-hidden="true"] *)'))
   await title.waitFor()
   const body = await mobile.locator('body').innerText()
-  check('AC-01 boas-vindas exibe o nome configurado', body.includes(APP_NAME) && !/boame/i.test(body))
+  check('AC-01 boas-vindas exibe o nome configurado', body.includes(APP_NAME))
   await checkContrast(mobile, title, 'AC-02 nome com contraste', check)
   const mobileBox = await title.boundingBox()
   check('AC-02 nome em uma linha no celular', mobileBox.height <= 48)

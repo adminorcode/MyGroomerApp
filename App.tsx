@@ -10,6 +10,7 @@ import { fonts, palette } from './constants/theme'
 import { RuntimeProvider } from './context/RuntimeContext'
 import { SocketProvider } from './context/SocketContext'
 import { useAuthStore } from './store/authStore'
+import { MGToastHost } from './design-system/components'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -45,7 +46,10 @@ export default function App() {
   if (!fontsLoaded && !fontError) return null
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider><SessionApp /></SafeAreaProvider>
+      <SafeAreaProvider>
+        <SessionApp />
+        <MGToastHost />
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   )
 }

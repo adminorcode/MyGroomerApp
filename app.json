@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Tio de Pet",
-    "slug": "client",
+    "slug": "tiodepet",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,13 +16,13 @@
         "ACCESS_COARSE_LOCATION"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#FDFAF6",
+        "backgroundColor": "#C42D6F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.littlegod4.client"
+      "package": "br.com.tiodepet.app"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -43,7 +43,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FDFAF6",
+          "backgroundColor": "#C42D6F",
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain"
@@ -57,13 +57,14 @@
         }
       ],
       "expo-web-browser",
-      "expo-status-bar"
+      "expo-status-bar",
+      "@maplibre/maplibre-react-native"
     ],
+    "owner": "arcegax",
     "extra": {
       "eas": {
-        "projectId": "e1fb384e-877e-4d7e-a870-0d82bcf664f3"
+        "projectId": "745f5690-df48-4b6d-b5b8-8dbdc259f9de"
       }
-    },
-    "owner": "littlegod4"
+    }
   }
 }

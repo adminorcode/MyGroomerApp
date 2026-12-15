@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.tiodepet.app.homolog",
+      "sha256_cert_fingerprints": [
+        "99:C7:70:DD:57:15:FD:6A:36:44:66:99:10:42:10:DD:82:46:22:81:C8:61:BA:9D:64:C7:BA:9B:FD:78:E3:7B"
+      ]
+    }
+  }
+]

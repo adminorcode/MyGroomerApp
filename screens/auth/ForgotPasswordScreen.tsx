@@ -55,8 +55,9 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             <Controller
                 control={control}
                 name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
+                render={({ field: { onChange, onBlur, value, ref } }) => (
                     <MGTextField
+                        ref={ref}
                         label="E-mail"
                         placeholder="Digite seu e-mail"
                         onChangeText={onChange}

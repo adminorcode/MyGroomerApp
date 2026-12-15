@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
-import BoameBtn from '../shared/BoameBtn'
+import MGButton from '../../design-system/components/MGButton'
 import PetCard from './PetCard'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { fonts, space, typography } from '../../constants/theme'
@@ -41,12 +41,12 @@ export default function PetPicker({
             ) : isError ? (
                 <View style={styles.stack}>
                     <Text style={[styles.message, { color: colors.feedback.error }]}>Não foi possível carregar os pets.</Text>
-                    <BoameBtn title="Tentar novamente" onPress={onRetry} />
+                    <MGButton label="Tentar novamente" onPress={onRetry} />
                 </View>
             ) : !pets?.length ? (
                 <View style={styles.stack}>
                     <Text style={[styles.message, { color: colors.text.secondary }]}>Você ainda não cadastrou um pet.</Text>
-                    <BoameBtn title="Cadastrar pet" onPress={onCreate} />
+                    <MGButton label="Cadastrar pet" onPress={onCreate} />
                 </View>
             ) : (
                 <View>
@@ -65,7 +65,7 @@ export default function PetPicker({
                             </View>
                         )
                     })}
-                    <BoameBtn title="Cadastrar outro pet" variant="outline" onPress={onCreate} />
+                    <MGButton label="Cadastrar outro pet" variant="secondary" onPress={onCreate} />
                 </View>
             )}
             {!!error && <Text style={[styles.error, { color: colors.feedback.error }]}>{error}</Text>}

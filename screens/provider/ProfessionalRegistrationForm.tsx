@@ -1,10 +1,12 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native'
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Award, FileUp, IdCard, Mail, PawPrint, Phone, ShieldCheck, Trash2, UserRound } from 'lucide-react-native'
 import * as DocumentPicker from 'expo-document-picker'
-import { MGButton, MGIconButton, MGScreen, MGText, MGTextField } from '../../design-system/components'
+import { MGButton, MGIconButton, MGScreen, MGText, MGTextField, showToast } from '../../design-system/components'
+import { revealView } from '../../utils/revealView'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { clearRegistrationDraft, loadRegistrationDraft, saveRegistrationDraft } from '../../services/professionalRegistrationDraft'
 import { getProfessionalRegistration, getPublicProfessionalTypes, saveProfessionalRegistration } from '../../services/professionalRegistration.service'
@@ -65,6 +67,9 @@ async function attachmentFromAsset(asset: DocumentPicker.DocumentPickerAsset): P
   return { name: asset.name, mime_type: mime, size, base64 }
 }
 
+// Ordem visual do formulário.
+const ERROR_ORDER = ['name', 'document', 'phone_number', 'email', 'experience', 'professional_type_ids', 'password'] as const
+
 export default function ProfessionalRegistrationForm({ authenticated = false, tealHeader = false, registeredEmail, onRestoreRegisteredAccount, onExit, onBack = onExit, onContinue, onLogin }: Props) {
   const { colors, space, radius, elevation } = useMGTheme()
   const { width, fontScale } = useWindowDimensions()
@@ -86,6 +91,11 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const [initializing, setInitializing] = useState(!authenticated)
   const [restored, setRestored] = useState(false)
   const loadedAccount = useRef<string | null>(null)
+  // Primeiro erro ao continuar: campo de texto recebe foco; os tipos de atuação rolam até o grupo e avisam.
+  const inputs = useRef<Partial<Record<'name' | 'document' | 'phone_number' | 'email' | 'experience' | 'password', TextInput | null>>>({})
+  const typesRef = useRef<View>(null)
+  const authScrollRef = useRef<KeyboardAwareScrollView>(null)
+  const screenScrollRef = useRef<ScrollView>(null)
   const types = useQuery({ queryKey: ['professional-types-public'], queryFn: getPublicProfessionalTypes, retry: false })
   const registration = useQuery({ queryKey: ['professional-registration', userId], queryFn: getProfessionalRegistration, enabled: authenticated, retry: false, refetchOnWindowFocus: false })
 
@@ -127,6 +137,17 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   const update = <K extends keyof ProfessionalRegistration>(field: K, next: ProfessionalRegistration[K]) => setValue(previous => ({ ...previous, [field]: next }))
   const iconProps = { size: space[6], color: colors.text.primary, strokeWidth: 1.8 }
 
+  const revealFirstError = (found: ReturnType<typeof registrationErrors>) => {
+    const first = ERROR_ORDER.find(key => found[key])
+    if (!first) return
+    if (first === 'professional_type_ids') {
+      revealView(typesRef.current, authScrollRef.current ?? screenScrollRef.current)
+      showToast(found[first]!)
+      return
+    }
+    inputs.current[first]?.focus()
+  }
+
   const save = async (mode: 'draft' | 'continue') => {
     if (busy || readingFiles || readingIdentity || initializing) return
     setError(null)
@@ -134,7 +155,9 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
     const payload = registrationPayload({ ...value, professional_type_ids: types.data ? availableSelection : value.professional_type_ids })
     if (mode === 'continue') {
       setAttempted(true)
-      if (Object.keys(registrationErrors(payload, authenticated ? undefined : password)).length || types.isError || types.isLoading) return
+      const found = registrationErrors(payload, authenticated ? undefined : password)
+      if (Object.keys(found).length) revealFirstError(found)
+      if (Object.keys(found).length || types.isError || types.isLoading) return
     }
     setBusy(mode)
     try {
@@ -211,11 +234,11 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
 
   const fields = (
     <>
-      {row(<UserRound {...iconProps} />, <MGTextField required label="Nome completo" placeholder="Digite seu nome completo" value={value.name} maxLength={150} autoComplete="name" autoCapitalize="words" editable={!busy} onChangeText={next => update('name', next)} onBlur={() => touch('name')} error={fieldError('name')} />)}
-      {row(<IdCard {...iconProps} />, <ProfessionalDocumentField value={value.document} editable={!busy} onChange={next => update('document', next)} onBlur={() => touch('document')} error={fieldError('document')} />)}
-      {row(<Phone {...iconProps} />, <PhoneField required value={value.phone_number} editable={!busy} onChange={next => update('phone_number', next)} onBlur={() => touch('phone_number')} error={fieldError('phone_number')} />)}
-      {row(<Mail {...iconProps} />, <MGTextField required label="E-mail" placeholder="seuemail@exemplo.com" value={value.email} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} editable={!authenticated && !registeredEmail && !busy} onChangeText={next => update('email', next)} onBlur={() => touch('email')} error={fieldError('email')} helperText={authenticated || registeredEmail ? 'E-mail de acesso da sua conta.' : undefined} />)}
-      {row(<PawPrint {...iconProps} />, <View><MGTextField required label="Experiência" placeholder="Conte há quanto tempo trabalha na área, seus principais serviços e diferenciais." value={value.experience} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('experience', next)} onBlur={() => touch('experience')} error={fieldError('experience')} compact />{counter(value.experience.length)}</View>)}
+      {row(<UserRound {...iconProps} />, <MGTextField ref={node => { inputs.current.name = node }} required label="Nome completo" placeholder="Digite seu nome completo" value={value.name} maxLength={150} autoComplete="name" autoCapitalize="words" editable={!busy} onChangeText={next => update('name', next)} onBlur={() => touch('name')} error={fieldError('name')} />)}
+      {row(<IdCard {...iconProps} />, <ProfessionalDocumentField ref={node => { inputs.current.document = node }} value={value.document} editable={!busy} onChange={next => update('document', next)} onBlur={() => touch('document')} error={fieldError('document')} />)}
+      {row(<Phone {...iconProps} />, <PhoneField ref={node => { inputs.current.phone_number = node }} required value={value.phone_number} editable={!busy} onChange={next => update('phone_number', next)} onBlur={() => touch('phone_number')} error={fieldError('phone_number')} />)}
+      {row(<Mail {...iconProps} />, <MGTextField ref={node => { inputs.current.email = node }} required label="E-mail" placeholder="seuemail@exemplo.com" value={value.email} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} editable={!authenticated && !registeredEmail && !busy} onChangeText={next => update('email', next)} onBlur={() => touch('email')} error={fieldError('email')} helperText={authenticated || registeredEmail ? 'E-mail de acesso da sua conta.' : undefined} />)}
+      {row(<PawPrint {...iconProps} />, <View><MGTextField ref={node => { inputs.current.experience = node }} required label="Experiência" placeholder="Conte há quanto tempo trabalha na área, seus principais serviços e diferenciais." value={value.experience} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('experience', next)} onBlur={() => touch('experience')} error={fieldError('experience')} compact />{counter(value.experience.length)}</View>)}
       {row(<IdCard {...iconProps} />, (
         <View testID="identity-document-field" style={{ padding: space[4], gap: space[3], marginBottom: space[4], borderWidth: 1, borderColor: colors.border.control, borderRadius: radius.md, backgroundColor: colors.surface.default }}>
           <View style={{ gap: space[1] }}>
@@ -234,7 +257,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
         </View>
       ))}
       {row(<Award {...iconProps} />, <View><MGTextField label="Certificações ou formação" helperText="Opcional." placeholder="Liste seus cursos, formações ou certificações relevantes." value={value.certifications} maxLength={500} multiline textAlignVertical="top" style={{ minHeight: 108, paddingVertical: space[3] }} editable={!busy} onChangeText={next => update('certifications', next)} onBlur={() => touch('certifications')} error={fieldError('certifications')} compact />{counter(value.certifications.length)}</View>)}
-      <View style={{ gap: space[2], marginBottom: space[4] }}>
+      <View ref={typesRef} style={{ gap: space[2], marginBottom: space[4] }}>
         <MGText variant="label">Tipos de atuação *</MGText>
         {types.isLoading || types.isError ? null : !types.data?.length ? <MGText variant="bodySmall" color="secondary">Nenhum tipo de atuação disponível no momento. Tente novamente mais tarde.</MGText> : (
           // D-04: escolhido = fundo branco, borda 2 px `text.primary` e texto 800; nada de rosa claro.
@@ -254,7 +277,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
         {evidence.map((attachment, index) => <View key={attachment.id ?? `${index}-${attachment.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><View style={{ flex: 1 }}><MGText variant="bodySmall" style={{ flexShrink: 1 }}>{attachment.name}</MGText><MGText variant="caption" color="secondary">{fileSizeLabel(attachment.size)}</MGText></View><MGIconButton accessibilityLabel={`Remover ${attachment.name}`} disabled={!!busy || readingFiles} onPress={() => update('attachments', value.attachments.filter(item => item !== attachment))} icon={<Trash2 color={colors.feedback.error} size={space[5]} />} /></View>)}
         {fileError ? <MGText accessibilityRole="alert" color="error" variant="bodySmall">{fileError}</MGText> : null}
       </View>
-      {!authenticated ? <View style={{ marginTop: space[5] }}><PasswordField required label="Senha" value={password} autoComplete={registeredEmail ? 'current-password' : 'new-password'} textContentType={registeredEmail ? 'password' : 'newPassword'} editable={!busy} toggleDisabled={!!busy} onChangeText={setPassword} onBlur={() => touch('password')} error={fieldError('password')} helperText={registeredEmail ? 'Use a senha definida ao criar esta conta. Ela não é salva no rascunho.' : '8 ou mais caracteres, com maiúscula, minúscula, número e símbolo. A senha não é salva no rascunho.'} compact /></View> : null}
+      {!authenticated ? <View style={{ marginTop: space[5] }}><PasswordField ref={node => { inputs.current.password = node }} required label="Senha" value={password} autoComplete={registeredEmail ? 'current-password' : 'new-password'} textContentType={registeredEmail ? 'password' : 'newPassword'} editable={!busy} toggleDisabled={!!busy} onChangeText={setPassword} onBlur={() => touch('password')} error={fieldError('password')} helperText={registeredEmail ? 'Use a senha definida ao criar esta conta. Ela não é salva no rascunho.' : '8 ou mais caracteres, com maiúscula, minúscula, número e símbolo. A senha não é salva no rascunho.'} compact /></View> : null}
     </>
   )
   const notices = (
@@ -280,6 +303,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
     return (
       <AuthTaskLayout
         testID="professional-register"
+        scrollRef={authScrollRef}
         title="Vamos conhecer você"
         subtitle="Seus dados ajudam a validar seu perfil."
         onBack={busy ? undefined : onBack}
@@ -336,7 +360,7 @@ export default function ProfessionalRegistrationForm({ authenticated = false, te
   return (
     <SafeAreaView style={{ flex: 1, minHeight: 0, backgroundColor: colors.surface.canvas }} edges={['bottom', 'left', 'right']}>
       <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
-        <MGScreen safeArea={false} scrollable header={tealHeader ? 'teal' : 'plain'} headerSlot={tealHeader ? titleRow : undefined} loading={initializing || awaitingAccount} error={registration.isError ? getErrorMessage(registration.error) : null} onRetry={() => { void registration.refetch() }} footer={footer} contentStyle={{ paddingHorizontal: compact ? space[4] : space[6] }}>
+        <MGScreen safeArea={false} scrollable scrollRef={screenScrollRef} header={tealHeader ? 'teal' : 'plain'} headerSlot={tealHeader ? titleRow : undefined} loading={initializing || awaitingAccount} error={registration.isError ? getErrorMessage(registration.error) : null} onRetry={() => { void registration.refetch() }} footer={footer} contentStyle={{ paddingHorizontal: compact ? space[4] : space[6] }}>
           <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: space[6], paddingTop: space[4] }}>
             {tealHeader ? null : titleRow}
             <StepProgress testID="professional-register-progress" current={1} total={5} label="Cadastro" nextLabel="Serviços a seguir" accessibilityLabel="Passo 1 de 5: Cadastro" />
