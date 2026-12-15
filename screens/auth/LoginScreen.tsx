@@ -60,8 +60,9 @@ export default function LoginScreen({navigation}: Props) {
                 <Controller
                     control={control}
                     name="email"
-                    render={({field: {onChange, onBlur, value}}) => (
+                    render={({field: {onChange, onBlur, value, ref}}) => (
                         <MGTextField
+                            ref={ref}
                             label="E-mail"
                             placeholder="Digite seu e-mail"
                             onChangeText={(next) => { clearRequestError(); onChange(next) }}
@@ -79,8 +80,9 @@ export default function LoginScreen({navigation}: Props) {
                 <Controller
                     control={control}
                     name="password"
-                    render={({field: {onChange, onBlur, value}}) => (
+                    render={({field: {onChange, onBlur, value, ref}}) => (
                         <PasswordField
+                            ref={ref}
                             label="Senha"
                             placeholder="Digite sua senha"
                             onChangeText={(next) => { clearRequestError(); onChange(next) }}

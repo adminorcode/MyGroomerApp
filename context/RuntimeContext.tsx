@@ -34,7 +34,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
   if (runtime.isError || !runtime.data) {
     return (
       <MGScreen
-        error="API indisponível. Verifique se o servidor local está iniciado."
+        error="Não foi possível conectar ao servidor. Verifique sua internet e tente de novo."
         onRetry={() => { void runtime.refetch() }}
       />
     )

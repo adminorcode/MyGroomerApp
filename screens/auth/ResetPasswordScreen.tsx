@@ -79,8 +79,9 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
             <Controller
                 control={control}
                 name="password"
-                render={({ field: { onChange, onBlur, value } }) => (
+                render={({ field: { onChange, onBlur, value, ref } }) => (
                     <PasswordField
+                        ref={ref}
                         label="Nova senha"
                         placeholder="Digite a nova senha"
                         onChangeText={onChange}

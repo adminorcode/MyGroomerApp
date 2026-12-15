@@ -11,6 +11,19 @@
     "preview": {
       "distribution": "internal"
     },
+    "homolog": {
+      "distribution": "internal",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "homolog",
+        "EXPO_PUBLIC_API_URL": "https://tiodepet-homolog.arcegax.com.br/api/v1",
+        "EXPO_PUBLIC_SOCKET_URL": "https://tiodepet-homolog.arcegax.com.br",
+        "EXPO_PUBLIC_APP_LINK_HOST": "tiodepet-homolog.arcegax.com.br"
+      }
+    },
     "production": {
       "autoIncrement": true
     }

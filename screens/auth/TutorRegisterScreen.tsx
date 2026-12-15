@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { AuthStackParamList } from "../../navigation/types";
-import { MGButton, MGText, MGTextField } from "../../design-system/components";
+import { MGButton, MGText, MGTextField, showToast } from "../../design-system/components";
 import { CheckboxRow } from "../../design-system/patterns";
 import MGArtwork from '../../design-system/components/MGArtwork';
 import { useMGTheme } from "../../design-system/theme/useMGTheme";
@@ -66,8 +66,12 @@ export default function TutorRegisterScreen({ navigation }: Props) {
     };
 
     // O consentimento fica abaixo da dobra: ao falhar nele, rola até a caixa para o erro aparecer.
+    // Campo de texto com erro recebe o foco do react-hook-form, e ele vem antes da caixa.
+    // Só a caixa com erro: rola até ela, que não recebe foco, e avisa.
     const handleInvalid: SubmitErrorHandler<TutorFormValues> = (formErrors) => {
-        if (!formErrors.accepted_terms) return;
+        const terms = formErrors.accepted_terms;
+        if (!terms || Object.keys(formErrors).length > 1) return;
+        if (terms.message) showToast(terms.message);
         scrollRef.current?.scrollToPosition(0, Math.max(0, consentY.current - space[12]), true);
     };
 
@@ -102,8 +106,9 @@ export default function TutorRegisterScreen({ navigation }: Props) {
                 <Controller
                     control={control}
                     name="name"
-                    render={({ field: { onChange, onBlur, value } }) => (
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
                         <MGTextField
+                            ref={ref}
                             label="Nome completo"
                             placeholder="Digite seu nome"
                             onChangeText={onChange}
@@ -120,8 +125,9 @@ export default function TutorRegisterScreen({ navigation }: Props) {
                 <Controller
                     control={control}
                     name="email"
-                    render={({ field: { onChange, onBlur, value } }) => (
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
                         <MGTextField
+                            ref={ref}
                             label="E-mail"
                             placeholder="seuemail@exemplo.com"
                             onChangeText={onChange}
@@ -139,8 +145,9 @@ export default function TutorRegisterScreen({ navigation }: Props) {
                 <Controller
                     control={control}
                     name="phone_number"
-                    render={({ field: { onChange, onBlur, value } }) => (
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
                         <PhoneField
+                            ref={ref}
                             value={value}
                             onChange={onChange}
                             onBlur={onBlur}
@@ -151,8 +158,9 @@ export default function TutorRegisterScreen({ navigation }: Props) {
                 <Controller
                     control={control}
                     name="password"
-                    render={({ field: { onChange, onBlur, value } }) => (
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
                         <PasswordField
+                            ref={ref}
                             label="Senha"
                             placeholder="Crie uma senha"
                             onChangeText={onChange}

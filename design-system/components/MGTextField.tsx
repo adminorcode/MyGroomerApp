@@ -1,4 +1,4 @@
-import { ReactNode, useRef, useState } from 'react'
+import { ReactNode, Ref, useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, TextInput, TextInputProps, TextStyle, View } from 'react-native'
 import MGIcon, { MGIconName } from './MGIcon'
 import MGText from './MGText'
@@ -24,6 +24,8 @@ export type MGTextFieldProps = TextInputProps & {
   icon?: MGIconName
   /** sm 32 · md 44 (padrão) · lg 48. */
   size?: MGControlSize
+  /** Recebe o TextInput: o react-hook-form usa para focar o primeiro campo com erro. */
+  ref?: Ref<TextInput>
 }
 
 export default function MGTextField({
@@ -48,6 +50,10 @@ export default function MGTextField({
   multiline = false,
   numberOfLines,
   textAlignVertical,
+  selection,
+  onChangeText,
+  onSelectionChange,
+  ref,
   ...props
 }: MGTextFieldProps) {
   const { colors, space, textStyles, fonts } = useMGTheme()
@@ -57,6 +63,12 @@ export default function MGTextField({
   const controlledValue = value ?? ''
   const metrics = control[size]
   const inputRef = useRef<TextInput>(null)
+  const setInputRef = useCallback((node: TextInput | null) => {
+    inputRef.current = node
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
+  }, [ref])
+  const caret = useMaskCaret(controlledValue, selection, onChangeText, onSelectionChange)
   // Campo sm (32) ganha padding transparente que também foca o campo: área tocável ≥ 44.
   const touchPad = Math.max(0, Math.ceil((control.touch - metrics.height) / 2))
   // Only the sm field needs an outer touch area. A disabled Pressable renders
@@ -115,10 +127,13 @@ export default function MGTextField({
         ) : null}
         <TextInput
           {...props}
-          ref={inputRef}
+          ref={setInputRef}
           multiline={multiline}
           numberOfLines={tall ? numberOfLines : multiline ? 1 : undefined}
           value={controlledValue}
+          selection={caret.selection}
+          onChangeText={caret.onChangeText}
+          onSelectionChange={caret.onSelectionChange}
           editable={editable}
           accessibilityLabel={accessibilityLabelProp ?? label}
           accessibilityState={{ disabled, ...accessibilityState }}
@@ -180,6 +195,62 @@ export default function MGTextField({
       ) : null}
     </View>
   )
+}
+
+type Selection = { start: number; end: number }
+
+/**
+ * Cursor em campo com máscara (074, Android).
+ *
+ * No Android, depois do `onChangeText`, o teclado ainda envia um `onSelectionChange` com a
+ * posição do texto cru, sem a máscara. Se a tela aceita esse evento, o cursor volta uma casa
+ * e o dígito seguinte entra antes do anterior ("51" vira "15").
+ *
+ * - Tela que controla o cursor (`selection`): os eventos que chegam depois de uma digitação
+ *   são ignorados até o Android confirmar a posição que a tela pediu.
+ * - Tela que só formata o valor: quando a pessoa digita no fim e a máscara muda o texto,
+ *   o cursor vai para o fim do texto formatado.
+ */
+function useMaskCaret(
+  value: string,
+  selection: TextInputProps['selection'],
+  onChangeText: TextInputProps['onChangeText'],
+  onSelectionChange: TextInputProps['onSelectionChange'],
+) {
+  const [atEnd, setAtEnd] = useState<Selection>()
+  const awaiting = useRef(false)
+  const requested = useRef(selection)
+  requested.current = selection
+  const typedAtEnd = useRef<string | null>(null)
+
+  useEffect(() => {
+    const raw = typedAtEnd.current
+    typedAtEnd.current = null
+    // Só quando a máscara mudou o que foi digitado; campo sem máscara segue livre.
+    if (selection === undefined && raw !== null && raw !== value) setAtEnd({ start: value.length, end: value.length })
+  }, [value, selection])
+
+  return {
+    selection: selection ?? atEnd,
+    onChangeText: (next: string) => {
+      // Na primeira tecla a tela ainda não pediu posição: o que vale é ter quem controle o cursor.
+      awaiting.current = onSelectionChange !== undefined
+      let suffix = 0
+      while (suffix < value.length && suffix < next.length && value[value.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++
+      typedAtEnd.current = suffix === 0 ? next : null
+      if (suffix > 0 && atEnd) setAtEnd(undefined)
+      onChangeText?.(next)
+    },
+    onSelectionChange: (event: Parameters<NonNullable<TextInputProps['onSelectionChange']>>[0]) => {
+      if (awaiting.current) {
+        const target = requested.current
+        const got = event.nativeEvent.selection
+        if (!target || target.start !== got.start || (target.end ?? target.start) !== got.end) return
+        awaiting.current = false
+      }
+      onSelectionChange?.(event)
+    },
+  }
 }
 
 const styles = StyleSheet.create({

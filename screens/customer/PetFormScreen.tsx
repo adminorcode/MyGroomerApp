@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native'
+import { Ref, useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import axios from 'axios'
@@ -25,7 +25,7 @@ import {
 } from '../../types/pet.types'
 import ScreenContainer from '../../components/shared/ScreenContainer'
 import PetCareFields from '../../components/pet/PetCareFields'
-import { MGButton, MGErrorState, MGIcon, MGIconButton, MGText, MGTextField } from '../../design-system/components'
+import { MGButton, MGErrorState, MGIcon, MGIconButton, MGText, MGTextField, showToast } from '../../design-system/components'
 import type { MGIconName } from '../../design-system/components'
 import { CheckboxRow, OptionCard } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
@@ -101,7 +101,13 @@ const FIELD_SECTION: Record<string, SectionKey> = {
     care: 'health',
     care_nothing: 'health',
 }
-const SECTION_ORDER: SectionKey[] = ['who', 'size', 'health']
+// Ordem visual dos erros. Campo de texto recebe foco; o resto rola até a seção e mostra um aviso.
+const ERROR_ORDER = [
+    'photo', 'name', 'species', 'breed', 'size', 'age_years', 'weight_kg', 'vaccination',
+    ...PET_CARE_KINDS.map((type) => `care.${type.kind}.detail`), 'care',
+]
+const PHOTO_REQUIRED = 'Informe a foto do pet'
+const FOCUSABLE = new Set(['name', 'breed', 'age_years', 'weight_kg', ...PET_CARE_KINDS.map((type) => `care.${type.kind}.detail`)])
 
 export default function PetFormScreen({ navigation, route }: Props) {
     const params = (route.params ?? {}) as PetFormParams
@@ -122,9 +128,11 @@ export default function PetFormScreen({ navigation, route }: Props) {
     const scrollRef = useRef<KeyboardAwareScrollView>(null)
     const sectionY = useRef<Record<SectionKey, number>>({ who: 0, size: 0, health: 0 })
     const storedPhoto = useAuthorizedImage(existing.data?.photo_id ? `/pets/${existing.data.id}/photo?v=${existing.data.photo_id}` : null)
-    const { control, handleSubmit, reset, setError, setValue, clearErrors, formState: { errors } } = useForm<PetFormInput, unknown, PetFormValues>({
+    const { control, handleSubmit, reset, setError, setValue, setFocus, clearErrors, formState: { errors } } = useForm<PetFormInput, unknown, PetFormValues>({
         resolver: zodResolver(petFormSchema),
         defaultValues: emptyValues,
+        // A tela escolhe o primeiro erro na ordem visual, inclusive os que não recebem foco.
+        shouldFocusError: false,
     })
     const careNothing = useWatch({ control, name: 'care_nothing' })
 
@@ -158,10 +166,17 @@ export default function PetFormScreen({ navigation, route }: Props) {
         scrollRef.current?.scrollToPosition(0, Math.max(0, sectionY.current[section] - space[2]), true)
     }
 
-    const scrollToFirstError = (fields: string[]) => {
-        const sections = new Set(fields.map((field) => FIELD_SECTION[field.split('.')[0]]).filter(Boolean))
-        const first = SECTION_ORDER.find((section) => sections.has(section))
-        if (first) scrollToSection(first)
+    /** Leva ao primeiro erro: foca o campo de texto ou rola até a seção e avisa com a mensagem. */
+    const revealFirstError = (found: Record<string, string | undefined>) => {
+        const first = ERROR_ORDER.find((key) => found[key])
+        if (!first) return
+        if (FOCUSABLE.has(first)) {
+            // Espera a seção "Outros cuidados" abrir antes de focar o detalhe.
+            setTimeout(() => setFocus(first as keyof PetFormInput), 0)
+            return
+        }
+        scrollToSection(first === 'photo' ? 'who' : FIELD_SECTION[first.split('.')[0]])
+        showToast(found[first]!)
     }
 
     const toggleSrd = (next: boolean) => {
@@ -173,8 +188,8 @@ export default function PetFormScreen({ navigation, route }: Props) {
 
     const onSubmit = async (values: PetFormValues) => {
         if (photoRequired && !keptPhoto()) {
-            setPhotoError('Informe a foto do pet')
-            scrollToSection('who')
+            setPhotoError(PHOTO_REQUIRED)
+            revealFirstError({ photo: PHOTO_REQUIRED })
             return
         }
         try {
@@ -198,23 +213,23 @@ export default function PetFormScreen({ navigation, route }: Props) {
         } catch (error) {
             if (axios.isAxiosError(error) && Array.isArray(error.response?.data?.errors)) {
                 const body = toPetBody(values, photo)
-                const fields: string[] = []
+                const found: Record<string, string> = {}
                 for (const issue of error.response.data.errors as { field?: string, message: string }[]) {
                     const field = String(issue.field ?? '')
                     if (field === 'photo' || field.startsWith('photo.')) {
                         setPhotoError(issue.message)
-                        fields.push('name')
+                        found.photo ??= issue.message
                         continue
                     }
                     if (field === 'vaccination_status') {
                         setError('vaccination', { message: issue.message })
-                        fields.push('vaccination')
+                        found.vaccination ??= issue.message
                         continue
                     }
                     if (field === 'care.nothing_to_report' || field === 'care') {
                         setCareOpen(true)
                         setNothingError(issue.message)
-                        fields.push('care')
+                        found.care ??= issue.message
                         continue
                     }
                     const item = /^care\.items\.(\d+)\./.exec(field)
@@ -224,16 +239,16 @@ export default function PetFormScreen({ navigation, route }: Props) {
                         if (kind) {
                             setCareOpen(true)
                             setError(`care.${kind}.detail`, { message: issue.message })
-                            fields.push('care')
+                            found[`care.${kind}.detail`] ??= issue.message
                             continue
                         }
                     }
                     if (field) {
                         setError(field as keyof PetFormInput, { message: issue.message })
-                        fields.push(field)
+                        found[field] ??= issue.message
                     }
                 }
-                scrollToFirstError(fields)
+                revealFirstError(found)
                 return
             }
             AppAlert.alert('Não foi possível salvar o pet', getErrorMessage(error))
@@ -241,11 +256,23 @@ export default function PetFormScreen({ navigation, route }: Props) {
     }
 
     const onInvalid = (invalid: typeof errors) => {
-        const fields = Object.keys(invalid)
+        const found: Record<string, string | undefined> = {
+            name: invalid.name?.message,
+            species: invalid.species?.message,
+            breed: invalid.breed?.message,
+            size: invalid.size?.message,
+            age_years: invalid.age_years?.message,
+            weight_kg: invalid.weight_kg?.message,
+            vaccination: invalid.vaccination?.message,
+        }
+        for (const type of PET_CARE_KINDS) found[`care.${type.kind}.detail`] = invalid.care?.[type.kind]?.detail?.message
         // Erro dentro de "Outros cuidados" abre a seção para o tutor ver o campo.
         if (invalid.care) setCareOpen(true)
-        if (photoRequired && !keptPhoto()) fields.push('name')
-        scrollToFirstError(fields)
+        if (photoRequired && !keptPhoto()) {
+            setPhotoError(PHOTO_REQUIRED)
+            found.photo = PHOTO_REQUIRED
+        }
+        revealFirstError(found)
     }
 
     const title = petId ? 'Editar pet' : 'Cadastrar pet'
@@ -329,8 +356,9 @@ export default function PetFormScreen({ navigation, route }: Props) {
                                 <Controller
                                     control={control}
                                     name="name"
-                                    render={({ field: { onChange, onBlur, value } }) => (
+                                    render={({ field: { onChange, onBlur, value, ref } }) => (
                                         <MGTextField
+                                            ref={ref}
                                             label="Nome"
                                             accessibilityLabel="Nome"
                                             required
@@ -377,8 +405,9 @@ export default function PetFormScreen({ navigation, route }: Props) {
                             <Controller
                                 control={control}
                                 name="breed"
-                                render={({ field: { onChange, onBlur, value } }) => (
+                                render={({ field: { onChange, onBlur, value, ref } }) => (
                                     <MGTextField
+                                        ref={ref}
                                         label="Raça"
                                         accessibilityLabel="Raça"
                                         hideLabel
@@ -436,8 +465,8 @@ export default function PetFormScreen({ navigation, route }: Props) {
                                 <Controller
                                     control={control}
                                     name="age_years"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <AgeStepper value={value} onChange={onChange} onBlur={onBlur} error={errors.age_years?.message} />
+                                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                                        <AgeStepper ref={ref} value={value} onChange={onChange} onBlur={onBlur} error={errors.age_years?.message} />
                                     )}
                                 />
                             </View>
@@ -445,8 +474,8 @@ export default function PetFormScreen({ navigation, route }: Props) {
                                 <Controller
                                     control={control}
                                     name="weight_kg"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <WeightField value={value} onChange={onChange} onBlur={onBlur} error={errors.weight_kg?.message} />
+                                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                                        <WeightField ref={ref} value={value} onChange={onChange} onBlur={onBlur} error={errors.weight_kg?.message} />
                                     )}
                                 />
                             </View>
@@ -501,7 +530,7 @@ export default function PetFormScreen({ navigation, route }: Props) {
                     size="lg"
                     loading={isPending}
                     onPress={() => {
-                        if (photoRequired && !keptPhoto()) setPhotoError('Informe a foto do pet')
+                        if (photoRequired && !keptPhoto()) setPhotoError(PHOTO_REQUIRED)
                         void handleSubmit(onSubmit, onInvalid)()
                     }}
                 />
@@ -545,7 +574,7 @@ function OptionGroup({
 }
 
 /** Idade com menos e mais (canvas). O campo segue digitável e com a validação de antes. */
-function AgeStepper({ value, onChange, onBlur, error }: { value: string, onChange: (value: string) => void, onBlur: () => void, error?: string }) {
+function AgeStepper({ value, onChange, onBlur, error, ref }: { value: string, onChange: (value: string) => void, onBlur: () => void, error?: string, ref?: Ref<TextInput> }) {
     const { colors } = useMGTheme()
     const current = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null
     const step = (delta: number) => {
@@ -564,6 +593,7 @@ function AgeStepper({ value, onChange, onBlur, error }: { value: string, onChang
                 />
                 <View style={styles.flex}>
                     <MGTextField
+                        ref={ref}
                         label="Idade (anos)"
                         accessibilityLabel="Idade (anos)"
                         hideLabel
@@ -589,11 +619,12 @@ function AgeStepper({ value, onChange, onBlur, error }: { value: string, onChang
     )
 }
 
-function WeightField({ value, onChange, onBlur, error }: { value: string, onChange: (value: string) => void, onBlur: () => void, error?: string }) {
+function WeightField({ value, onChange, onBlur, error, ref }: { value: string, onChange: (value: string) => void, onBlur: () => void, error?: string, ref?: Ref<TextInput> }) {
     const [selection, setSelection] = useState<{ start: number, end: number }>()
     const lastKey = useRef('')
     return (
         <MGTextField
+            ref={ref}
             label="Peso (kg)"
             accessibilityLabel="Peso (kg)"
             required

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { Ref, useRef, useState } from 'react'
+import type { TextInput } from 'react-native'
 import { MGTextField } from '../../design-system/components'
 import { editPhone, formatPhone } from './phoneMask'
 
@@ -13,15 +14,17 @@ type Props = {
   required?: boolean
   error?: string
   testID?: string
+  ref?: Ref<TextInput>
 }
 
 /** Plano 055 (AC-mascara): telefone com máscara "(11) 91234-5678" enquanto a pessoa digita. */
-export default function PhoneField({ label = 'Telefone', value, onChange, onBlur, editable = true, required, error, testID }: Props) {
+export default function PhoneField({ label = 'Telefone', value, onChange, onBlur, editable = true, required, error, testID, ref }: Props) {
   const [selection, setSelection] = useState<{ start: number; end: number }>()
   const lastKey = useRef('')
   const shown = formatPhone(value)
   return (
     <MGTextField
+      ref={ref}
       testID={testID}
       label={label}
       required={required}
