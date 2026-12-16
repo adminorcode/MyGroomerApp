@@ -101,3 +101,20 @@ export async function reactivateAdminUser(userId: string, reason: string): Promi
   const response = await api.post(`/admin/users/${userId}/reactivate`, { reason })
   return { notice_status: response.data.notice_status, data: response.data.data }
 }
+
+/** Edição pelo admin (075). Só os campos enviados mudam; `reason` é obrigatório. */
+export type AdminUserUpdateInput = {
+  name?: string
+  email?: string
+  phone_number?: string | null
+  address?: string | null
+  role?: AdminUserRole
+  reason: string
+}
+
+export type AdminUserUpdateResult = { changed: string[], data: AdminUserDetail }
+
+export async function updateAdminUser(userId: string, input: AdminUserUpdateInput): Promise<AdminUserUpdateResult> {
+  const response = await api.patch(`/admin/users/${userId}`, input)
+  return { changed: response.data.changed ?? [], data: response.data.data }
+}
