@@ -14,9 +14,12 @@ import { getErrorMessage } from '../../../utils/error'
 import { formatMoney } from '../../../utils/formatMoney'
 import { formatDisplayPhone } from '../../../utils/formatPhone'
 import AccountActionPanel from './AccountActionPanel'
+import EditAccountPanel from './EditAccountPanel'
 import {
   BOOKING_STATUS_LABEL,
   BOOKING_STATUS_ORDER,
+  changedList,
+  FIELD_LABEL,
   formatDay,
   formatMoment,
   HISTORY_ACTION,
@@ -28,7 +31,7 @@ import {
   VERIFICATION_LABEL,
 } from './adminUsersModel'
 
-type Done = { action: 'suspend' | 'reactivate', notice: AdminNoticeStatus }
+type Done = { action: 'suspend' | 'reactivate', notice: AdminNoticeStatus } | { action: 'edit', changed: string[] }
 
 /** Detalhe da conta (065, AC-02 a AC-07). */
 export default function AdminUserDetailScreen() {
@@ -40,6 +43,7 @@ export default function AdminUserDetailScreen() {
   const { data, isPending, isError, error, refetch } = useAdminUser(params.userId)
   const [panel, setPanel] = useState<'suspend' | 'reactivate' | null>(null)
   const [done, setDone] = useState<Done | null>(null)
+  const [editing, setEditing] = useState(false)
 
   const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('AdminUsers'))
 
@@ -47,15 +51,26 @@ export default function AdminUserDetailScreen() {
     <SituationCard
       user={data}
       panel={panel}
-      onOpen={action => { setDone(null); setPanel(action) }}
+      onOpen={action => { setDone(null); setEditing(false); setPanel(action) }}
       onClose={() => setPanel(null)}
       onDone={result => { setPanel(null); setDone(result) }}
     />
   ) : null
   const notice = done ? (
     <AuthNotice tone="success" testID="admin-user-action-done">
-      {`${done.action === 'suspend' ? 'Conta suspensa.' : 'Conta reativada.'} Aviso por e-mail ${NOTICE_LABEL[done.notice]}.`}
+      {done.action === 'edit'
+        ? (done.changed.length > 0 ? `Dados atualizados: ${changedList(done.changed)}.` : 'Nenhum dado foi alterado.')
+        : `${done.action === 'suspend' ? 'Conta suspensa.' : 'Conta reativada.'} Aviso por e-mail ${NOTICE_LABEL[done.notice]}.`}
     </AuthNotice>
+  ) : null
+  const contact = data ? (
+    <ContactCard
+      user={data}
+      editing={editing}
+      onEdit={() => { setDone(null); setPanel(null); setEditing(true) }}
+      onCancel={() => setEditing(false)}
+      onDone={changed => { setEditing(false); setDone({ action: 'edit', changed }) }}
+    />
   ) : null
 
   return (
@@ -75,7 +90,7 @@ export default function AdminUserDetailScreen() {
           <BookingStats user={data} />
           <View style={[styles.columns, { gap: space[5] }]}>
             <View style={[styles.flex, { gap: space[5] }]}>
-              <ContactCard user={data} />
+              {contact}
               {data.role === 'customer' ? <PetsCard user={data} /> : <ProviderProfile user={data} />}
               <BookingsCard user={data} />
               <HistoryCard user={data} />
@@ -91,7 +106,7 @@ export default function AdminUserDetailScreen() {
           <Header user={data} onBack={goBack} />
           {notice}
           {situation}
-          <ContactCard user={data} />
+          {contact}
           {data.role === 'customer' ? <PetsCard user={data} /> : <ProviderCards user={data} />}
           <BookingsCard user={data} />
           <HistoryCard user={data} />
@@ -126,7 +141,7 @@ function Header({ user, onBack }: { user: AdminUserDetail, onBack: () => void })
   )
 }
 
-function Section({ title, icon, testID, children }: { title: string, icon: MGIconName, testID: string, children: ReactNode }) {
+function Section({ title, icon, testID, action, children }: { title: string, icon: MGIconName, testID: string, action?: ReactNode, children: ReactNode }) {
   const { colors, space } = useMGTheme()
   return (
     <MGCard testID={testID}>
@@ -134,6 +149,7 @@ function Section({ title, icon, testID, children }: { title: string, icon: MGIco
         <View style={[styles.row, { gap: space[2] }]}>
           <MGIcon name={icon} size={18} color={colors.action.link} />
           <MGText variant="subheading" accessibilityRole="header" style={styles.flex}>{title}</MGText>
+          {action}
         </View>
         {children}
       </View>
@@ -190,11 +206,23 @@ function SituationCard({ user, panel, onOpen, onClose, onDone }: {
   )
 }
 
-function ContactCard({ user }: { user: AdminUserDetail }) {
+function ContactCard({ user, editing, onEdit, onCancel, onDone }: {
+  user: AdminUserDetail
+  editing: boolean
+  onEdit: () => void
+  onCancel: () => void
+  onDone: (changed: string[]) => void
+}) {
   const { space } = useMGTheme()
   const desktop = useDesktopLayout()
+  if (editing) return <EditAccountPanel user={user} onCancel={onCancel} onDone={onDone} />
   return (
-    <Section title="Contato" icon="mail" testID="admin-user-contact">
+    <Section
+      title="Dados da conta"
+      icon="user"
+      testID="admin-user-contact"
+      action={<MGButton testID="admin-user-edit" label="Editar" variant="secondary" size="sm" fullWidth={false} onPress={onEdit} />}
+    >
       <View style={desktop ? [styles.grid, { rowGap: space[4], columnGap: space[6] }] : { gap: space[3] }}>
         <Field cell={desktop} label="E-mail" value={user.email} testID="admin-user-email" />
         <Field cell={desktop} label="Telefone" value={user.phone_number ? formatDisplayPhone(user.phone_number) : 'Não informado'} testID="admin-user-phone" />
@@ -421,16 +449,21 @@ function HistoryCard({ user }: { user: AdminUserDetail }) {
   const { colors, space } = useMGTheme()
   return (
     <Section title="Histórico da conta" icon="file-text" testID="admin-user-history">
-      {user.history.length === 0 ? <Muted testID="admin-user-history-empty">Nenhuma suspensão ou reativação registrada.</Muted> : (
+      {user.history.length === 0 ? <Muted testID="admin-user-history-empty">Nenhuma alteração registrada.</Muted> : (
         <View role="list" aria-label="Histórico da conta" style={{ gap: space[3] }}>
           {user.history.map((item, index) => {
             const action = HISTORY_ACTION[item.action] ?? { label: item.action, icon: 'info' as MGIconName }
             return (
               <View key={item.id} role="listitem" testID={`admin-user-history-${index}`} style={[styles.row, styles.top, { gap: space[3] }]}>
-                <MGIcon name={action.icon} size={18} color={item.action === 'user.account.suspend' ? colors.feedback.error : colors.feedback.success} />
+                <MGIcon name={action.icon} size={18} color={item.action === 'user.account.suspend' ? colors.feedback.error : item.action === 'user.account.update' ? colors.action.link : colors.feedback.success} />
                 <View style={[styles.flex, { gap: space[0.5] }]}>
                   <MGText variant="label">{action.label}</MGText>
                   <MGText variant="caption" color="secondary">{`${formatMoment(item.created_at)} · por ${item.actor_name}`}</MGText>
+                  {item.action === 'user.account.update' && item.changes ? (
+                    <MGText variant="bodySmall" style={styles.breakable}>
+                      {`Alterou: ${changedList(Object.keys(item.changes).filter(key => key in FIELD_LABEL))}`}
+                    </MGText>
+                  ) : null}
                   {item.reason ? <MGText variant="bodySmall" style={styles.breakable}>{`Motivo: ${item.reason}`}</MGText> : null}
                 </View>
               </View>
