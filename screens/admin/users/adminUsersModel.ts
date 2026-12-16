@@ -39,6 +39,7 @@ export const OPEN_BOOKING_LABEL: Record<string, string> = {
 export const HISTORY_ACTION: Record<string, { label: string, icon: MGIconName }> = {
   'user.account.suspend': { label: 'Conta suspensa', icon: 'ban' },
   'user.account.reactivate': { label: 'Conta reativada', icon: 'shield-check' },
+  'user.account.update': { label: 'Dados da conta alterados', icon: 'pencil' },
 }
 
 /** Situação do último aviso por e-mail, para compor frases ("Aviso por e-mail …"). */
@@ -93,4 +94,26 @@ export function reasonError(value: string) {
   if (length < REASON_MIN) return `Descreva o motivo com pelo menos ${REASON_MIN} caracteres.`
   if (length > REASON_MAX) return `O motivo deve ter no máximo ${REASON_MAX} caracteres.`
   return null
+}
+
+/** Rótulos dos campos editáveis (075), para o histórico e o aviso de sucesso. */
+export const FIELD_LABEL: Record<string, string> = {
+  name: 'nome',
+  email: 'e-mail',
+  phone_number: 'telefone',
+  address: 'endereço',
+  role: 'papel',
+}
+
+export const NAME_MAX = 160
+export const ADDRESS_MAX = 200
+
+/** Lista legível dos campos alterados: "nome, e-mail e telefone". */
+export function changedList(fields: string[]) {
+  const order = Object.keys(FIELD_LABEL)
+  const labels = [...fields]
+    .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+    .map(field => FIELD_LABEL[field] ?? field)
+  if (labels.length <= 1) return labels.join('')
+  return `${labels.slice(0, -1).join(', ')} e ${labels[labels.length - 1]}`
 }
