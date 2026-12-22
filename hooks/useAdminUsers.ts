@@ -2,10 +2,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { AdminUserRole, AdminUserSituation } from '../services/adminUsers.service'
 import {
   AccountActionResult,
+  AdminUserUpdateInput,
   getAdminUser,
   listAdminUsers,
   reactivateAdminUser,
   suspendAdminUser,
+  updateAdminUser,
 } from '../services/adminUsers.service'
 
 export type AdminUsersFilters = { role?: AdminUserRole | null, status?: AdminUserSituation | null }
@@ -32,6 +34,18 @@ export const useAccountAction = (userId: string, action: 'suspend' | 'reactivate
   return useMutation({
     mutationFn: (reason: string) => (action === 'suspend' ? suspendAdminUser(userId, reason) : reactivateAdminUser(userId, reason)),
     onSuccess: (result: AccountActionResult) => {
+      queryClient.setQueryData(adminUserKey(userId), result.data)
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+    },
+  })
+}
+
+/** Edição da conta (075): atualiza o detalhe com a resposta e refaz as buscas. */
+export const useUpdateAdminUser = (userId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AdminUserUpdateInput) => updateAdminUser(userId, input),
+    onSuccess: result => {
       queryClient.setQueryData(adminUserKey(userId), result.data)
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
     },
