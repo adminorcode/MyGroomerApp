@@ -1,4 +1,5 @@
 import type { TravelFeeMode } from '../utils/travelFee'
+import type { AreaStatus } from '../utils/serviceArea'
 import { ScheduleWarning } from './request.types'
 import { PressableProps, StyleProp, ViewStyle } from "react-native"
 
@@ -47,6 +48,8 @@ export interface Booking {
     total_price?: number | null
     /** Plano 036: só para o profissional, enquanto houver chance de conflito. */
     schedule_warnings?: ScheduleWarning[]
+    /** Plano 038: só para o profissional; nulo em pedidos anteriores. */
+    area_status?: AreaStatus | null
     created_at: Date
     updated_at: Date
 }

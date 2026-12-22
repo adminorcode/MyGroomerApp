@@ -328,7 +328,7 @@ function AreaCard({ user }: { user: AdminUserDetail }) {
       {area?.base_address ? (
         <View style={{ gap: space[3] }}>
           <Field label="Endereço base" value={area.base_address} />
-          <Field label="Raio" value={area.radius_km === null ? 'Não definido' : `${area.radius_km} km`} />
+          <Field label="Raio" value={area.radius_enabled === false ? 'Desligado' : area.radius_km === null ? 'Não definido' : `${area.radius_km} km`} />
         </View>
       ) : <Muted>Endereço base ainda não informado.</Muted>}
     </Section>

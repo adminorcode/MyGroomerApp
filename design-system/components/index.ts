@@ -19,6 +19,7 @@ export { default as MGBadge } from './MGBadge'
 export type { MGBadgeTone } from './MGBadge'
 
 export { default as MGChip } from './MGChip'
+export { default as MGSwitch } from './MGSwitch'
 
 export { default as MGDisclosure, MGDisclosureChevron } from './MGDisclosure'
 export { default as MGEnter } from './MGEnter'

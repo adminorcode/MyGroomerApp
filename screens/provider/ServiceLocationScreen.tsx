@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View, ActivityIndicator } from 'react-native'
+import { Pressable, View, useWindowDimensions } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
-import { MGChip, MGEnter, MGIcon, MGText, MGTextField } from '../../design-system/components'
+import { MGChip, MGDisclosure, MGDisclosureChevron, MGEnter, MGIcon, MGSwitch, MGText, MGTextField } from '../../design-system/components'
 import { AddressMapPlaceholder, AddressPlaceCard, OptionCard, StepFooter } from '../../design-system/patterns'
 import ProviderSetupShell from './ProviderSetupShell'
 import { moneyDisplay, moneyDraftFromEdit } from './inputMasks'
@@ -12,9 +12,12 @@ import { useGetServiceLocation, usePreviewServiceLocation, useSaveServiceLocatio
 import { AddressSuggestion, autocompleteServiceLocation, getMapTiles, lookupServicePostalCode, reverseServiceLocation } from '../../services/provider.service'
 import CurrentLocationActions from '../../components/customer/CurrentLocationActions'
 import { useCurrentPlace } from '../../hooks/useCurrentPlace'
+import { FieldOptions, FieldWait } from './FieldMenu'
+import ServiceAreaPicker from './ServiceAreaPicker'
 import ServiceLocationMap from './ServiceLocationMap'
 import { ProviderServicesStackParamList } from '../../navigation/types'
-import { getErrorMessage } from '../../utils/error'
+import { getErrorMessage, isRejectedRequest } from '../../utils/error'
+import { ServiceAreaItem, areaKey } from '../../utils/serviceArea'
 import {
   FEE_OPTIONS,
   LocatedPoint,
@@ -28,6 +31,7 @@ import {
   feeInput,
   feeNeedsAmount,
   formatCep,
+  hasIncludedArea,
   savedFeeValue,
 } from './serviceLocationModel'
 import { parseMoney } from './serviceMenuModel'
@@ -37,13 +41,17 @@ type Props = {
   route: RouteProp<ProviderServicesStackParamList, 'ServiceLocation'>
 }
 
-function mapLabel(point: LocatedPoint, radiusKm: RadiusKm | null) {
-  const radius = radiusKm == null ? 'sem raio escolhido' : `raio de ${radiusKm} km`
+function mapLabel(point: LocatedPoint, radiusKm: RadiusKm | null, radiusEnabled: boolean) {
+  const radius = !radiusEnabled ? 'raio desligado' : radiusKm == null ? 'sem raio escolhido' : `raio de ${radiusKm} km`
   return `Mapa do atendimento. ${point.label}. ${radius}.`
 }
 
+const FAR_PENDING = 'Adicione ou cancele o lugar distante antes de continuar.'
+
 export default function ServiceLocationScreen({ navigation, route }: Props) {
-  const { colors, elevation, radius, space } = useMGTheme()
+  const { colors, space } = useMGTheme()
+  // Em tela estreita os quatro raios não cabem em uma linha sem cortar o texto.
+  const narrow = useWindowDimensions().width < 360
   const fromProfile = route.params?.origin === 'profile'
   const location = useGetServiceLocation()
   const save = useSaveServiceLocation()
@@ -51,11 +59,19 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   const [postalCode, setPostalCode] = useState('')
   const [complement, setComplement] = useState('')
   const [radiusKm, setRadiusKm] = useState<RadiusKm | null>(null)
+  const [radiusEnabled, setRadiusEnabled] = useState(true)
+  const [areas, setAreas] = useState<ServiceAreaItem[]>([])
+  const [adjusting, setAdjusting] = useState(fromProfile)
+  const [cepLeft, setCepLeft] = useState(false)
   const [travelFeeMode, setTravelFeeMode] = useState<TravelFeeMode | null>(null)
   const [travelFeeValue, setTravelFeeValue] = useState('')
   const [hydrated, setHydrated] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [cepError, setCepError] = useState<string | null>(null)
+  // A consulta recusou o CEP. Falha de conexão ou do serviço não conta: não prende quem já tem o ponto.
+  const [cepRejected, setCepRejected] = useState(false)
+  // Endereço do CEP que completou um ponto sem CEP, para o profissional conferir se é o mesmo lugar.
+  const [cepAddress, setCepAddress] = useState<string | null>(null)
   const [postalPending, setPostalPending] = useState(false)
   const [tileUrl, setTileUrl] = useState<string | null>(null)
   const [tilesReady, setTilesReady] = useState(false)
@@ -63,6 +79,9 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   const [suggesting, setSuggesting] = useState(false)
   const [picked, setPicked] = useState<LocatedPoint | null>(null)
   const [savedNotice, setSavedNotice] = useState(false)
+  const [farPending, setFarPending] = useState({ include: false, exclude: false })
+  // O ponto veio sem CEP: o CEP digitado completa este endereço, em vez de trocar endereço e ponto.
+  const pointWithoutCep = useRef(false)
   const postalTicket = useRef(0)
   const suggestTicket = useRef(0)
   // Sugestões só depois de digitação do usuário; preencher pelo servidor, CEP ou escolha não abre a lista.
@@ -88,8 +107,16 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     typedAddress.current = false
     setAddress(location.data.address ?? '')
     setPostalCode(formatCep(location.data.postal_code ?? ''))
+    const savedPoint = pointFrom(location.data)
+    if (savedPoint && location.data.address && !location.data.postal_code) {
+      pointWithoutCep.current = true
+      setPicked({ ...savedPoint, label: location.data.address.trim() })
+    }
     setComplement(location.data.complement ?? '')
     setRadiusKm(location.data.radius_km)
+    setRadiusEnabled(location.data.radius_enabled !== false)
+    setAreas(location.data.areas ?? [])
+    if (location.data.radius_enabled === false || location.data.areas?.length) setAdjusting(true)
     setTravelFeeMode(location.data.travel_fee_mode)
     setTravelFeeValue(feeInput(savedFeeValue(location.data)))
     setHydrated(true)
@@ -113,22 +140,36 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
   const locateError = !postalPending && addressReady && postalReady && preview.isError
     ? getErrorMessage(preview.error)
     : null
-  const ready = canSaveLocation({
+  const ready = !postalPending && !cepRejected && canSaveLocation({
     address,
     postalCode,
+    radiusEnabled,
     radiusKm,
+    areas,
     travelFeeMode,
     travelFeeValue,
     located: point != null,
-    picked: pickedPoint != null,
   })
   const feeParsed = parseMoney(travelFeeValue)
   const feeInvalid = feeNeedsAmount(travelFeeMode) && travelFeeValue.trim() !== '' && (!feeParsed.ok || feeParsed.value == null)
+  const cepCount = cepDigits(postalCode).length
+  const cepMessage = cepError ?? (cepLeft && cepCount > 0 && cepCount < 8 ? 'CEP incompleto. Informe os oito dígitos.' : null)
+  const shownRadius = radiusEnabled ? radiusKm : null
+  const missingArea = !radiusEnabled && !hasIncludedArea(areas)
+  const includedCount = areas.filter(item => item.mode === 'include').length
+  const excludedCount = areas.length - includedCount
+  const adjustSummary = [
+    radiusEnabled ? null : 'raio desligado',
+    includedCount ? `${includedCount} ${includedCount === 1 ? 'incluído' : 'incluídos'}` : null,
+    excludedCount ? `${excludedCount} ${excludedCount === 1 ? 'excluído' : 'excluídos'}` : null,
+  ].filter(Boolean).join(' · ')
   const waiting = location.isLoading || (location.isFetching && !location.data) || (!!location.data && !hydrated && !location.isError)
 
   const changeAddress = (value: string) => {
     suggestTicket.current += 1
     typedAddress.current = true
+    pointWithoutCep.current = false
+    setCepAddress(null)
     setAddress(value)
     setPicked(null)
     setSavedNotice(false)
@@ -181,9 +222,15 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     suggestTicket.current += 1
     setSuggestions([])
     setAddress(item.address)
-    setPicked({ latitude: item.latitude, longitude: item.longitude, label: item.address })
-    if (item.postal_code) setPostalCode(formatCep(item.postal_code))
+    setPicked({ latitude: item.latitude, longitude: item.longitude, label: item.address.trim() })
+    // Sem CEP na sugestão, o CEP anterior é de outro endereço.
+    postalTicket.current += 1
+    setPostalPending(false)
+    pointWithoutCep.current = !item.postal_code
+    setPostalCode(formatCep(item.postal_code ?? ''))
     setCepError(null)
+    setCepRejected(false)
+    setCepAddress(null)
     setSavedNotice(false)
   }
 
@@ -214,6 +261,8 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     setPostalCode(formatted)
     setSavedNotice(false)
     setCepError(null)
+    setCepRejected(false)
+    setCepAddress(null)
     const digits = cepDigits(formatted)
     if (digits.length !== 8) {
       postalTicket.current += 1
@@ -226,6 +275,10 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     void lookupServicePostalCode(digits)
       .then(result => {
         if (postalTicket.current !== ticket) return
+        if (pointWithoutCep.current) {
+          setCepAddress(result.data.address)
+          return
+        }
         typedAddress.current = false
         suggestTicket.current += 1
         setSuggestions([])
@@ -236,22 +289,44 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
       .catch(error => {
         if (postalTicket.current !== ticket) return
         setCepError(getErrorMessage(error))
+        setCepRejected(isRejectedRequest(error))
       })
       .finally(() => {
         if (postalTicket.current === ticket) setPostalPending(false)
       })
   }
 
+  const changePending = (mode: ServiceAreaItem['mode'], pending: boolean) => {
+    setFarPending(current => ({ ...current, [mode]: pending }))
+    if (!pending) setSaveError(current => current === FAR_PENDING ? null : current)
+  }
+
+  const addArea = (item: ServiceAreaItem) => {
+    setAreas(current => current.some(other => areaKey(other) === areaKey(item)) ? current : [...current, item])
+    setSavedNotice(false)
+  }
+
+  const removeArea = (item: ServiceAreaItem) => {
+    setAreas(current => current.filter(other => areaKey(other) !== areaKey(item)))
+    setSavedNotice(false)
+  }
+
   const publish = async () => {
-    if (!ready || !travelFeeMode || radiusKm == null) return
+    if (!ready || !travelFeeMode) return
+    if (farPending.include || farPending.exclude) {
+      setSaveError(FAR_PENDING)
+      return
+    }
     setSaveError(null)
     try {
       await save.mutateAsync({
         address: address.trim(),
-        postal_code: cepDigits(postalCode).length === 8 ? cepDigits(postalCode) : null,
+        postal_code: cepDigits(postalCode),
         ...(pickedPoint ? { latitude: pickedPoint.latitude, longitude: pickedPoint.longitude } : {}),
         complement: complement.trim() ? complement.trim() : null,
+        radius_enabled: radiusEnabled,
         radius_km: radiusKm,
+        areas: areas.map(({ kind, mode, name, city, state }) => ({ kind, mode, name, city, state })),
         travel_fee_mode: travelFeeMode,
         travel_fee_fixed: travelFeeMode === 'fixed' ? feeAmount(travelFeeMode, travelFeeValue) : null,
         travel_fee_per_km: travelFeeMode === 'per_km' ? feeAmount(travelFeeMode, travelFeeValue) : null,
@@ -271,13 +346,19 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
     <ProviderSetupShell
       testID="service-location"
       title={fromProfile ? 'Área de atendimento' : 'Onde você atende'}
-      subtitle="O endereço-base não aparece para o tutor."
+      subtitle="O tutor vê só o bairro e a cidade, nunca o endereço."
       onBack={() => navigation.goBack()}
       step={fromProfile ? undefined : 'location'}
       loading={waiting}
       error={!waiting && location.isError ? getErrorMessage(location.error) : null}
       onRetry={() => { void location.refetch() }}
       footer={(
+        <View style={{ backgroundColor: colors.surface.default }}>
+        {saveError === FAR_PENDING ? (
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+            <MGText variant="bodySmall" color="error" accessibilityRole="alert">{saveError}</MGText>
+          </View>
+        ) : null}
         <StepFooter
           testID="service-location-footer"
           primaryLabel={fromProfile ? 'Salvar' : 'Continuar'}
@@ -288,8 +369,11 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
           backLabel="Voltar ao passo anterior"
           onBack={() => navigation.goBack()}
         />
+        </View>
       )}
     >
+        {/* As sugestões abrem por cima da taxa, que vem depois do cartão. */}
+        <View style={{ zIndex: 1 }}>
         <AddressPlaceCard>
         <MGTextField
           compact
@@ -311,56 +395,16 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
           menu={suggesting && suggestions.length === 0 ? (
             <FieldWait label="Buscando endereços" />
           ) : suggestions.length > 0 ? (
-            <View>
-              <Pressable
-                accessible={false}
-                onPress={dismissMenu}
-                style={{ position: 'absolute', left: -32, right: -32, top: 0, height: 640, zIndex: 0 }}
-              />
-              <View
-                style={{
-                  maxHeight: 240,
-                  backgroundColor: colors.surface.default,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.border.subtle,
-                  overflow: 'hidden',
-                  zIndex: 1,
-                  ...elevation.overlay,
-                }}
-              >
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled
-                style={{ maxHeight: 240, backgroundColor: colors.surface.default }}
-                // Role omits listbox; the assertion keeps the DOM role listbox.
-                role={'listbox' as 'list'}
-              >
-                {suggestions.map((item, index) => (
-                  <Pressable
-                    key={`${item.latitude}-${item.longitude}-${item.label}`}
-                    role="option"
-                    accessibilityLabel={item.label}
-                    onPressIn={() => {
-                      if (hideMenu.current) clearTimeout(hideMenu.current)
-                    }}
-                    onPress={() => chooseSuggestion(item)}
-                    style={({ pressed }) => ({
-                      minHeight: 48,
-                      justifyContent: 'center',
-                      paddingHorizontal: space[3],
-                      paddingVertical: space[2],
-                      backgroundColor: pressed ? colors.surface.band : colors.surface.default,
-                      borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                      borderTopColor: colors.border.subtle,
-                    })}
-                  >
-                    <MGText variant="body">{item.label}</MGText>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              </View>
-            </View>
+            <FieldOptions
+              onDismiss={dismissMenu}
+              onHold={() => { if (hideMenu.current) clearTimeout(hideMenu.current) }}
+              onRelease={closeMenuSoon}
+              options={suggestions.map(item => ({
+                key: `${item.latitude}-${item.longitude}-${item.label}`,
+                label: item.label,
+                onPress: () => chooseSuggestion(item),
+              }))}
+            />
           ) : null}
         />
         <CurrentLocationActions
@@ -378,8 +422,10 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
           onChangeText={changePostalCode}
           keyboardType="number-pad"
           maxLength={9}
-          error={cepError ?? undefined}
-          helperText={cepError ? undefined : 'Oito dígitos, no formato 00000-000'}
+          onFocus={() => setCepLeft(false)}
+          onBlur={() => setCepLeft(true)}
+          error={cepMessage ?? undefined}
+          helperText={cepMessage ? undefined : cepAddress ? `CEP de ${cepAddress}. O endereço-base e o ponto não mudaram.` : pickedPoint && cepCount === 0 ? 'Informe o CEP deste endereço para continuar' : 'Oito dígitos, no formato 00000-000'}
           menu={postalPending ? <FieldWait label="Buscando o CEP" /> : null}
         />
         <MGTextField
@@ -401,8 +447,8 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
               <ServiceLocationMap
                 latitude={point.latitude}
                 longitude={point.longitude}
-                radiusKm={radiusKm}
-                label={mapLabel(point, radiusKm)}
+                radiusKm={shownRadius}
+                label={mapLabel(point, radiusKm, radiusEnabled)}
                 tileUrl={tileUrl}
                 onPick={movePin}
               />
@@ -415,7 +461,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
               <FieldWait label="Localizando no mapa" />
             )}
             <MGText variant="caption" color="secondary">
-              {radiusKm == null ? 'Escolha o raio para ver a área no mapa' : `Raio de ${radiusKm} km`}
+              {!radiusEnabled ? 'Raio desligado: o mapa mostra só o endereço-base' : radiusKm == null ? 'Escolha o raio para ver a área no mapa' : `Raio de ${radiusKm} km`}
             </MGText>
             <MGText variant="caption" color="secondary">Toque no mapa para ajustar o ponto.</MGText>
             <MGText variant="caption" color="secondary">
@@ -427,14 +473,14 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
         ) : (
           <AddressMapPlaceholder label={locateError ?? 'Informe um endereço e um CEP localizáveis para ver o ponto e o círculo.'} />
         )}
-        <View style={{ gap: space[2] }}>
+        {radiusEnabled ? <View style={{ gap: space[2] }}>
           <View style={{ gap: space[0.5] }}>
             <MGText variant="label">Até onde você vai<MGText variant="label" color="error"> *</MGText></MGText>
-            <MGText variant="caption" color="secondary">Tutores fora do raio não veem seu perfil.</MGText>
+            <MGText variant="caption" color="secondary">Você aparece para tutores dentro deste raio.</MGText>
           </View>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Raio de atendimento" style={{ flexDirection: 'row', gap: space[2] }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Raio de atendimento" style={{ flexDirection: 'row', flexWrap: narrow ? 'wrap' : 'nowrap', gap: space[2] }}>
             {RADIUS_OPTIONS.map(option => (
-              <View key={option} style={{ flex: 1, minWidth: 0 }}>
+              <View key={option} style={narrow ? { flexGrow: 1, flexBasis: '40%' } : { flex: 1, minWidth: 0 }}>
                 <MGChip
                   label={`${option} km`}
                   accessibilityLabel={radiusKm === option ? `${option} km, selecionado` : `${option} km`}
@@ -450,8 +496,82 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
               </View>
             ))}
           </View>
+        </View> : null}
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border.subtle, zIndex: 1 }}>
+          <Pressable
+            testID="service-area-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={`Ajustar bairros e cidades${adjustSummary ? `, ${adjustSummary}` : ''}`}
+            accessibilityState={{ expanded: adjusting }}
+            aria-expanded={adjusting}
+            aria-controls={adjusting ? 'service-area-panel' : undefined}
+            onPress={() => {
+              // Recolher desmonta as buscas e perderia o lugar que espera confirmação.
+              if (adjusting && (farPending.include || farPending.exclude)) {
+                setSaveError(FAR_PENDING)
+                return
+              }
+              setAdjusting(open => !open)
+            }}
+            style={({ pressed }) => ({ minHeight: 48, paddingTop: space[3], flexDirection: 'row', alignItems: 'center', gap: space[3], opacity: pressed ? 0.7 : 1 })}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: space[0.5] }}>
+              <MGText variant="title">Ajustar bairros e cidades</MGText>
+              <MGText variant="caption" color="secondary">
+                {adjustSummary ? adjustSummary.charAt(0).toUpperCase() + adjustSummary.slice(1) : 'Opcional. Inclua lugares além do raio ou tire bairros.'}
+              </MGText>
+            </View>
+            <MGText variant="label" color="link">{adjusting ? 'Fechar' : 'Abrir'}</MGText>
+            <MGDisclosureChevron expanded={adjusting} size={18} color={colors.action.link} />
+          </Pressable>
+          <MGDisclosure open={adjusting} nativeID="service-area-panel">
+            <View style={{ gap: space[5], paddingTop: space[3] }}>
+              <MGSwitch
+                testID="service-area-radius"
+                label="Usar raio a partir do endereço"
+                description="Desligado, você aparece só nos bairros e cidades incluídos."
+                on={radiusEnabled}
+                onChange={value => {
+                  setRadiusEnabled(value)
+                  setSavedNotice(false)
+                }}
+              />
+              <ServiceAreaPicker
+                testID="service-area-include"
+                onPendingChange={pending => changePending('include', pending)}
+                mode="include"
+                title="Também atendo"
+                description="Bairros ou cidades inteiras em que você também aparece."
+                fieldLabel="Incluir bairro ou cidade"
+                emptyText="Nenhum bairro ou cidade incluído."
+                items={areas}
+                base={point}
+                onAdd={addArea}
+                onRemove={removeArea}
+              />
+              <ServiceAreaPicker
+                testID="service-area-exclude"
+                onPendingChange={pending => changePending('exclude', pending)}
+                mode="exclude"
+                title="Não atendo"
+                description="Bairros em que você não aparece, mesmo dentro do raio."
+                fieldLabel="Excluir bairro"
+                emptyText="Nenhum bairro excluído."
+                items={areas}
+                base={point}
+                onAdd={addArea}
+                onRemove={removeArea}
+              />
+            </View>
+          </MGDisclosure>
         </View>
+        {missingArea ? (
+          <MGText testID="service-area-missing" variant="bodySmall" color="error" accessibilityRole="alert">
+            Com o raio desligado, inclua ao menos um bairro ou cidade para continuar.
+          </MGText>
+        ) : null}
         </AddressPlaceCard>
+        </View>
         {locateError && point ? (
           <MGText variant="bodySmall" color="error" accessibilityRole="alert">{locateError}</MGText>
         ) : null}
@@ -497,7 +617,7 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
             <MGText variant="bodySmall" color="secondary">O tutor vê "Sem taxa de deslocamento" no seu perfil.</MGText>
           )}
         </View>
-        {saveError ? (
+        {saveError && saveError !== FAR_PENDING ? (
           <MGText variant="bodySmall" color="error" accessibilityRole="alert">{saveError}</MGText>
         ) : null}
         {savedNotice ? (
@@ -512,29 +632,4 @@ export default function ServiceLocationScreen({ navigation, route }: Props) {
 function pointFrom(location: ServiceLocation | undefined): LocatedPoint | null {
   if (!location?.label || location.latitude == null || location.longitude == null) return null
   return { latitude: location.latitude, longitude: location.longitude, label: location.label }
-}
-
-function FieldWait({ label }: { label: string }) {
-  const { colors, radius, space, elevation } = useMGTheme()
-  return (
-    <View
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      style={{
-        minHeight: 48,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[2],
-        paddingHorizontal: space[3],
-        backgroundColor: colors.surface.default,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
-        ...elevation.low,
-      }}
-    >
-      <ActivityIndicator size="small" color={colors.action.primary} />
-      <MGText variant="body">{label}</MGText>
-    </View>
-  )
 }

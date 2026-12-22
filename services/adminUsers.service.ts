@@ -56,7 +56,7 @@ export type AdminUserDetail = {
     verification_status: AdminVerificationStatus
     professional_types: string[]
     services: { id: string, name: string, price: number | null, is_active: boolean }[]
-    area: { base_address: string | null, radius_km: number | null }
+    area: { base_address: string | null, radius_enabled: boolean, radius_km: number | null }
     routine: AdminUserRoutineDay[]
   } | null
   booking_counts: Record<string, number>

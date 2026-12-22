@@ -1,3 +1,4 @@
+import type { AreaSuggestion, ServiceAreaItem } from '../utils/serviceArea'
 import { CoverageSearchParams, CreateProvider, PublicPhotoInput } from "../types/provider.types"
 import api from "./api"
 
@@ -183,11 +184,18 @@ export const addManualAppointment = async (appointment: { starts_at: string, end
     return response.data
 }
 
+export const getAreaSuggestions = async (q: string, near: { latitude: number, longitude: number } | null) => {
+    const response = await api.get('/providers/area-suggestions', { params: { q, ...near } })
+    return response.data as { data: AreaSuggestion[] }
+}
+
 export const saveServiceLocation = async (location: {
     address: string
-    postal_code: string | null
+    postal_code: string
     complement: string | null
-    radius_km: number
+    radius_enabled: boolean
+    radius_km: number | null
+    areas: ServiceAreaItem[]
     travel_fee_mode: string
     travel_fee_fixed: number | null
     travel_fee_per_km: number | null

@@ -20,6 +20,8 @@ type Props = {
   accessibilityRole?: 'button' | 'radio'
   /** Contorno de erro quando o grupo ainda não tem escolha válida. */
   invalid?: boolean
+  /** Item de uma lista: mostra o "x" e o toque remove. Quebra em até duas linhas em vez de cortar o nome. */
+  removable?: boolean
   testID?: string
 }
 
@@ -38,6 +40,7 @@ export default function MGChip({
   fill = false,
   accessibilityRole = 'button',
   invalid = false,
+  removable = false,
   testID,
 }: Props) {
   const { colors, space, fonts, textStyles } = useMGTheme()
@@ -77,6 +80,7 @@ export default function MGChip({
       style={[
         styles.touch,
         stretch ? styles.fill : null,
+        removable ? styles.removable : null,
         { paddingVertical: touchPad, minHeight: control.touch, width: stretch ? '100%' : undefined },
       ]}
     >
@@ -86,9 +90,9 @@ export default function MGChip({
           style={[
             styles.chip,
             {
-              height: metrics.height,
+              height: removable ? undefined : metrics.height,
               minHeight: metrics.height,
-              maxHeight: metrics.height,
+              maxHeight: removable ? undefined : metrics.height,
               paddingHorizontal: inset,
               borderRadius: metrics.radius,
               borderWidth,
@@ -109,7 +113,7 @@ export default function MGChip({
             <MGIcon name="check" size={14} color={colors.text.primary} strokeWidth={3} />
           ) : null}
           <Text
-            numberOfLines={1}
+            numberOfLines={removable ? 2 : 1}
             style={{
               color: labelColor,
               fontFamily: selected && !disabled ? fonts.extrabold : fonts.semibold,
@@ -121,6 +125,7 @@ export default function MGChip({
           >
             {label}
           </Text>
+          {removable ? <MGIcon name="x" size={14} color={labelColor} strokeWidth={2.5} /> : null}
         </View>
       )}
     </Pressable>
@@ -134,6 +139,9 @@ const styles = StyleSheet.create({
   },
   fill: {
     alignSelf: 'stretch',
+  },
+  removable: {
+    maxWidth: '100%',
   },
   chip: {
     flexDirection: 'row',
