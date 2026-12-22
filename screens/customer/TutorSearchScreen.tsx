@@ -404,8 +404,8 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                             <MGEmptyState
                                 title="Nenhum profissional encontrado"
                                 description={filterCount > 0
-                                    ? 'Nenhum profissional atende este endereço. Ajuste ou limpe os filtros; o raio de cada um define quem aparece.'
-                                    : 'Nenhum profissional atende este endereço. O raio de cada um define quem aparece.'}
+                                    ? 'Nenhum profissional atende este endereço. Ajuste ou limpe os filtros; a área de cada um define quem aparece.'
+                                    : 'Nenhum profissional atende este endereço. A área de cada um define quem aparece.'}
                                 actionLabel={filterCount > 0 ? 'Limpar filtros' : undefined}
                                 onAction={filterCount > 0 ? clearFilters : undefined}
                             />
@@ -433,7 +433,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                                     />
                                 ))}
                                 {!viewing && filtered.length <= 3 ? (
-                                    <MGText variant="caption" color="secondary">Poucos resultados? O raio de cada um define quem aparece.</MGText>
+                                    <MGText variant="caption" color="secondary">Poucos resultados? A área de cada um define quem aparece.</MGText>
                                 ) : null}
                             </>
                         ) : (

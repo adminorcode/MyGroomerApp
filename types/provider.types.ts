@@ -1,4 +1,5 @@
 import type { PublicTravelFee } from '../utils/travelFee'
+import type { ServiceAreaPlace } from '../utils/serviceArea'
 
 export enum PayoutMethod {
     MOBILE_MONEY = 'mobile_money',
@@ -74,8 +75,13 @@ export type PublicProfileService = {
 }
 
 export type PublicProfileArea = {
-    radius_km: number
-    address: string
+    /** Nulo com o raio desligado. */
+    radius_km: number | null
+    /** Lugar da base. Nulos até o profissional salvar a área de novo. */
+    district: string | null
+    city: string | null
+    state: string | null
+    included: ServiceAreaPlace[]
 }
 
 export type PublicProfileScheduleDay = {
@@ -127,7 +133,7 @@ export type CoverageProvider = {
     average_rating: number | string
     review_count: number
     distance_km: number
-    radius_km: number
+    radius_km: number | null
     professional_types: string[]
     services: CoverageService[]
     is_verified?: boolean

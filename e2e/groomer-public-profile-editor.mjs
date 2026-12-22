@@ -195,7 +195,9 @@ async function run(browser) {
   check(
     'AC-01 área',
     await page.getByText('Raio de até 8 km', { exact: true }).count() > 0
-      && await page.getByText('Avenida Paulista, São Paulo', { exact: true }).count() > 0,
+      && await page.getByText('Cerqueira César, São Paulo - SP', { exact: true }).count() > 0
+      // Plano 038: a rua da base não aparece no perfil.
+      && await page.getByText('Avenida Paulista, São Paulo', { exact: true }).count() === 0,
   )
   check(
     'AC-01 serviços',

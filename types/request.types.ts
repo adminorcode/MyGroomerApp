@@ -1,4 +1,5 @@
 import type { TravelFeeMode } from '../utils/travelFee'
+import type { AreaStatus } from '../utils/serviceArea'
 
 export type RequestGroup = 'pending' | 'accepted' | 'rejected'
 
@@ -31,6 +32,8 @@ export type IncomingRequest = {
   pet_has_stored_photo: boolean
   tutor_products?: string | null
   schedule_warnings?: ScheduleWarning[]
+  /** Plano 038: gravado na criação; nulo em pedidos anteriores. */
+  area_status?: AreaStatus | null
 }
 
 export type IncomingRequestsPayload = {

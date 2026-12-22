@@ -30,7 +30,8 @@ import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
 import { ProfileStackParamList } from '../../navigation/types'
 import { getErrorMessage } from '../../utils/error'
 import { formatMoney } from '../../utils/formatMoney'
-import { areaRadiusLabel, profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
+import { profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
+import PublicAreaSummary from '../../components/groomer/PublicAreaSummary'
 import { MAX_GALLERY_PHOTOS, MAX_PUBLIC_PHOTO_BYTES, pickPublicPhoto } from './publicProfilePhoto'
 import { PublicProfileScheduleDay } from '../../types/provider.types'
 
@@ -288,10 +289,7 @@ export default function PublicProfileScreen({ navigation }: Props) {
             onAction={() => navigation.navigate('ServiceLocation', { origin: 'profile' })}
           >
             {profile.area ? (
-              <View style={{ gap: space[0.5], padding: space[3], borderRadius: radius.md, backgroundColor: colors.surface.supportSubtle }}>
-                <MGText variant="title" style={{ color: colors.support.strong }}>{areaRadiusLabel(profile.area.radius_km)}</MGText>
-                <MGText variant="body">{profile.area.address}</MGText>
-              </View>
+              <PublicAreaSummary area={profile.area} backgroundColor={colors.surface.supportSubtle} titleColor={colors.support.strong} />
             ) : (
               <MGText variant="body" color="secondary">Área de atendimento ainda não informada.</MGText>
             )}

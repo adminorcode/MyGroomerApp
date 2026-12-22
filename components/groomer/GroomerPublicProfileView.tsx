@@ -5,9 +5,10 @@ import MGArtwork from '../../design-system/components/MGArtwork'
 import { GroomerProfileHeader } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import ProfileGallery from './ProfileGallery'
+import PublicAreaSummary from './PublicAreaSummary'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
 import { formatMoney } from '../../utils/formatMoney'
-import { areaRadiusLabel, profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
+import { profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
 import { travelFeeProfileLabel } from '../../utils/travelFee'
 import { useProviderReviews } from '../../hooks/useReviews'
 import { PublicProfile, PublicProfileScheduleDay, PublicProfileService } from '../../types/provider.types'
@@ -80,10 +81,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
 
       <Section icon="map-pin" title="Área de atendimento">
         {profile.area ? (
-          <View style={{ gap: space[1], padding: space[3], borderRadius: radius.md, backgroundColor: colors.surface.band }}>
-            <MGText variant="title">{areaRadiusLabel(profile.area.radius_km)}</MGText>
-            <MGText variant="body">{profile.area.address}</MGText>
-          </View>
+          <PublicAreaSummary area={profile.area} backgroundColor={colors.surface.band} />
         ) : (
           <MGText variant="body" color="secondary">Área de atendimento ainda não informada.</MGText>
         )}

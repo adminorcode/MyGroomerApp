@@ -12,6 +12,7 @@ import { getErrorMessage } from '../../utils/error'
 import RequestGroupTabs from './RequestGroupTabs'
 import { EMPTY_COPY, pendingTodayHint, pendingTodayTitle, requestDateLabel } from './requestsModel'
 import { scheduleWarningLines } from './scheduleWarnings'
+import { areaNotice } from '../../utils/serviceArea'
 import { bookingTravelFee } from '../../utils/travelFee'
 
 type Props = {
@@ -122,6 +123,7 @@ export default function ProviderRequestsScreen({ navigation }: Props) {
             travelFee={bookingTravelFee(item)}
             totalPrice={item.total_price}
             tutorProducts={item.tutor_products}
+            areaNotice={areaNotice(item.area_status, item.booking_status)}
             conflictLines={scheduleWarningLines(item.schedule_warnings)}
             blocked={respond.isPending}
             responding={respond.isPending && respond.variables?.bookingId === item.id ? respond.variables.response : null}

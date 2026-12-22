@@ -13,6 +13,7 @@ import ScheduleConflictNotice from './ScheduleConflictNotice'
 import { useMGTheme } from '../theme/useMGTheme'
 import { radius } from '../tokens/radius'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
+import type { AreaNotice } from '../../utils/serviceArea'
 import { formatWeightLabel } from '../../utils/weight'
 
 type IconName = Parameters<typeof MGIcon>[0]['name']
@@ -45,6 +46,8 @@ export type RequestCardProps = {
   tutorProducts?: string | null
   /** Plano 036: frases de possível conflito na agenda, enquanto houver chance de conflito. */
   conflictLines?: string[]
+  /** Plano 038: endereço fora da área ou bairro não identificado. Informa, não bloqueia a resposta. */
+  areaNotice?: AreaNotice | null
   group: RequestGroup
   /** Qual resposta está em envio. Os dois botões ficam bloqueados enquanto houver uma. */
   responding?: 'accept' | 'reject' | null
@@ -69,6 +72,7 @@ export default function RequestCard({
   totalPrice,
   tutorProducts,
   conflictLines = [],
+  areaNotice = null,
   group,
   responding = null,
   blocked = false,
@@ -133,6 +137,11 @@ export default function RequestCard({
             {summary}
           </Pressable>
         ) : summary}
+        {group !== 'rejected' && areaNotice ? (
+          <View style={{ marginTop: space[3] }}>
+            <ScheduleConflictNotice testID="request-card-area" title={areaNotice.title} lines={[areaNotice.line]} />
+          </View>
+        ) : null}
         {group !== 'rejected' && conflictLines.length ? (
           <View style={{ marginTop: space[3] }}>
             <ScheduleConflictNotice testID="request-card-conflict" lines={conflictLines} />
