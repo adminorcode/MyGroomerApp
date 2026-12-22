@@ -98,6 +98,7 @@ async function routeSuggestions(page) {
     const query = new URL(route.request().url()).searchParams
     suggestionGate.queries.push(query)
     if (suggestionGate.mode === 'real') return route.continue()
+    if (suggestionGate.mode === 'offline') return route.abort('internetdisconnected')
     if (suggestionGate.mode === 'fail') return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'Mapa temporariamente indisponível. Tente novamente.' }) })
     if (suggestionGate.mode === 'slow') await new Promise(resolve => setTimeout(resolve, 1500))
     const typed = query.get('q').toLowerCase()
@@ -277,11 +278,14 @@ async function editFlow(browser) {
   await far.waitFor({ timeout: 5000 })
   check('AC-ui Enter escolhe a opção', true)
   await far.getByRole('button', { name: 'Cancelar' }).click()
+  // setOffline avisa o app que a rede caiu; a rota interceptada precisa falhar à parte.
+  suggestionGate.mode = 'offline'
   await page.context().setOffline(true)
   await field.fill('Sorocaba')
   await include(page).getByRole('button', { name: 'Tentar de novo' }).waitFor({ timeout: 10000 })
   check('AC-ui sem conexão mostra falha, não lista vazia', await page.getByText('Nenhum bairro ou cidade encontrado.', { exact: true }).count() === 0)
   await page.context().setOffline(false)
+  suggestionGate.mode = 'fixture'
 
   await field.fill('Zzz')
   await page.getByText('Nenhum bairro ou cidade encontrado.', { exact: true }).waitFor({ timeout: 10000 })
