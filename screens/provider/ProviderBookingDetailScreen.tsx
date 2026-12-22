@@ -30,6 +30,7 @@ import { getErrorMessage } from '../../utils/error'
 import { PriceBreakdown, ScheduleConflictNotice } from '../../design-system/patterns'
 import { bookingTravelFee } from '../../utils/travelFee'
 import { scheduleWarningLines } from './scheduleWarnings'
+import { areaNotice } from '../../utils/serviceArea'
 import { FactGrid, InfoSection, IconLine, PetAvatar, StatusBadge, TaskHeader, bookingStatusBadge, formatAgeYears } from './providerDetailParts'
 
 type DetailRoute = RouteProp<
@@ -263,6 +264,7 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
       ) : null}
     </>
   )
+  const area = areaNotice(data.area_status, data.booking_status)
   const hasFooter = Boolean(actionError || progressAction || canReschedule || canRespond)
 
   return (
@@ -285,6 +287,7 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
             </View>
           </MGCard>
 
+          {area ? <ScheduleConflictNotice testID="booking-detail-area" title={area.title} lines={[area.line]} /> : null}
           <ScheduleConflictNotice testID="booking-detail-conflict" lines={scheduleWarningLines(data.schedule_warnings)} />
 
           <InfoSection title="Serviço solicitado">

@@ -1,4 +1,5 @@
 import { parseMoney, moneyToInput } from './serviceMenuModel'
+import type { ServiceAreaItem } from '../../utils/serviceArea'
 
 export const RADIUS_OPTIONS = [3, 5, 8, 10] as const
 export type RadiusKm = (typeof RADIUS_OPTIONS)[number]
@@ -11,7 +12,10 @@ export type ServiceLocation = {
   latitude: number | null
   longitude: number | null
   label: string | null
+  /** Desligado, `radius_km` guarda o último raio e não conta na busca. */
+  radius_enabled: boolean
   radius_km: RadiusKm | null
+  areas: ServiceAreaItem[]
   travel_fee_mode: TravelFeeMode | null
   travel_fee_fixed: number | null
   travel_fee_per_km: number | null
@@ -44,18 +48,23 @@ export function formatCep(value: string) {
   return `${digits.slice(0, 5)}-${digits.slice(5)}`
 }
 
+/** Com o raio desligado, só as inclusões definem onde o profissional aparece. */
+export function hasIncludedArea(areas: ServiceAreaItem[]) {
+  return areas.some(item => item.mode === 'include')
+}
+
 export function canSaveLocation(input: {
   address: string
   postalCode: string
-  picked: boolean
+  radiusEnabled: boolean
   radiusKm: RadiusKm | null
+  areas: ServiceAreaItem[]
   travelFeeMode: TravelFeeMode | null
   travelFeeValue: string
   located: boolean
 }) {
-  if (input.address.trim().length < 3 && cepDigits(input.postalCode).length !== 8) return false
-  if (cepDigits(input.postalCode).length !== 8 && !input.picked) return false
-  if (input.radiusKm == null) return false
+  if (input.address.trim().length < 3 || cepDigits(input.postalCode).length !== 8) return false
+  if (input.radiusEnabled ? input.radiusKm == null : !hasIncludedArea(input.areas)) return false
   if (!input.travelFeeMode) return false
   if (!input.located) return false
   if (feeNeedsAmount(input.travelFeeMode)) {

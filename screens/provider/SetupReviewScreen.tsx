@@ -17,6 +17,7 @@ import { formatMoney } from '../../utils/formatMoney'
 import { getErrorMessage } from '../../utils/error'
 import { dayRangesLabel } from '../../design-system/patterns/WeeklyAvailabilityEditor'
 import { FEE_OPTIONS } from './serviceLocationModel'
+import { areaNames } from '../../utils/serviceArea'
 import { draftFromRoutine, WEEKDAY_KEYS } from './weeklyAvailabilityModel'
 import ProviderSetupShell from './ProviderSetupShell'
 import { IDENTITY_MISSING_MESSAGE, identityDocumentOf } from './professionalRegistrationModel'
@@ -166,9 +167,15 @@ export default function SetupReviewScreen({ navigation }: Props) {
     : loc?.travel_fee_mode === 'fixed' && loc.travel_fee_fixed != null
       ? `deslocamento de ${formatMoney(loc.travel_fee_fixed)}`
       : loc?.travel_fee_mode ? FEE_SENTENCE[loc.travel_fee_mode] ?? fee?.label : 'taxa não informada'
+  const included = (loc?.areas ?? []).filter(item => item.mode === 'include')
+  const excluded = (loc?.areas ?? []).filter(item => item.mode === 'exclude')
+  const radiusOff = loc?.radius_enabled === false
+  const reach = radiusOff ? 'Sem raio' : loc?.radius_km != null ? `Até ${loc.radius_km} km` : 'Raio não informado'
   const locationLines = [
     loc?.address?.trim() || 'Endereço não informado',
-    `${loc?.radius_km != null ? `Até ${loc.radius_km} km` : 'Raio não informado'} · ${feeLabel}`,
+    `${reach} · ${feeLabel}`,
+    ...(included.length ? [`${radiusOff ? 'Atende' : 'Também atende'} ${areaNames(included)}`] : []),
+    ...(excluded.length ? [`Não atende ${areaNames(excluded)}`] : []),
   ]
 
   const draft = routine.data ? draftFromRoutine(routine.data) : null

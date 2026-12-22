@@ -1,4 +1,4 @@
-import { addManualAppointment, addOwnGalleryPhoto, createProviderService, deleteProviderService, getOwnPublicProfile, getProviderEarnings, getProviderMenu, getProviderServiceById, getProviderServices, getPublicProfile, getServiceLocation, getServiceProviders, getWeeklyAvailability, getWeeklySlots, previewServiceLocation, registerAsProvider, removeOwnGalleryPhoto, removeOwnPublicPhoto, saveOwnPublicDescription, saveOwnPublicPhoto, saveProviderMenu, saveServiceLocation, saveWeeklyAvailability, searchCoverage, updateProviderService } from "../services/provider.service"
+import { addManualAppointment, addOwnGalleryPhoto, createProviderService, deleteProviderService, getAreaSuggestions, getOwnPublicProfile, getProviderEarnings, getProviderMenu, getProviderServiceById, getProviderServices, getPublicProfile, getServiceLocation, getServiceProviders, getWeeklyAvailability, getWeeklySlots, previewServiceLocation, registerAsProvider, removeOwnGalleryPhoto, removeOwnPublicPhoto, saveOwnPublicDescription, saveOwnPublicPhoto, saveProviderMenu, saveServiceLocation, saveWeeklyAvailability, searchCoverage, updateProviderService } from "../services/provider.service"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "../store/authStore"
 import { CreateProvider, ProviderServiceDetailed, CoverageProvider, CoverageSearchParams, PublicPhotoInput, PublicProfile } from "../types/provider.types"
@@ -47,6 +47,21 @@ export const usePreviewServiceLocation = (address: string, postalCode: string, e
         retry: false,
         refetchOnWindowFocus: false,
         select: (data) => data.data as LocatedPoint,
+    })
+}
+
+/** Plano 038: sugestões de bairro e cidade, com prioridade para perto da base. */
+export const useAreaSuggestions = (q: string, near: { latitude: number, longitude: number } | null, enabled: boolean) => {
+    return useQuery({
+        queryKey: ['area-suggestions', q, near?.latitude, near?.longitude],
+        queryFn: () => getAreaSuggestions(q, near && { latitude: near.latitude, longitude: near.longitude }),
+        enabled,
+        // Sem conexão, falha com mensagem em vez de pausar: pausada, a lista pareceria vazia.
+        networkMode: 'always',
+        retry: false,
+        refetchOnWindowFocus: false,
+        staleTime: 5 * 60 * 1000,
+        select: (data) => data.data,
     })
 }
 

@@ -109,7 +109,7 @@ async function mobileFlow(browser) {
   // SRCH-05 — cabeçalho dos resultados e segmentado.
   const results = header(page)
   check('SRCH-05 "N profissionais" e ordenação ativa em caption', /^\d+ profissiona(l|is)/.test(await results.getByRole('heading').first().innerText()) && (await results.innerText()).includes('Relevância'))
-  check('SRCH-05 a frase do raio saiu do cabeçalho', !/raio de cada um/i.test(await results.innerText()))
+  check('SRCH-05 a frase do raio saiu do cabeçalho', !/(raio|área) de cada um/i.test(await results.innerText()))
   const tablist = page.getByRole('tablist', { name: 'Como explorar' }).first()
   const pros = tablist.getByRole('tab', { name: 'Profissionais', exact: true })
   const svc = tablist.getByRole('tab', { name: 'Serviços', exact: true })
@@ -190,7 +190,7 @@ async function mobileFlow(browser) {
   await minimum.fill('99999')
   await applySearchFilters(page)
   await page.getByText('Nenhum profissional encontrado', { exact: true }).first().waitFor({ timeout: 15000 })
-  check('SRCH-07 vazio explica o raio e oferece Limpar filtros', await page.getByText(/[Oo] raio de cada um define quem aparece/).first().isVisible() && await page.getByRole('button', { name: 'Limpar filtros', exact: true }).first().isVisible())
+  check('SRCH-07 vazio explica a área e oferece Limpar filtros', await page.getByText(/[Aa] área de cada um define quem aparece/).first().isVisible() && await page.getByRole('button', { name: 'Limpar filtros', exact: true }).first().isVisible())
   await shot(page, 'vazio')
   await page.getByRole('button', { name: 'Limpar filtros', exact: true }).first().click()
   await cards(page).first().waitFor({ timeout: 15000 })

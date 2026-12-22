@@ -1,0 +1,15 @@
+node_modules
+.expo
+.git
+.github
+.claude
+dist
+dist-*
+web-build
+e2e
+test-results
+imgreference
+demo
+.env
+.env.*
+*.log
