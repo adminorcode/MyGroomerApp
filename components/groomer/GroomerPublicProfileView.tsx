@@ -1,7 +1,7 @@
 import { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { MGCard, MGEmptyState, MGIcon, MGText } from '../../design-system/components'
-import MGArtwork from '../../design-system/components/MGArtwork'
+import { MGArtworkDuo } from '../../design-system/components/MGArtwork'
 import { GroomerProfileHeader } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import ProfileGallery from './ProfileGallery'
@@ -34,7 +34,7 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
     <View style={{ gap: space[5] }}>
       {!photoUrl && !profile.photo_id && mode === 'booking' ? (
         <View style={{ backgroundColor: colors.surface.band, borderRadius: radius.lg, alignItems: 'center', padding: space[4] }}>
-          <MGArtwork name="poodle" width={192} height={160} />
+          <MGArtworkDuo dog="poodle" cat="fluffy-cat" width={216} />
         </View>
       ) : null}
       {/* Cabeçalho já é o destaque teal (avatar CMP-11): sem cartão branco por fora. */}

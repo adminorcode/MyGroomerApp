@@ -143,6 +143,7 @@ async function menuFlow(browser) {
   const notice = live(page.getByTestId('cat-service-notice'))
   await notice.waitFor({ timeout: 10000 })
   check('AC-06 aviso de gatos no cardápio', (await notice.innerText()).includes('Você atende gatos? Marque a espécie em cada serviço para aparecer nas buscas de gato.'))
+  check('AC-ui aviso com o mascote gato', await notice.getByTestId('artwork-cat-mascot').locator('img').evaluate(el => el.naturalWidth > 0))
   await shot(page, 'cardapio-aviso-390')
   await button(page, 'Agora não').click()
   await notice.waitFor({ state: 'hidden' })
@@ -460,6 +461,8 @@ async function bookingFlow(browser) {
   await page.unroute('**/api/v1/bookings')
   await button(page, 'Solicitar agendamento').click()
   await live(page.getByRole('heading', { name: 'Pedido enviado!' })).waitFor({ timeout: 15000 })
+  check('AC-ui pedido de gato confirma com o mascote gato', await page.getByTestId('booking-sent-band').filter({ visible: true }).locator('img[src*="AS-21"]').count() === 1)
+  await shot(page, 'pedido-enviado-gato-390')
   const stored = (await pool.query('SELECT id, duration_minutes, price_at_booking FROM bookings WHERE pet_id=$1', [pets.mia.id]).catch(async () =>
     pool.query('SELECT * FROM bookings WHERE pet_id=$1', [pets.mia.id]))).rows
   check('AC-07 pedido gravado com 50 min', stored.length === 1 && stored[0].duration_minutes === 50, JSON.stringify(stored.map(row => row.duration_minutes)))

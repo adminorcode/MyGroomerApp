@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { MGButton, MGIcon, MGText } from '../../design-system/components'
+import { MGButton, MGText } from '../../design-system/components'
+import MGArtwork from '../../design-system/components/MGArtwork'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { dismissCatNotice, isCatNoticeDismissed } from '../../services/catServiceNotice'
 import { useAuthStore } from '../../store/authStore'
@@ -29,8 +30,8 @@ export default function CatServiceNotice({ offers }: { offers: DraftOffer[] }) {
       testID="cat-service-notice"
       style={{ gap: space[1], padding: space[3], borderRadius: radius.lg, backgroundColor: colors.surface.supportSubtle }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
-        <MGIcon name="cat" size={20} color={colors.support.strong} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <MGArtwork name="cat-mascot" width={64} />
         <MGText variant="bodySmall" style={{ flex: 1, minWidth: 0 }}>
           Você atende gatos? Marque a espécie em cada serviço para aparecer nas buscas de gato.
         </MGText>

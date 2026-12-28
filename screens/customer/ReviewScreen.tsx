@@ -31,7 +31,7 @@ const RATING_WORDS = ['Ruim', 'Regular', 'Bom', 'Muito bom', 'Excelente']
 
 const ReviewScreen = ({ navigation, route }: Props) => {
   const { colors, radius } = useMGTheme()
-  const { bookingId, serviceName, providerName } = route.params
+  const { bookingId, serviceName, providerName, petSpecies } = route.params
   const { mutateAsync, isPending } = useCreateReviews()
 
   const [rating, setRating] = useState(0)
@@ -91,7 +91,7 @@ const ReviewScreen = ({ navigation, route }: Props) => {
           {/* v1.1 (quadro T-ReviewBooking): mascote em círculo `surface.band`, pergunta em Nunito e estrelas. */}
           <View style={styles.ratingSection}>
             <View style={[styles.illustration, { backgroundColor: colors.surface.band, borderRadius: radius.pill }]}>
-              <MGArtwork name="puppy" width={104} height={104} />
+              <MGArtwork name={petSpecies === 'cat' ? 'kitten' : 'puppy'} width={104} height={104} />
             </View>
             <MGText variant="subheading" accessibilityRole="header" style={styles.ratingLabel}>{contextText}</MGText>
             <View style={styles.starsWrapper}>

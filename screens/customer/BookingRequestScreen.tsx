@@ -28,6 +28,8 @@ type Props = {
   route: RouteProp<HomeStackParamList, 'BookingRequest'>
 }
 
+const CAT_MASCOT = require('../../assets/reference/AS-21-mascote-gato.png')
+
 type SentRequest = {
   created: boolean
   message: string
@@ -330,6 +332,7 @@ function RequestSent({ sent, navigation }: { sent: SentRequest, navigation: Prop
           <SuccessHero
             testID="booking-sent"
             title="Pedido enviado!"
+            illustration={booking.pet_species === 'cat' ? CAT_MASCOT : undefined}
             message={`Avisamos você assim que ${booking.provider_name} confirmar o horário.`}
           >
             <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', gap: space[4] }}>

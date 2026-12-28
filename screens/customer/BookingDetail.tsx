@@ -194,6 +194,7 @@ const BookingDetail = ({ navigation, route }: Props) => {
                                         iconLeft={<MGIcon name="star" size={18} color={colors.action.link} />}
                                         onPress={() => navigation.navigate('ReviewBooking', {
                                             bookingId,
+                                            petSpecies: data.pet_species,
                                             serviceName: data.service_name,
                                             providerName: data.provider_name,
                                         })}
