@@ -64,6 +64,7 @@ function payloadOf(offer) {
     professional_type_id: offer.professional_type_id,
     description: offer.description,
     is_active: offer.is_active,
+    species: offer.species,
     prices: offer.prices,
     durations_minutes: offer.durations_minutes,
   }
@@ -179,6 +180,8 @@ async function run() {
     check('AC-04 escolha do tipo da conta', editor.includes('Tipo escolhido: Groomer') || editor.includes('Groomer'))
     await page.getByRole('textbox', { name: 'Nome do serviço' }).fill('Hidratação teste')
     await page.getByRole('textbox', { name: 'Descrição' }).fill('Hidratação da pelagem')
+    // Plano 074: o preço por porte só aparece depois de marcar a espécie.
+    await page.getByTestId('service-species-dog').click()
     await page.getByRole('textbox', { name: 'Preço pequeno' }).fill('7000')
     await page.getByRole('textbox', { name: 'Preço médio' }).fill('9000')
     await page.getByRole('textbox', { name: 'Preço grande' }).fill('12000')
@@ -220,7 +223,7 @@ async function run() {
     await tutor.getByRole('radio', { name: 'Banho', exact: true }).click()
     // A folha de filtros (056, SRCH-04) aplica a escolha em "Ver N profissionais".
     await applySearchFilters(tutor)
-    await tutor.getByText('Nenhum profissional atende este endereço.').waitFor({ timeout: 15000 }).catch(async error => {
+    await tutor.getByText('Nenhum profissional para cães com esta busca.').waitFor({ timeout: 15000 }).catch(async error => {
       console.log('tutor:', (await tutor.locator('body').innerText()).slice(0, 1500))
       throw error
     })

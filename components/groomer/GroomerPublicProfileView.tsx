@@ -7,7 +7,7 @@ import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import ProfileGallery from './ProfileGallery'
 import PublicAreaSummary from './PublicAreaSummary'
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
-import { formatMoney } from '../../utils/formatMoney'
+import { onlySpeciesLabel, servicePriceLines } from '../../utils/serviceSpecies'
 import { profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
 import { travelFeeProfileLabel } from '../../utils/travelFee'
 import { useProviderReviews } from '../../hooks/useReviews'
@@ -142,10 +142,8 @@ export default function GroomerPublicProfileView({ profile, mode, selectedServic
                   backgroundColor: colors.surface.default,
                 }}
               >
-                <MGText variant="title" style={{ flex: 1 }}>{service.name}</MGText>
-                <MGText variant="body" color="support" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>
-                  A partir de {formatMoney(service.price)}
-                </MGText>
+                <ServiceName service={service} />
+                <ServicePrices service={service} />
               </View>
             ))}
           </View>
@@ -223,13 +221,36 @@ function ScheduleDay({ day }: { day: PublicProfileScheduleDay }) {
   )
 }
 
+function ServiceName({ service, selected = false }: { service: PublicProfileService, selected?: boolean }) {
+  const { fonts } = useMGTheme()
+  const only = onlySpeciesLabel(service)
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <MGText variant="title" style={{ fontFamily: selected ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{service.name}</MGText>
+      {only ? <MGText variant="caption" color="secondary">{only}</MGText> : null}
+    </View>
+  )
+}
+
+/** Plano 074: uma linha por espécie, porque a busca de gato mostra um preço diferente do de cão. */
+function ServicePrices({ service }: { service: PublicProfileService }) {
+  const { fonts } = useMGTheme()
+  return (
+    <View style={{ alignItems: 'flex-end', maxWidth: '64%' }}>
+      {servicePriceLines(service).map(line => (
+        <MGText key={line} variant="bodySmall" color="support" style={{ fontFamily: fonts.bold, fontWeight: 'normal', textAlign: 'right' }}>{line}</MGText>
+      ))}
+    </View>
+  )
+}
+
 function ServiceOption({ service, selected, onSelect }: {
   service: PublicProfileService
   selected: boolean
   onSelect?: (id: string) => void
 }) {
-  const { colors, space, radius, fonts } = useMGTheme()
-  const price = `A partir de ${formatMoney(service.price)}`
+  const { colors, space, radius } = useMGTheme()
+  const price = [...servicePriceLines(service), onlySpeciesLabel(service)?.toLowerCase()].filter(Boolean).join(', ')
   const label = selected ? `${service.name}, selecionado, ${price}` : `${service.name}, ${price}`
 
   const border = selected ? 2 : 1
@@ -257,8 +278,8 @@ function ServiceOption({ service, selected, onSelect }: {
       })}
     >
       {selected ? <MGIcon name="check" size={16} strokeWidth={3} color={colors.text.primary} /> : null}
-      <MGText variant="title" style={{ flex: 1, fontFamily: selected ? fonts.extrabold : fonts.semibold, fontWeight: 'normal' }}>{service.name}</MGText>
-      <MGText variant="bodySmall" color="support" style={{ fontFamily: fonts.bold, fontWeight: 'normal' }}>{price}</MGText>
+      <ServiceName service={service} selected={selected} />
+      <ServicePrices service={service} />
     </Pressable>
   )
 }

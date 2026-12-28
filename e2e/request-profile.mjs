@@ -129,7 +129,7 @@ async function setup() {
     `INSERT INTO pets(id, owner_id, name, species, breed, size, age_years, weight_kg, photo_url) VALUES
      ($1,$2,'Luna','dog','SRD','small',3,8.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
      ($3,$2,'Thor','dog','Poodle','medium',1,11,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
-     ($4,$2,'Nina','cat','SRD','small',2,4.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')`,
+     ($4,$2,'Nina','cat','SRD',NULL,2,4.5,'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')`,
     [ids.pet, ids.tutor, ids.barePet, ids.sparePet],
   )
   // Plano 054: as observações antigas viram o item "Outros" dos cuidados.

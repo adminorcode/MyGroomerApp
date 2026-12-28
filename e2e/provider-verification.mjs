@@ -169,7 +169,10 @@ async function mobileFlow(browser, provider, adminToken) {
   check('057 AC-01 passo 2 mostra "Passo 2 de 5 · Serviços" no StepProgress', await page.getByRole('progressbar', { name: 'Passo 2 de 5: Serviços' }).count() === 1)
   const menu = (await call('/providers/menu', { token: provider.token })).body.data
   await button(page, 'Adicionar serviço').click()
-  await page.getByText('Preço e duração por porte', { exact: true }).waitFor({ timeout: 15000 })
+  await page.getByTestId('service-species-dog').waitFor({ timeout: 15000 })
+  // Plano 074: a espécie vem antes do preço por porte.
+  await page.getByTestId('service-species-dog').click()
+  await page.getByRole('textbox', { name: 'Preço pequeno' }).waitFor()
   await page.getByRole('textbox', { name: 'Nome do serviço' }).fill('Banho completo')
   await page.getByRole('radio', { name: menu.categories[0].name, exact: true }).click()
   const typeRadio = page.getByRole('radio', { name: menu.types[0].name, exact: true })
@@ -361,7 +364,7 @@ async function desktopFlow(browser, provider, adminToken) {
   const saved = await call('/providers/menu', {
     token: provider.token,
     method: 'PUT',
-    body: { offers: [{ service_id: null, custom_name: 'Banho e tosa', category_id: menu.categories[0].id, professional_type_id: menu.types[0].id, description: 'Banho e tosa higiênica.', is_active: true, prices: { small: 90, medium: 120, large: 150 }, durations_minutes: { small: 80, medium: 120, large: 150 } }] },
+    body: { offers: [{ service_id: null, custom_name: 'Banho e tosa', category_id: menu.categories[0].id, professional_type_id: menu.types[0].id, description: 'Banho e tosa higiênica.', is_active: true, species: ['dog'], prices: { small: 90, medium: 120, large: 150 }, durations_minutes: { small: 80, medium: 120, large: 150 } }] },
   })
   if (saved.status !== 200) throw new Error(`menu ${saved.status} ${JSON.stringify(saved.body)}`)
   const preview = await call(`/providers/service-location/preview?address=${encodeURIComponent('Avenida Paulista, São Paulo')}&postal_code=01310100`, { token: provider.token })

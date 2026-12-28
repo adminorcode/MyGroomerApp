@@ -89,9 +89,9 @@ try {
   check('AC-B com endereço salvo não há placeholder de mapa', await page.getByLabel('Mapa sem ponto').count() === 0)
   check('AC-E o endereço tem o link Trocar', await page.getByRole('button', { name: 'Trocar endereço', exact: true }).count() === 1)
   await page.getByRole('button', { name: /Groomer de Teste/ }).first().waitFor({ timeout: 20000 })
-  check('AC-G filtros começam fechados e a lista carrega', await page.getByRole('button', { name: 'Filtros', exact: true }).count() === 1 && await page.getByRole('button', { name: /Groomer de Teste/ }).count() > 0)
+  check('AC-G filtros começam fechados e a lista carrega', await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).count() === 1 && await page.getByRole('button', { name: /Groomer de Teste/ }).count() > 0)
   const searchBox = await queryField(page).boundingBox()
-  const filterBox = await page.getByRole('button', { name: 'Filtros', exact: true }).boundingBox()
+  const filterBox = await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).boundingBox()
   // Plano 056 (SRCH-02): Filtros fica na mesma linha da busca, à direita.
   check(
     'AC-H a busca fica visível e Filtros fica ao lado dela, na mesma linha',
@@ -125,7 +125,7 @@ try {
   check('REF-01 chips em uma faixa e alvos de 44 pt (control.touch v1.1)', filterRects.every(rect => rect && rect.height >= 44 && Math.abs(rect.y - filterRects[0].y) < 2) && (await page.getByRole('button', { name: /^Filtros/ }).boundingBox()).height >= 44, JSON.stringify(filterRects))
   await page.getByRole('button', { name: 'Tosa', exact: true }).scrollIntoViewIfNeeded()
   check('REF-01 último chip permanece acessível por rolagem', await page.getByRole('button', { name: 'Tosa', exact: true }).isVisible())
-  await page.getByRole('button', { name: 'Filtros', exact: true }).scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).scrollIntoViewIfNeeded()
   const shortcut = page.getByRole('button', { name: 'Banho', exact: true })
   await Promise.all([
     page.waitForResponse(response => response.url().includes('/providers/coverage') && response.url().includes('service_id=') && response.ok()),
@@ -135,7 +135,7 @@ try {
   await page.getByRole('button', { name: 'Todos', exact: true }).click()
   await page.getByRole('button', { name: 'Todos, selecionado', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Groomer de Teste, ver perfil', exact: true }).waitFor()
-  check('REF-02 Todos limpa categoria e serviço', await page.getByRole('button', { name: 'Filtros', exact: true }).count() === 1)
+  check('REF-02 Todos limpa categoria e serviço', await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).count() === 1)
   // Plano 056 (SRCH-06): o cartão inteiro abre o perfil ("<nome>, ver perfil").
   const profileButton = page.getByRole('button', { name: 'Groomer de Teste, ver perfil', exact: true })
   check('REF-03 perfil e favorito têm alvo de 44 pt (control.touch v1.1)', (await profileButton.boundingBox()).height >= 44 && (await page.getByRole('button', { name: 'Favoritar', exact: true }).boundingBox()).height >= 44)
@@ -189,7 +189,7 @@ try {
 
   // Sem resultado.
   await queryField(page).fill('zzzz sem resultado')
-  await page.getByText('Nenhum profissional encontrado', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('Nenhum profissional para cães com esta busca.', { exact: true }).waitFor({ timeout: 20000 })
   check('AC-C busca sem resultado mostra estado vazio com texto', true)
   await shot(page, 'ref-vazio')
 

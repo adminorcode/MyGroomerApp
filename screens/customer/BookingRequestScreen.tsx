@@ -56,7 +56,7 @@ const detailsRows = (
 const TUTOR_PRODUCTS_MAX_LENGTH = 500
 const tutorProductsRequired = 'Informe quais produtos você vai fornecer'
 
-const paymentFootnote = 'Sujeito ao porte do pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação: o pagamento é feito ao profissional.'
+const paymentFootnote = 'Sujeito ao pet e ao serviço escolhido. Nenhuma cobrança é feita nesta solicitação: o pagamento é feito ao profissional.'
 
 function AvailabilityNote() {
   const { colors, space, radius } = useMGTheme()

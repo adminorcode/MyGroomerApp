@@ -1,4 +1,4 @@
-import { addManualAppointment, addOwnGalleryPhoto, createProviderService, deleteProviderService, getAreaSuggestions, getOwnPublicProfile, getProviderEarnings, getProviderMenu, getProviderServiceById, getProviderServices, getPublicProfile, getServiceLocation, getServiceProviders, getWeeklyAvailability, getWeeklySlots, previewServiceLocation, registerAsProvider, removeOwnGalleryPhoto, removeOwnPublicPhoto, saveOwnPublicDescription, saveOwnPublicPhoto, saveProviderMenu, saveServiceLocation, saveWeeklyAvailability, searchCoverage, updateProviderService } from "../services/provider.service"
+import { addManualAppointment, addOwnGalleryPhoto, deleteProviderService, getAreaSuggestions, getOwnPublicProfile, getProviderEarnings, getProviderMenu, getProviderServiceById, getProviderServices, getPublicProfile, getServiceLocation, getServiceProviders, getWeeklyAvailability, getWeeklySlots, previewServiceLocation, registerAsProvider, removeOwnGalleryPhoto, removeOwnPublicPhoto, saveOwnPublicDescription, saveOwnPublicPhoto, saveProviderMenu, saveServiceLocation, saveWeeklyAvailability, searchCoverage, updateProviderService } from "../services/provider.service"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "../store/authStore"
 import { CreateProvider, ProviderServiceDetailed, CoverageProvider, CoverageSearchParams, PublicPhotoInput, PublicProfile } from "../types/provider.types"
@@ -180,19 +180,6 @@ export const useGetProviderServices = ( page?: number, limit?: number) => {
         queryKey: ['provider-services', page, limit],
         queryFn: ()=> getProviderServices(page, limit),
         select: (data) => data.data as ProviderServiceDetailed[]
-    })
-}
-
-export const useCreateProviderService = () => {
-    const queryClient = useQueryClient()
-    return useMutation({
-        mutationFn: ({serviceId, price}: {serviceId: string, price: number}) => createProviderService(serviceId, price),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['provider-services'] })
-        },
-        onError: (error) => {
-            console.log(error)
-        }
     })
 }
 

@@ -311,7 +311,7 @@ async function run() {
     await tutor.getByText('Groomer de Teste', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
     check('AC-05', true, 'a base entra no raio')
     await searchTutor(tutor, 'Copacabana, Rio de Janeiro')
-    await tutor.getByText('Nenhum profissional atende este endereço.').waitFor({ timeout: 15000 })
+    await tutor.getByText('Nenhum profissional atende cães neste endereço.').waitFor({ timeout: 15000 })
     check('AC-05', await tutor.getByText('Groomer de Teste', { exact: true }).filter({ visible: true }).count() === 0, 'Copacabana fica fora do raio')
     await tutor.context().close()
 

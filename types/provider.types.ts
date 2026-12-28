@@ -38,11 +38,15 @@ export type CreateProvider = {
     service_area?: string
 }
 
+/** Plano 074: espécies que um serviço pode atender. */
+export type ServiceSpecies = 'dog' | 'cat'
+
 export interface ProviderService {
     id: string
     provider_id: string
     service_id: string
     price: number
+    species: ServiceSpecies[]
     created_at?: string
     updated_at?: string
 }
@@ -52,16 +56,11 @@ export interface ProviderServiceDetailed extends ProviderService {
     service_description?: string
 }
 
-export type CreateProviderService = {
-    provider_id: string
-    service_id: string
-    price?: number
-}
-
 export type CoverageSearchParams = {
     address: string
     service_id?: string
     category_id?: string
+    species?: ServiceSpecies
     /** Nome do profissional, tipo profissional ou serviço (busca livre). */
     q?: string
     latitude?: number
@@ -71,7 +70,11 @@ export type CoverageSearchParams = {
 export type PublicProfileService = {
     id: string
     name: string
+    /** Menor preço entre as espécies atendidas. */
     price: number | string
+    species: ServiceSpecies[]
+    /** Menor preço de cada espécie; nulo na espécie não atendida. */
+    price_from: Record<ServiceSpecies, number | null>
 }
 
 export type PublicProfileArea = {
@@ -148,4 +151,5 @@ export type CoverageService = {
     service_id: string | null
     service_name: string
     price: number | string
+    species: ServiceSpecies[]
 }

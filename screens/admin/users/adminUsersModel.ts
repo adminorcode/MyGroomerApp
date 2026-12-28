@@ -72,9 +72,10 @@ export function formatMoment(value: string | null | undefined) {
   return `${formatDay(value)} às ${date.toLocaleTimeString('pt-BR', { ...zone, hour: '2-digit', minute: '2-digit' })}`
 }
 
-export function petLine(pet: { species: string, breed: string, size: string, age_years: number }) {
+export function petLine(pet: { species: string, breed: string, size: string | null, age_years: number }) {
   const age = pet.age_years === 1 ? '1 ano' : `${pet.age_years} anos`
-  return `${SPECIES[pet.species] ?? 'Pet'} · ${pet.breed} · porte ${SIZES[pet.size] ?? pet.size} · ${age}`
+  const size = pet.size ? `porte ${SIZES[pet.size] ?? pet.size}` : null
+  return [SPECIES[pet.species] ?? 'Pet', pet.breed, size, age].filter(Boolean).join(' · ')
 }
 
 const hhmm = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`

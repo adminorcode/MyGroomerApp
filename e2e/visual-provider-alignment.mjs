@@ -124,8 +124,9 @@ try {
   await sizes(page, 'public-profile', page.getByRole('button', { name: 'Visualizar como tutor', exact: true }))
   // v1.1 (057, canvas G-PublicProfile): o perfil público não traz a pata decorativa AS-06.
   check('VIS-08 perfil público segue o canvas sem decoração AS-06', await page.getByTestId('artwork-paw-decoration').and(visible(page)).count() === 0)
-  await text(page, 'Avenida Paulista, São Paulo').scrollIntoViewIfNeeded()
-  const addressContrast = (await inspectRenderedText(page)).measured.find(item => item.text === 'Avenida Paulista, São Paulo')
+  // Plano 038: o perfil mostra bairro e cidade da base, não o endereço.
+  await text(page, 'Cerqueira César, São Paulo - SP').scrollIntoViewIfNeeded()
+  const addressContrast = (await inspectRenderedText(page)).measured.find(item => item.text === 'Cerqueira César, São Paulo - SP')
   check('VIS-07 endereço do perfil sobre teal atende AA', !!addressContrast && addressContrast.contrast >= 4.5, JSON.stringify(addressContrast))
   await saveScreenshot(page, path.join(shots, 'a-provider-public-profile-area-contrast.png'))
   await page.getByRole('button', { name: 'Editar serviços', exact: true }).click()
