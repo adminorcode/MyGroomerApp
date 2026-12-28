@@ -1,4 +1,4 @@
-import { PET_CARE_KINDS, Pet, PetCare, PetVaccinationStatus } from '../types/pet.types'
+import { PET_CARE_KINDS, Pet, PetCare, PetSize, PetVaccinationStatus } from '../types/pet.types'
 import { PetFormValues } from '../validators/pet.validator'
 import { parseWeightKg } from '../utils/weight'
 import api from './api'
@@ -14,7 +14,8 @@ export type SavePetBody = {
     name: string
     species: Pet['species']
     breed: string
-    size: Pet['size']
+    /** Ausente para gato (plano 074). */
+    size?: PetSize
     age_years: number
     weight_kg: number
     photo?: PetPhotoBody
@@ -27,7 +28,7 @@ export const toPetBody = (values: PetFormValues, photo?: PetPhotoBody | null): S
     name: values.name.trim(),
     species: values.species,
     breed: values.breed.trim(),
-    size: values.size,
+    ...(values.species !== 'cat' && values.size ? { size: values.size } : {}),
     age_years: Number(values.age_years),
     weight_kg: parseWeightKg(values.weight_kg) ?? 0,
     ...(photo ? { photo } : {}),

@@ -15,7 +15,7 @@ type Props = {
 
 export default function PetsScreen({ navigation }: Props) {
     const { colors } = useMGTheme()
-    const { data, isLoading, isError, refetch } = usePets()
+    const { data, isLoading, isError, isFetching, refetch } = usePets()
 
     return (
         <ScreenContainer>
@@ -25,7 +25,8 @@ export default function PetsScreen({ navigation }: Props) {
                 showBackButton
                 onBack={() => navigation.goBack()}
             />
-            {isLoading ? (
+            {/* Com a lista já em cache (a busca a carrega), a nova tentativa também mostra a espera. */}
+            {isLoading || (isError && isFetching) ? (
                 <View style={styles.centered}>
                     <ActivityIndicator accessibilityLabel="Carregando pets" size="large" color={colors.action.primary} />
                     <MGText>Carregando pets</MGText>

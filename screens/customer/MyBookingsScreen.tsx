@@ -9,7 +9,7 @@ import { useGetBookings } from '../../hooks/useBooking'
 import BookingStatusFilter from '../../components/shared/BookingStatusFilter'
 import { Booking, BookingStatus } from '../../types/booking.types'
 import { MGEmptyState, MGErrorState, MGIcon, MGText } from '../../design-system/components'
-import MGArtwork from '../../design-system/components/MGArtwork'
+import { MGArtworkDuo } from '../../design-system/components/MGArtwork'
 import BookingStatusBadge from '../../design-system/patterns/BookingStatusBadge'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { space } from '../../design-system/tokens'
@@ -86,6 +86,7 @@ export default function MyBookingsScreen({navigation}: Props) {
                     onPress={() => navigation.navigate('BookingDetail', { bookingId: item.id })}
                     onReview={() => navigation.navigate('ReviewBooking', {
                         bookingId: item.id,
+                        petSpecies: item.pet_species,
                         serviceName: item.service_name,
                         providerName: item.provider_name,
                     })}
@@ -96,7 +97,7 @@ export default function MyBookingsScreen({navigation}: Props) {
                     <MGEmptyState
                       illustration={statusFilter ? undefined : (
                         <View style={[styles.emptyArt, { backgroundColor: colors.surface.band }]}>
-                            <MGArtwork name="puppy" width={96} height={96} />
+                            <MGArtworkDuo dog="puppy" cat="kitten" width={104} />
                         </View>
                       )}
                       title={statusFilter ? 'Nenhum agendamento' : 'Nenhum agendamento ainda'}

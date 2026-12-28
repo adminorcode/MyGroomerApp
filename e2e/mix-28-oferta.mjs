@@ -72,7 +72,7 @@ try {
   await button(page, 'Editar Banho').click()
 
   // --- Editor de oferta: serviço existente ---
-  await page.getByText('Preço e duração por porte', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
+  await page.getByRole('textbox', { name: 'Preço pequeno' }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
   const band = await visible(page.getByTestId('service-offer-editor-band'))
   check('057 AC-01 editor é tarefa em BandSheet (faixa surface.band)', band !== null && await band.evaluate(el => getComputedStyle(el).backgroundColor) === BAND)
   const title = await visible(page.getByRole('heading', { name: 'Editar serviço', exact: true }))
@@ -131,6 +131,8 @@ try {
   await page.getByRole('heading', { name: 'Novo serviço', exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 })
   const nameField = await visible(page.getByRole('textbox', { name: 'Nome do serviço', exact: true }))
   check('AC-13 campo Nome do serviço segue no editor de serviço novo', nameField !== null)
+  // Plano 074: serviço novo começa sem espécie; o preço por porte aparece ao marcar Cão.
+  await page.getByTestId('service-species-dog').filter({ visible: true }).click()
   const emptyPrice = await visible(page.getByRole('textbox', { name: 'Preço grande' }))
   check('AC-08 porte sem preço mostra campo vazio com exemplo R$ 0,00', emptyPrice !== null && await emptyPrice.inputValue() === '' && await emptyPrice.getAttribute('placeholder') === 'R$ 0,00')
   check('AC-08 serviço novo pode ser removido', (await visible(page.getByRole('button', { name: /^Remover / }))) !== null)

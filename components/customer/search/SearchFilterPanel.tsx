@@ -8,6 +8,7 @@ import { space } from '../../../design-system/tokens'
 import { useGetAllServices } from '../../../hooks/useServices'
 import { useCoverageSearch } from '../../../hooks/useProviders'
 import { CoverageProvider, CoverageSearchParams } from '../../../types/provider.types'
+import { SERVICE_SPECIES } from '../../../utils/serviceSpecies'
 import FilterSlider, { RangeFilterSlider } from './FilterSlider'
 import {
   DEFAULT_SEARCH_FILTERS,
@@ -47,7 +48,7 @@ function professionalsLabel(count: number) {
 }
 
 /**
- * Folha "Filtros" da busca (plano 056, SRCH-04): ordenar, distância, preço, avaliação, tipo, modalidade e serviço
+ * Folha "Filtros" da busca (plano 056, SRCH-04): ordenar, espécie, distância, preço, avaliação, tipo, modalidade e serviço
  * num rascunho. Nada muda na lista antes de "Ver N profissionais"; fechar descarta o rascunho.
  * Celular: folha inferior. Largura ≥ 768: diálogo centralizado.
  */
@@ -96,9 +97,9 @@ export default function SearchFilterSheet({ visible, value, categories, categori
   const maxPrice = typeof parsedMax === 'number' ? parsedMax : null
   const next: SearchFilterDraft = { ...draft, minPrice, maxPrice }
 
-  // Contagem do rascunho: os filtros locais rodam sobre a lista atual; modalidade/serviço novos pedem a mesma busca à API.
-  const sameQuery = !query || ((draft.categoryId || undefined) === query.category_id && (draft.serviceId || undefined) === query.service_id)
-  const preview = useCoverageSearch(visible && query && !sameQuery ? { ...query, category_id: draft.categoryId || undefined, service_id: draft.serviceId || undefined } : null)
+  // Contagem do rascunho: os filtros locais rodam sobre a lista atual; espécie/modalidade/serviço novos pedem a mesma busca à API.
+  const sameQuery = !query || ((draft.species || undefined) === query.species && (draft.categoryId || undefined) === query.category_id && (draft.serviceId || undefined) === query.service_id)
+  const preview = useCoverageSearch(visible && query && !sameQuery ? { ...query, species: draft.species || undefined, category_id: draft.categoryId || undefined, service_id: draft.serviceId || undefined } : null)
   const base = sameQuery ? providers : preview.data?.providers
   const typeName = professionalTypes.find(type => type.id === draft.professionalTypeId)?.name
   const count = base && !priceError ? filterSearchProviders(base, next, draft.onlyToday, typeName).length : null
@@ -162,6 +163,13 @@ export default function SearchFilterSheet({ visible, value, categories, categori
             <Section title="Ordenar por">
               <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Ordenar por">
                 {SEARCH_SORTS.map(option => <Choice key={option.id} label={option.name} selected={draft.sortKey === option.id} onPress={() => setDraft({ ...draft, sortKey: option.id })} />)}
+              </View>
+            </Section>
+
+            <Section title="Espécie">
+              <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Espécie">
+                <Choice label="Todas" selected={!draft.species} onPress={() => setDraft({ ...draft, species: '' })} />
+                {SERVICE_SPECIES.map(option => <Choice key={option.value} label={option.label} selected={draft.species === option.value} onPress={() => setDraft({ ...draft, species: option.value })} />)}
               </View>
             </Section>
 

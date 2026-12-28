@@ -9,6 +9,7 @@ import AuthBrandMark from './AuthBrandMark'
 // Mesmo recurso do `MilestoneHeader` (plano 053): o mascote atual tingido de branco
 // enquanto o mascote branco do canvas não tem arquivo próprio.
 const MASCOT = require('../../assets/registration/mascot.png')
+const CAT_MASCOT = require('../../assets/reference/AS-21-mascote-gato.png')
 
 /** Largura da coluna de conteúdo no desktop; no celular a coluna ocupa a tela. */
 export const AUTH_COLUMN = 448
@@ -16,7 +17,7 @@ export const AUTH_COLUMN = 448
 type Props = {
   /**
    * `side`: marca em linha, título e subtítulo à esquerda e mascote à direita (Login, Verificação).
-   * `hero`: marca empilhada e mascote grande no centro (Boas-vindas).
+   * `hero`: marca empilhada e os mascotes cão e gato no centro (Boas-vindas).
    */
   variant?: 'side' | 'hero'
   title?: string
@@ -34,12 +35,15 @@ type Props = {
 export default function AuthMilestoneLayout({ variant = 'side', title, subtitle, children, scrollRef, testID }: Props) {
   const { colors, space, radius } = useMGTheme()
   const hero = variant === 'hero'
-  const mascot = hero ? 196 : 116
+  const mascot = hero ? 136 : 116
 
   const band = hero ? (
     <View style={[styles.column, styles.center, { maxWidth: AUTH_COLUMN + space[4], gap: space[3], paddingTop: space[10], paddingBottom: space[10] }]}>
       <AuthBrandMark layout="stacked" />
-      <Image testID="auth-mascot" source={MASCOT} accessibilityElementsHidden aria-hidden resizeMode="contain" style={{ width: mascot, height: mascot, tintColor: colors.text.inverse }} />
+      <View style={{ flexDirection: 'row' }}>
+        <Image testID="auth-mascot" source={MASCOT} accessibilityElementsHidden aria-hidden resizeMode="contain" style={{ width: mascot, height: mascot, tintColor: colors.text.inverse }} />
+        <Image testID="auth-mascot-cat" source={CAT_MASCOT} accessibilityElementsHidden aria-hidden resizeMode="contain" style={{ width: mascot, height: mascot, tintColor: colors.text.inverse }} />
+      </View>
     </View>
   ) : (
     <View style={[styles.column, { maxWidth: AUTH_COLUMN + space[4], minHeight: 212 - space[2], paddingBottom: space[10] }]}>

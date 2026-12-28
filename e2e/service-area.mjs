@@ -395,7 +395,7 @@ async function searchFrom(page, key) {
   await page.getByRole('button', { name: 'Buscar um serviço' }).click({ timeout: 20000 })
   await page.getByText(label).first().waitFor({ timeout: 15000 })
   const card = visible(page.getByRole('button', { name: new RegExp(providerName) })).first()
-  const empty = visible(page.getByText('Nenhum profissional atende este endereço.')).first()
+  const empty = visible(page.getByText('Nenhum profissional atende cães neste endereço.')).first()
   await card.or(empty).first().waitFor({ timeout: 20000 })
   return await card.count() > 0
 }

@@ -11,6 +11,7 @@ import { useCoverageSearch } from '../../hooks/useProviders'
 import { CoverageProvider, CoverageSearchParams } from '../../types/provider.types'
 import CurrentLocationActions from '../../components/customer/CurrentLocationActions'
 import { useCurrentPlace } from '../../hooks/useCurrentPlace'
+import { usePets } from '../../hooks/usePets'
 import { useCustomerAddresses } from '../../hooks/useCustomerAddresses'
 import { addressLabelName, CustomerAddress } from '../../services/customerAddress.service'
 import { addFavoriteProvider, removeFavoriteProvider } from '../../services/favorite.service'
@@ -21,8 +22,9 @@ import { GroomerSearchCard } from '../../design-system/patterns'
 import { formatMoney } from '../../utils/formatMoney'
 import { formatRating } from '../../utils/formatRating'
 import { getErrorMessage } from '../../utils/error'
+import { SERVICE_SPECIES, speciesPlural } from '../../utils/serviceSpecies'
 import SearchFilterSheet from '../../components/customer/search/SearchFilterPanel'
-import { countSearchFilters, DEFAULT_SEARCH_FILTERS, filterSearchProviders, SearchFilterDraft, SearchFilterValues, SearchSort, sortLabel } from '../../components/customer/search/searchFilters'
+import { countSearchFilters, DEFAULT_SEARCH_FILTERS, filterSearchProviders, SearchFilterDraft, SearchFilterValues, SearchSort, sortLabel, speciesFromPets, SpeciesFilter } from '../../components/customer/search/searchFilters'
 
 type Props = {
     navigation: StackNavigationProp<HomeStackParamList, 'TutorSearch'>
@@ -94,6 +96,8 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     const [minRating, setMinRating] = useState<number | null>(null)
     const [professionalTypeId, setProfessionalTypeId] = useState('')
     const [maxKm, setMaxKm] = useState<number | null>(null)
+    const [species, setSpecies] = useState<SpeciesFilter>('')
+    const [petsChecked, setPetsChecked] = useState(false)
     const [query, setQuery] = useState<CoverageSearchParams | null>(null)
     const [openServiceId, setOpenServiceId] = useState<string | null>(null)
     const [shown, setShown] = useState(PAGE_SIZE)
@@ -108,6 +112,22 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     const savedAddresses = useCustomerAddresses()
     const place = useCurrentPlace()
     const seeded = useRef(false)
+    const pets = usePets()
+    const speciesTouched = useRef(false)
+
+    // Plano 074 (AC-10): preenche a espécie uma vez por abertura, antes da primeira busca. Falha ao
+    // carregar os pets não impede a busca, e a escolha do tutor nunca é trocada.
+    useEffect(() => {
+        if (petsChecked || pets.isFetching) return
+        if (!speciesTouched.current) setSpecies(speciesFromPets(pets.data))
+        setPetsChecked(true)
+    }, [petsChecked, pets.isFetching, pets.data])
+
+    const chooseSpecies = (next: SpeciesFilter) => {
+        speciesTouched.current = true
+        setSpecies(next)
+        setOpenServiceId(null)
+    }
 
     useEffect(() => {
         if (!savedAddresses.isSuccess || chosen) return
@@ -124,7 +144,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     }, [savedAddresses.isSuccess, savedAddresses.data, chosen, place])
 
     useEffect(() => {
-        if (!chosen) return
+        if (!chosen || !petsChecked) return
         const trimmed = debouncedText.trim()
         const next: CoverageSearchParams = {
             address: chosen.address,
@@ -132,6 +152,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
             longitude: chosen.longitude,
             service_id: serviceId || undefined,
             category_id: categoryId || undefined,
+            species: species || undefined,
             q: trimmed || undefined,
         }
         setQuery(current => {
@@ -142,12 +163,13 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                 && current.longitude === next.longitude
                 && current.service_id === next.service_id
                 && current.category_id === next.category_id
+                && current.species === next.species
                 && current.q === next.q
             ) return current
             return next
         })
         setOpenServiceId(null)
-    }, [chosen, categoryId, serviceId, debouncedText])
+    }, [chosen, petsChecked, categoryId, serviceId, species, debouncedText])
 
     const chooseAddress = (item: ChosenAddress) => {
         setChosen(item)
@@ -155,7 +177,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     }
 
     const providers = search.data?.providers ?? []
-    const filterValues: SearchFilterValues = { categoryId, serviceId, minPrice, maxPrice, minRating, onlyReviewed, maxKm, sortKey, professionalTypeId }
+    const filterValues: SearchFilterValues = { species, categoryId, serviceId, minPrice, maxPrice, minRating, onlyReviewed, maxKm, sortKey, professionalTypeId }
     const selectedTypeName = professionalTypes.data?.find(type => type.id === professionalTypeId)?.name
     const filtered = useMemo(() => filterSearchProviders(providers, filterValues, onlyToday, selectedTypeName), [providers, filterValues, onlyToday, selectedTypeName])
 
@@ -185,10 +207,12 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     const applied: SearchFilterDraft = { ...filterValues, onlyToday }
     const filterCount = countSearchFilters(applied)
     const filterLabel = filterCount === 0 ? 'Filtros' : filterCount === 1 ? 'Filtros, 1 aplicado' : `Filtros, ${filterCount} aplicados`
+    // Só a espécie filtra: aí é certo dizer que ninguém atende aquela espécie no endereço.
+    const onlySpecies = filterCount === 1 && !query?.q
     const viewing = openServiceId ? groups.find(group => group.id === openServiceId) ?? null : null
     const groomerItems = viewing ? viewing.providers : filtered
     const listItems = tab === 'servicos' && !viewing ? groups : groomerItems
-    const resultKey = `${tab}|${viewing?.id ?? ''}|${onlyToday}|${sortKey}|${minPrice ?? ''}|${maxPrice ?? ''}|${minRating ?? ''}|${onlyReviewed}|${maxKm ?? ''}|${professionalTypeId}|${query?.address ?? ''}|${query?.category_id ?? ''}|${query?.service_id ?? ''}|${query?.q ?? ''}|${filtered.length}|${groups.length}`
+    const resultKey = `${tab}|${viewing?.id ?? ''}|${onlyToday}|${sortKey}|${minPrice ?? ''}|${maxPrice ?? ''}|${minRating ?? ''}|${onlyReviewed}|${maxKm ?? ''}|${professionalTypeId}|${query?.address ?? ''}|${query?.category_id ?? ''}|${query?.service_id ?? ''}|${query?.species ?? ''}|${query?.q ?? ''}|${filtered.length}|${groups.length}`
     totalRef.current = listItems.length
 
     useEffect(() => {
@@ -216,6 +240,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
     }
 
     const applyFilters = (value: SearchFilterDraft) => {
+        chooseSpecies(value.species)
         setCategoryId(value.categoryId)
         setServiceId(value.serviceId)
         setProfessionalTypeId(value.professionalTypeId)
@@ -370,9 +395,21 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                         <FiltersButton label={filterLabel} count={filterCount} expanded={sheetOpen} onPress={() => setSheetOpen(true)} />
                     </View>
 
-                    {/* SRCH-03: "Hoje" primeiro, divisor, Todos e modalidades. Seleção D-04, nunca rosa. */}
+                    {/* SRCH-03: "Hoje" primeiro, espécies (plano 074), divisor, Todos e modalidades. Seleção D-04, nunca rosa. */}
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.categories}>
                         <TodayChip selected={onlyToday} onPress={() => { setOnlyToday(current => !current); setOpenServiceId(null) }} />
+                        {SERVICE_SPECIES.map(option => (
+                            <FilterPill
+                                key={option.value}
+                                testID={`search-species-${option.value}`}
+                                role="button"
+                                icon={option.value}
+                                label={option.label}
+                                accessibilityLabel={species === option.value ? `${option.label}, selecionado` : option.label}
+                                selected={species === option.value}
+                                onPress={() => chooseSpecies(species === option.value ? '' : option.value)}
+                            />
+                        ))}
                         <View style={[styles.chipDivider, { backgroundColor: theme.colors.border.subtle }]} />
                         <CategoryChip name="Todos" selected={!categoryId && !serviceId} onPress={() => chooseCategory('')} />
                         {categoryOptions.map(option => (
@@ -391,7 +428,7 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                     <View style={styles.results}>
                         {resultsHeader}
                         {search.data && search.isFetching ? <View style={styles.refreshing} accessibilityLiveRegion="polite"><ActivityIndicator size="small" color={theme.colors.action.primary} /><MGText variant="caption" color="secondary">Atualizando resultados…</MGText></View> : null}
-                        {query === null ? null : !search.data && search.isPaused && !search.isFetching ? (
+                        {query === null && !chosen ? null : query !== null && !search.data && search.isPaused && !search.isFetching ? (
                             <MGErrorState message="Não foi possível conectar. Verifique sua internet e tente novamente." onRetry={() => search.refetch()} />
                         ) : !search.data && (search.isFetching || !search.isError) ? (
                             <View style={styles.status} accessibilityLabel="Buscando profissionais">
@@ -400,6 +437,20 @@ export default function TutorSearchScreen({ navigation, route }: Props) {
                             </View>
                         ) : search.isError && !search.data ? (
                             <MGErrorState message={getErrorMessage(search.error)} onRetry={() => search.refetch()} />
+                        ) : filtered.length === 0 && species ? (
+                            <View testID="search-species-empty">
+                                <MGEmptyState
+                                    title={onlySpecies
+                                        ? `Nenhum profissional atende ${speciesPlural(species)} neste endereço.`
+                                        : `Nenhum profissional para ${speciesPlural(species)} com esta busca.`}
+                                    description={onlySpecies ? 'A área de cada um define quem aparece.' : 'Ajuste a busca e os filtros, ou veja todas as espécies.'}
+                                    actionLabel="Ver todas as espécies"
+                                    onAction={() => chooseSpecies('')}
+                                />
+                                {filterCount > 1 ? (
+                                    <MGButton label="Limpar filtros" variant="tertiary" fullWidth={false} style={styles.clearFilters} onPress={clearFilters} />
+                                ) : null}
+                            </View>
                         ) : filtered.length === 0 ? (
                             <MGEmptyState
                                 title="Nenhum profissional encontrado"
@@ -554,7 +605,7 @@ function FiltersButton({ label, count, expanded, onPress }: { label: string, cou
  */
 function FilterPill({ label, icon, selected, onPress, testID, role, accessibilityLabel }: {
     label: string
-    icon?: 'zap'
+    icon?: 'zap' | 'dog' | 'cat'
     selected: boolean
     onPress: () => void
     testID?: string
@@ -585,7 +636,7 @@ function FilterPill({ label, icon, selected, onPress, testID, role, accessibilit
                     opacity: selected && pressed ? 0.85 : 1,
                     gap: gap[1],
                 }]}>
-                    {icon ? <MGIcon name={icon} size={14} color={ink} fill={selected ? ink : 'none'} /> : null}
+                    {icon ? <MGIcon name={icon} size={14} color={ink} fill={selected && icon === 'zap' ? ink : 'none'} /> : null}
                     <MGText variant="label" numberOfLines={1} style={{ color: ink, fontFamily: selected ? fonts.semibold : fonts.medium, fontWeight: 'normal' }}>{label}</MGText>
                 </View>
             )}
@@ -658,4 +709,5 @@ const styles = StyleSheet.create({
     status: { alignItems: 'center', gap: space[3], paddingVertical: space[6] },
     refreshing: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[2] },
     message: { textAlign: 'center' },
+    clearFilters: { alignSelf: 'center' },
 })

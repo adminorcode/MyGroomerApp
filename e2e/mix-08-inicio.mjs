@@ -172,7 +172,7 @@ try {
 
   // --- Navegação preservada (plano 028): categoria abre a busca já filtrada; hero abre a busca ---
   await named(page, 'button', 'Banho e Tosa').first().click()
-  await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).waitFor({ timeout: 15000 })
+  await page.getByRole('button', { name: 'Filtros, 2 aplicados', exact: true }).waitFor({ timeout: 15000 })
   await openCoverageFilters(page)
   // Plano 056 (SRCH-04): a modalidade fica numa linha da folha que abre as opções.
   await page.getByTestId('search-filter-sheet').getByRole('button', { name: /^Modalidade:/ }).click()
@@ -182,7 +182,7 @@ try {
   const heroPage = await openPage(browser)
   await loginTutor(heroPage)
   await named(heroPage, 'button', 'Explorar profissionais').first().click()
-  await heroPage.getByRole('button', { name: 'Filtros', exact: true }).waitFor({ timeout: 15000 })
+  await heroPage.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).waitFor({ timeout: 15000 })
   await openCoverageFilters(heroPage)
   await heroPage.getByRole('radio', { name: 'Banho', exact: true }).first().waitFor({ timeout: 15000 })
   check('AC-13 hero abre a busca de profissionais', (await visible(heroPage.getByRole('radio', { name: 'Banho', exact: true }))) !== null)

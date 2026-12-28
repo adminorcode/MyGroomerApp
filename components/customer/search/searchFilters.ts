@@ -1,8 +1,12 @@
-import { CoverageProvider } from '../../../types/provider.types'
+import { Pet } from '../../../types/pet.types'
+import { CoverageProvider, ServiceSpecies } from '../../../types/provider.types'
 
 export type SearchPanel = 'filtros' | 'ordenar' | 'preco' | 'avaliacao' | 'raio'
 export type SearchSort = 'relevance' | 'price' | 'rating' | 'distance' | 'today'
+export type SpeciesFilter = '' | ServiceSpecies
 export type SearchFilterValues = {
+  /** Plano 074: filtrada pela API, porque muda também o preço de cada serviço. */
+  species: SpeciesFilter
   categoryId: string
   serviceId: string
   minPrice: number | null
@@ -18,6 +22,7 @@ export type SearchFilterValues = {
 export type SearchFilterDraft = SearchFilterValues & { onlyToday: boolean }
 
 export const DEFAULT_SEARCH_FILTERS: SearchFilterDraft = {
+  species: '',
   categoryId: '',
   serviceId: '',
   minPrice: null,
@@ -45,6 +50,7 @@ export function sortLabel(sort: SearchSort) {
 /** Conta os filtros aplicados que mudam quem aparece (a ordenação não conta). */
 export function countSearchFilters(value: SearchFilterDraft) {
   return [
+    Boolean(value.species),
     Boolean(value.categoryId),
     Boolean(value.serviceId),
     Boolean(value.professionalTypeId),
@@ -53,6 +59,13 @@ export function countSearchFilters(value: SearchFilterDraft) {
     value.maxKm != null,
     value.onlyToday,
   ].filter(Boolean).length
+}
+
+/** Espécie que a busca já abre marcada: só quando todos os pets são cães ou todos são gatos. */
+export function speciesFromPets(pets: Pet[] | undefined): SpeciesFilter {
+  const first = pets?.[0]?.species
+  if (!pets || !first || first === 'other') return ''
+  return pets.every(pet => pet.species === first) ? first : ''
 }
 
 export function filterSearchProviders(providers: CoverageProvider[], filters: SearchFilterValues, onlyToday: boolean, typeName?: string) {

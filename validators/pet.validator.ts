@@ -37,8 +37,9 @@ export const petFormSchema = z.object({
         'Informe a espécie',
     ),
     breed: z.string().trim().min(1, 'Informe a raça').max(80, 'A raça deve ter no máximo 80 caracteres'),
+    // Plano 074: gato não tem porte; a obrigatoriedade para os demais está no `refine` do objeto.
     size: z.string().refine(
-        (value): value is typeof sizeValues[number] => sizeValues.some((item) => item === value),
+        (value): value is typeof sizeValues[number] | '' => value === '' || sizeValues.some((item) => item === value),
         'Informe o porte',
     ),
     age_years: z.string().superRefine((value, ctx) => {
@@ -69,6 +70,11 @@ export const petFormSchema = z.object({
     ),
     care_nothing: z.boolean(),
     care: z.object(careShape),
+}).refine((pet) => pet.species === 'cat' || pet.size !== '', {
+    path: ['size'],
+    message: 'Informe o porte',
+    // Roda mesmo com outros campos inválidos, para os erros aparecerem juntos.
+    when: ({ value }) => typeof value === 'object' && value !== null,
 })
 
 export type PetFormValues = z.output<typeof petFormSchema>

@@ -44,7 +44,7 @@ export type HomeStackParamList = {
 export type BookingsStackParamList = {
     MyBookings: undefined
     BookingDetail: { bookingId: string }
-    ReviewBooking: {bookingId: string, serviceName?: string, providerName?: string}
+    ReviewBooking: {bookingId: string, serviceName?: string, providerName?: string, petSpecies?: string | null}
     ReviewDetail: { reviewId: string, providerName?: string }
 }
 

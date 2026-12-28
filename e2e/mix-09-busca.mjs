@@ -111,7 +111,7 @@ async function flow(browser) {
   await gateRoute(page, '**/api/v1/providers/coverage**', gate)
   await loginTutor(page)
   await page.getByRole('button', { name: 'Buscar um serviço' }).click()
-  await page.getByRole('button', { name: 'Filtros', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).waitFor()
 
   // --- Cabeçalho e filtros recolhidos (tela 09) ---
   const heading = page.getByText('Quem atende', { exact: true }).first()
@@ -122,9 +122,9 @@ async function flow(browser) {
   check('Q1 botão Voltar tem rótulo acessível na faixa', await page.getByRole('button', { name: 'Voltar', exact: true }).count() === 1)
   check('AC-08 filtros começam fechados', await page.getByRole('radio', { name: 'Modalidade' }).count() === 0 && await page.getByText('Modalidade', { exact: true }).count() === 0)
   check('AC-02 a lista não depende do botão Buscar', await page.getByRole('button', { name: 'Buscar', exact: true }).count() === 0)
-  const filterButton = page.getByRole('button', { name: 'Filtros', exact: true })
+  const filterButton = page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true })
   const filterStyle = await styleOf(filterButton)
-  check('AC-07 pílula Filtros tem alvo de 44 pt (touch v1.1) e borda de 1 pt', parseFloat(filterStyle.minHeight) >= 44 && filterStyle.borderWidth === '1px', `${filterStyle.minHeight} ${filterStyle.borderWidth}`)
+  check('AC-07 pílula Filtros tem alvo de 44 pt (touch v1.1) e borda de 2 pt com filtro aplicado', parseFloat(filterStyle.minHeight) >= 44 && filterStyle.borderWidth === '2px', `${filterStyle.minHeight} ${filterStyle.borderWidth}`)
   await shot(page, 'mix-09-vazio')
 
   // --- Endereço salvo: a lista carrega sozinha, sem campo de endereço e sem mapa ---

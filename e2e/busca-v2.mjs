@@ -76,6 +76,10 @@ async function mobileFlow(browser) {
   const field = page.getByRole('textbox', { name: 'Profissional, serviço ou tipo de atendimento' }).first()
   const fieldBox = await field.boundingBox()
   const filterBox = await filtersButton(page).boundingBox()
+  // Plano 074 (AC-10): o tutor do seed só tem um cão, então a busca abre com "Cão". Desmarca para medir o estado sem filtro.
+  check('074 AC-10 busca abre com Cão preenchido', await filtersButton(page).getAttribute('aria-label') === 'Filtros, 1 aplicado')
+  await page.getByTestId('search-species-dog').click()
+  await cards(page).first().waitFor({ timeout: 15000 })
   const filterIdle = await filtersButton(page).evaluate(el => ({ width: getComputedStyle(el).borderTopWidth, color: getComputedStyle(el).borderTopColor, label: el.getAttribute('aria-label') }))
   check('SRCH-02 campo e Filtros na mesma linha', Math.abs((fieldBox.y + fieldBox.height / 2) - (filterBox.y + filterBox.height / 2)) < 4 && filterBox.x > fieldBox.x + fieldBox.width - 1, JSON.stringify({ fieldBox, filterBox }))
   check('SRCH-02 Filtros com 44 px de altura', Math.round(filterBox.height) === control.md.height, `${filterBox.height}`)
@@ -268,7 +272,7 @@ async function desktopFlow(browser) {
   await shot(page, 'filtros-1280')
   await sheet.getByRole('radio', { name: 'Até 10 km', exact: true }).click()
   await applySearchFilters(page)
-  check('SRCH-09 com filtro em 1280: contador e sem rolagem horizontal', await filtersButton(page).getAttribute('aria-label') === 'Filtros, 1 aplicado' && await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+  check('SRCH-09 com filtro em 1280: contador e sem rolagem horizontal', await filtersButton(page).getAttribute('aria-label') === 'Filtros, 2 aplicados' && await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
   await shot(page, '1280-filtro')
   await context.close()
 }

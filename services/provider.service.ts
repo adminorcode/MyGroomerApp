@@ -65,14 +65,6 @@ export const getProviderServices = async (page?: number, limit?: number) => {
     return response.data
 }
 
-export const createProviderService = async (serviceId: string, price: number) => {
-    const response = await api.post(`/providers`, {
-        service_id: serviceId,
-        price: price
-    })
-    return response.data
-}
-
 export const updateProviderService = async (providerServiceId: string, price: number) => {
     const response = await api.patch(`/providers/${providerServiceId}`, {
         price: price
@@ -101,6 +93,7 @@ export const searchCoverage = async (params: CoverageSearchParams) => {
             address: params.address,
             service_id: params.service_id,
             category_id: params.category_id,
+            species: params.species,
             q: params.q,
             ...(params.latitude != null && params.longitude != null
                 ? { latitude: params.latitude, longitude: params.longitude }
