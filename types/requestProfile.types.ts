@@ -18,7 +18,7 @@ export type RequestProfile = {
     name: string
     species: string
     breed: string
-    size: string
+    size: string | null
     age_years: number
     photo_url: string | null
     photo_id: string | null

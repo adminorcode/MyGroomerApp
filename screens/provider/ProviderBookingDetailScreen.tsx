@@ -334,7 +334,8 @@ export default function ProviderBookingDetailScreen({ navigation, route }: Props
             <MGCard padding={space[4]}>
               <FactGrid facts={[
                 { label: 'Espécie', value: data.pet_species ? petSpeciesLabel(data.pet_species) : 'Não informado' },
-                { label: 'Porte', value: data.pet_size ? petSizeLabel(data.pet_size) : 'Não informado' },
+                // Plano 074: gato não tem porte.
+                ...(data.pet_species === 'cat' ? [] : [{ label: 'Porte', value: data.pet_size ? petSizeLabel(data.pet_size) : 'Não informado' }]),
                 { label: 'Raça', value: data.pet_breed?.trim() || 'Não informada' },
                 { label: 'Idade', value: formatAgeYears(data.pet_age_years) },
               ]} />

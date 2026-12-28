@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import {
+  blankValues,
   DraftOffer,
   DraftState,
   emptyCustom,
@@ -80,8 +81,9 @@ export function ServiceMenuDraftProvider({ children }: { children: ReactNode }) 
           is_active: true,
           professional_type_id: type?.id ?? null,
           professionalTypeName: type?.name ?? null,
-          prices: { small: '', medium: '', large: '' },
-          durations: { small: '', medium: '', large: '' },
+          species: [],
+          prices: blankValues(),
+          durations: blankValues(),
           suggestion,
         }],
       }

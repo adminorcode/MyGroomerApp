@@ -11,6 +11,9 @@ const illustrations = {
   puppy: require('../../assets/reference/AS-03-cachorrinho-inteiro.png'),
   professional: require('../../assets/reference/AS-04-mascote-cadastro.png'),
   cat: require('../../assets/reference/AS-18-gatinho.png'),
+  kitten: require('../../assets/reference/AS-19-gatinho-inteiro.png'),
+  'fluffy-cat': require('../../assets/reference/AS-20-gato-peludo.png'),
+  'cat-mascot': require('../../assets/reference/AS-21-mascote-gato.png'),
 }
 type Name = keyof typeof illustrations | 'pet-placeholder' | 'paw-decoration' | 'brand-symbol'
 type Props = {
@@ -44,6 +47,18 @@ export default function MGArtwork({ name, width = 128, height = width, style, de
       {xml ? <SvgXml xml={xml} width="100%" height="100%" aria-hidden />
         : failedSource === name ? <MGIcon name="paw-print" size={Math.min(width, height) / 2} color={colors.action.primary} />
           : <Image source={illustrations[name as keyof typeof illustrations]} resizeMode="contain" style={{ width: '100%', height: '100%' }} onError={() => setFailedSource(name)} accessible={false} />}
+    </View>
+  )
+}
+
+/** Cão e gato juntos, com o gato à frente. Para telas em que a espécie do pet não importa ou não é conhecida. */
+export function MGArtworkDuo({ dog, cat, width, style }: { dog: Name, cat: Name, width: number, style?: StyleProp<ViewStyle> }) {
+  const dogSize = Math.round(width * 0.74)
+  const catSize = Math.round(width * 0.52)
+  return (
+    <View pointerEvents="none" style={[{ width, height: dogSize, flexShrink: 0 }, style]}>
+      <MGArtwork name={dog} width={dogSize} style={{ position: 'absolute', left: 0, bottom: 0 }} />
+      <MGArtwork name={cat} width={catSize} style={{ position: 'absolute', right: 0, bottom: 0 }} />
     </View>
   )
 }

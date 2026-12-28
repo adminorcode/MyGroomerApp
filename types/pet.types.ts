@@ -58,7 +58,8 @@ export type Pet = {
     name: string
     species: PetSpecies
     breed: string
-    size: PetSize
+    /** Plano 074: gato não tem porte. */
+    size: PetSize | null
     age_years: number
     photo_url: string | null
     photo_id: string | null

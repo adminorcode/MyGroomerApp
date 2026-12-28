@@ -29,7 +29,7 @@ import {
 import { useAuthorizedImage } from '../../hooks/useAuthorizedImage'
 import { ProfileStackParamList } from '../../navigation/types'
 import { getErrorMessage } from '../../utils/error'
-import { formatMoney } from '../../utils/formatMoney'
+import { onlySpeciesLabel, servicePriceLines } from '../../utils/serviceSpecies'
 import { profileRatingLabel, scheduleDays, scheduleText, weekdayLabel } from '../../utils/publicProfile'
 import PublicAreaSummary from '../../components/groomer/PublicAreaSummary'
 import { MAX_GALLERY_PHOTOS, MAX_PUBLIC_PHOTO_BYTES, pickPublicPhoto } from './publicProfilePhoto'
@@ -310,10 +310,15 @@ export default function PublicProfileScreen({ navigation }: Props) {
               <View style={{ gap: space[2] }}>
                 {profile.services.map(service => (
                   <View key={service.id} style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space[2] }}>
-                    <MGText variant="label" style={{ flex: 1, minWidth: 0 }}>{service.name}</MGText>
-                    <MGText variant="body" style={{ fontFamily: fonts.display, color: colors.support.strong, fontVariant: ['tabular-nums'] }}>
-                      A partir de {formatMoney(service.price)}
-                    </MGText>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <MGText variant="label">{service.name}</MGText>
+                      {onlySpeciesLabel(service) ? <MGText variant="caption" color="secondary">{onlySpeciesLabel(service)}</MGText> : null}
+                    </View>
+                    <View style={{ alignItems: 'flex-end', maxWidth: '64%' }}>
+                      {servicePriceLines(service).map(line => (
+                        <MGText key={line} variant="body" style={{ fontFamily: fonts.display, color: colors.support.strong, fontVariant: ['tabular-nums'], textAlign: 'right' }}>{line}</MGText>
+                      ))}
+                    </View>
                   </View>
                 ))}
               </View>

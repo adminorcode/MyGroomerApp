@@ -58,7 +58,7 @@ try {
   await apply(page)
   await expectNames(page, 'FV2-02 teto de preço inclui limite e remove ofertas acima', ['Alfa', 'Beta'])
   const filters = page.getByRole('button', { name: /^Filtros/ }).first()
-  check('FV2-06 contagem de filtros e destaque persistem após fechar', await page.getByRole('button', { name: 'Filtros, 1 aplicado', exact: true }).count() === 1 && await filters.evaluate((node, ink) => getComputedStyle(node).borderTopWidth === '2px' && getComputedStyle(node).borderTopColor === ink, color.text.primary))
+  check('FV2-06 contagem de filtros e destaque persistem após fechar', await page.getByRole('button', { name: 'Filtros, 2 aplicados', exact: true }).count() === 1 && await filters.evaluate((node, ink) => getComputedStyle(node).borderTopWidth === '2px' && getComputedStyle(node).borderTopColor === ink, color.text.primary))
   await openSearchFilters(page)
   await sheet(page).getByRole('button', { name: 'Limpar', exact: true }).click()
   check('FV2-01 Limpar ainda não altera lista aplicada', (await cardNames(page)).length === 2)

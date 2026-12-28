@@ -13,15 +13,16 @@ type Props = {
   selected?: boolean
   onPress?: () => void
   onEdit?: () => void
+  /** Plano 074: o pet não pode ser escolhido aqui; o motivo aparece no cartão. */
+  disabledReason?: string | null
 }
 
-export default function PetCard({ pet, selected = false, onPress, onEdit }: Props) {
+export default function PetCard({ pet, selected = false, onPress, onEdit, disabledReason }: Props) {
   const { colors, space, radius, elevation, fonts } = useMGTheme()
   const storedPhoto = useAuthorizedImage(pet.photo_id ? `/pets/${pet.id}/photo?v=${pet.photo_id}` : null)
   const species = petSpeciesLabel(pet.species)
-  const size = petSizeLabel(pet.size)
   const photoLabel = pet.has_photo || pet.photo_url ? 'Com foto' : 'Sem foto'
-  const details = `${species} · ${size} · ${formatWeightLabel(pet.weight_kg)} · ${photoLabel}`
+  const details = [species, pet.size ? petSizeLabel(pet.size) : null, formatWeightLabel(pet.weight_kg), photoLabel].filter(Boolean).join(' · ')
 
   const body = (
     <>
@@ -32,6 +33,9 @@ export default function PetCard({ pet, selected = false, onPress, onEdit }: Prop
         <MGText variant="bodySmall" color="secondary" style={{ marginTop: space[1] }}>
           {details}
         </MGText>
+        {disabledReason ? (
+          <MGText variant="bodySmall" style={{ marginTop: space[1] }}>{disabledReason}</MGText>
+        ) : null}
         {selected ? (
           <MGText variant="label" style={{ marginTop: space[1] }}>
             Selecionado
@@ -62,7 +66,7 @@ export default function PetCard({ pet, selected = false, onPress, onEdit }: Prop
       borderRadius: radius.lg,
       padding: space[3] + space[0.5] - (selected ? 1 : 0),
       marginBottom: space[3],
-      backgroundColor: colors.surface.default,
+      backgroundColor: disabledReason ? colors.state.disabledSurface : colors.surface.default,
       borderColor: selected ? colors.text.primary : colors.border.subtle,
       borderWidth: selected ? 2 : 1,
     },
@@ -75,9 +79,10 @@ export default function PetCard({ pet, selected = false, onPress, onEdit }: Prop
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
+      accessibilityState={{ selected, checked: selected, disabled: Boolean(disabledReason) }}
+      disabled={Boolean(disabledReason)}
       aria-checked={selected}
-      accessibilityLabel={`${pet.name}. ${details}${selected ? '. Selecionado' : ''}`}
+      accessibilityLabel={`${pet.name}. ${details}${disabledReason ? `. ${disabledReason}` : ''}${selected ? '. Selecionado' : ''}`}
       onPress={onPress}
       style={cardStyle}
     >

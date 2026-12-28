@@ -175,7 +175,7 @@ export default function ProviderRequestProfileScreen({ navigation, route }: Prop
           {pet ? (
             <FactGrid facts={[
               { label: 'Espécie', value: petSpeciesLabel(pet.species) },
-              { label: 'Porte', value: petSizeLabel(pet.size) },
+              ...(pet.size ? [{ label: 'Porte', value: petSizeLabel(pet.size) }] : []),
               { label: 'Raça', value: pet.breed.trim() || 'Não informada' },
               { label: 'Idade', value: formatAgeYears(pet.age_years) },
               { label: 'Peso', value: formatWeightLabel(pet.weight_kg) },

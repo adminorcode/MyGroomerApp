@@ -4,7 +4,7 @@ import { StackNavigationProp } from "@react-navigation/stack";
 import { AuthStackParamList } from "../../navigation/types";
 import { MGButton, MGText, MGTextField, showToast } from "../../design-system/components";
 import { CheckboxRow } from "../../design-system/patterns";
-import MGArtwork from '../../design-system/components/MGArtwork';
+import { MGArtworkDuo } from '../../design-system/components/MGArtwork';
 import { useMGTheme } from "../../design-system/theme/useMGTheme";
 import { tutorRegisterSchema } from "../../validators/auth.validator";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -88,7 +88,7 @@ export default function TutorRegisterScreen({ navigation }: Props) {
             title="Criar minha conta"
             subtitle="Cuidado para o seu pet, sem sair de casa."
             onBack={isPending ? undefined : () => navigation.goBack()}
-            illustration={<MGArtwork name="welcome" width={104} height={104} />}
+            illustration={<MGArtworkDuo dog="welcome" cat="cat" width={116} />}
             scrollRef={scrollRef}
             footer={(
                 <View style={{ paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[4], gap: space[1], borderTopWidth: 1, borderTopColor: colors.border.subtle, backgroundColor: colors.surface.default }}>

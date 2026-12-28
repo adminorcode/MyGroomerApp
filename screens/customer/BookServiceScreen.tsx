@@ -10,13 +10,14 @@ import PetPicker from '../../components/customer/PetPicker'
 import { MGAvatar, MGButton, MGErrorState, MGIcon, MGIconButton, MGText, MGTextField } from '../../design-system/components'
 import { StepFooter, TimeSlotPicker } from '../../design-system/patterns'
 import BookingFlowScaffold from '../../components/customer/BookingFlowScaffold'
-import { petSizeLabel } from '../../types/pet.types'
+import { Pet, petSizeLabel } from '../../types/pet.types'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { getBookingSlots } from '../../services/booking.service'
 import { formatMoney } from '../../utils/formatMoney'
 import { getErrorMessage } from '../../utils/error'
 import { useRuntime } from '../../context/RuntimeContext'
 import { petUseBlock } from '../../utils/petReadiness'
+import { speciesRefusal } from '../../utils/serviceSpecies'
 import { addBookingDays, bookingClock, bookingDateLabel, bookingToday } from './bookingSlotsModel'
 
 type Props = {
@@ -40,7 +41,10 @@ export default function BookServiceScreen({ navigation, route }: Props) {
   const [date, setDate] = useState(bookingToday)
   const [firstDate, setFirstDate] = useState(bookingToday)
   const [selection, setSelection] = useState<{ key: string, iso: string } | null>(null)
-  const selectedPet = pets.data?.find(pet => pet.id === selectedPetId)
+  // Plano 074: pet de espécie não atendida não conta como escolhido; a lista reabre com o motivo.
+  const refusal = (pet: Pet) => service.data ? speciesRefusal(pet.species, service.data.species) : null
+  const selectedPet = pets.data?.find(pet => pet.id === selectedPetId && !refusal(pet))
+  const noneServed = !!pets.data?.length && pets.data.every(pet => refusal(pet))
   const selectedBlock = selectedPet ? petUseBlock(selectedPet, runtime.petPhotoRequired) : null
   const key = `${providerServiceId}:${selectedPet?.id ?? ''}:${date}`
   const coordinates = carriedLatitude != null && carriedLongitude != null
@@ -157,7 +161,7 @@ export default function BookServiceScreen({ navigation, route }: Props) {
           onPress={() => setChoosingPet(true)} /> : null}
       </View>
       {choosingPet || !selectedPet || pets.isError ? (
-        <PetPicker pets={pets.data} isLoading={pets.isLoading} isError={pets.isError} selectedPetId={selectedPetId}
+        <PetPicker pets={pets.data} isLoading={pets.isLoading || (pets.isError && pets.isFetching)} isError={pets.isError} selectedPetId={selectedPetId}
           photoRequired={runtime.petPhotoRequired}
           onSelect={petId => { setSelectedPetId(petId); setChoosingPet(false); setSelection(null) }}
           onEdit={petId => navigation.navigate('PetForm', {
@@ -168,6 +172,13 @@ export default function BookServiceScreen({ navigation, route }: Props) {
             customerLongitude: carriedLongitude,
           })}
           onCreate={() => navigation.navigate('PetForm', {
+            providerServiceId,
+            customerLocation: carriedLocation || undefined,
+            customerLatitude: carriedLatitude,
+            customerLongitude: carriedLongitude,
+          })}
+          refusal={refusal}
+          onChooseOtherService={() => navigation.popTo('GroomerProfile', {
             providerServiceId,
             customerLocation: carriedLocation || undefined,
             customerLatitude: carriedLatitude,
@@ -198,7 +209,7 @@ export default function BookServiceScreen({ navigation, route }: Props) {
       </View>
       <View style={{ gap: space[3] }}>
         {!selectedPet || pets.isError ? (
-          <><MGText variant="caption" caps color="secondary">{SLOTS_TITLE}</MGText><MGText color="secondary">Escolha um pet para consultar os horários para o porte dele.</MGText></>
+          <><MGText variant="caption" caps color="secondary">{SLOTS_TITLE}</MGText><MGText color="secondary">{noneServed ? 'Os horários aparecem quando houver um pet que este serviço atende.' : 'Escolha um pet para consultar os horários.'}</MGText></>
         ) : pets.isFetching && selectedBlock ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <ActivityIndicator size="small" color={colors.action.primary} accessibilityLabel="Atualizando o pet" /><MGText>Atualizando o pet…</MGText>
@@ -225,7 +236,7 @@ export default function BookServiceScreen({ navigation, route }: Props) {
           <><TimeSlotPicker title={SLOTS_TITLE} slots={slots.data.slots.map(iso => ({ id: iso, label: bookingClock(iso) }))}
             selectedSlotId={selectedSlot} onSelectSlot={iso => setSelection({ key, iso })} />
             <MGText variant="bodySmall" color="secondary">
-              Duração: {slots.data.duration_minutes} min · <MGText variant="bodySmall" color="support" style={{ fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{formatMoney(slots.data.price)}</MGText> para este porte
+              Duração: {slots.data.duration_minutes} min · <MGText variant="bodySmall" color="support" style={{ fontFamily: fonts.extrabold, fontWeight: 'normal' }}>{formatMoney(slots.data.price)}</MGText> para este pet
             </MGText></>
         ) : (
           <View style={{ gap: space[1] }}>
@@ -237,7 +248,7 @@ export default function BookServiceScreen({ navigation, route }: Props) {
       </View>
       <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start', padding: space[3], borderRadius: radius.lg, backgroundColor: colors.surface.supportSubtle }}>
         <MGIcon name="info" size={16} color={colors.support.strong} />
-        <MGText variant="bodySmall" style={{ flex: 1 }}>A disponibilidade é atualizada para o serviço e o porte do pet. A solicitação depende da confirmação do profissional.</MGText>
+        <MGText variant="bodySmall" style={{ flex: 1 }}>A disponibilidade é atualizada para o serviço e o pet. A solicitação depende da confirmação do profissional.</MGText>
       </View>
       {carriedLocation ? (
         <View

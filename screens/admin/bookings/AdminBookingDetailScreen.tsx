@@ -132,7 +132,7 @@ function BookingDetail({ booking }: { booking: AdminBookingDetail }) {
               {[
                 petSpeciesLabel(booking.pet.species),
                 booking.pet.breed,
-                `Porte ${petSizeLabel(booking.pet.size).toLowerCase()}`,
+                booking.pet.size ? `Porte ${petSizeLabel(booking.pet.size).toLowerCase()}` : null,
                 booking.pet.age_years == null ? null : booking.pet.age_years === 1 ? '1 ano' : `${booking.pet.age_years} anos`,
                 booking.pet.weight_kg == null ? null : `${booking.pet.weight_kg.toLocaleString('pt-BR')} kg`,
               ].filter(Boolean).join(' · ')}

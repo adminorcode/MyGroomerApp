@@ -6,6 +6,7 @@ import { RouteProp } from '@react-navigation/core'
 import { MGButton, MGEmptyState, MGIcon, MGScreen, MGText } from '../../design-system/components'
 import { ServiceEditorCard, StepFooter } from '../../design-system/patterns'
 import ProviderSetupShell from './ProviderSetupShell'
+import CatServiceNotice from './CatServiceNotice'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { useGetProviderMenu, useGetServiceLocation, useGetWeeklyAvailability, useSaveProviderMenu } from '../../hooks/useProviders'
 import { ProviderServicesStackParamList } from '../../navigation/types'
@@ -19,8 +20,9 @@ import {
   offerTitle,
   parseMinutes,
   parseMoney,
-  SIZE_KEYS,
   toMenuPayload,
+  ValueKey,
+  visibleKeys,
 } from './serviceMenuModel'
 
 type Props = {
@@ -29,8 +31,8 @@ type Props = {
 }
 
 function priceLine(offer: DraftOffer) {
-  const prices: { small?: string; medium?: string; large?: string } = {}
-  for (const size of SIZE_KEYS) {
+  const prices: Partial<Record<ValueKey, string>> = {}
+  for (const size of visibleKeys(offer.species)) {
     const parsed = parseMoney(offer.prices[size])
     if (parsed.ok && parsed.value != null) prices[size] = formatMoney(parsed.value)
   }
@@ -38,8 +40,8 @@ function priceLine(offer: DraftOffer) {
 }
 
 function durationsBySize(offer: DraftOffer) {
-  const durations: { small?: string; medium?: string; large?: string } = {}
-  for (const size of SIZE_KEYS) {
+  const durations: Partial<Record<ValueKey, string>> = {}
+  for (const size of visibleKeys(offer.species)) {
     const parsed = parseMinutes(offer.durations[size])
     if (parsed.ok && parsed.value != null) durations[size] = `${parsed.value} min`
   }
@@ -106,6 +108,7 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
         onPress={() => navigation.navigate('ServiceOfferEditor', { draftKey: draft.addCustom() })}
         disabled={!draft.state}
       />
+      {draft.state ? <CatServiceNotice offers={draft.state.offers} /> : null}
       {issue ? (
         <MGText variant="bodySmall" color="error" accessibilityRole="alert">
           {issue}
@@ -122,7 +125,7 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
       {draft.state && draft.state.offers.length === 0 && draft.state.suggestions.length === 0 ? (
         <MGEmptyState
           title="Nenhum serviço"
-          description="Inclua um serviço com preço e duração para cada porte."
+          description="Inclua um serviço com espécies, preço e duração."
         />
       ) : null}
       {draft.state?.offers.map(offer => {
@@ -189,7 +192,7 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
         <View style={{ gap: space[3], paddingTop: space[3], width: '100%', maxWidth: 720, alignSelf: 'center' }}>
           <ProviderSetupIntro
             title="Serviços e preços"
-            description="Preço e duração por porte. É isso que o tutor vê ao agendar."
+            description="Espécies, preço e duração. É isso que o tutor vê ao agendar."
           />
           {list}
         </View>
@@ -201,7 +204,7 @@ export default function ServiceMenuScreen({ navigation, route }: Props) {
     <ProviderSetupShell
       testID="service-menu"
       title={fromProfile ? 'Serviços e preços' : 'Dados do serviço'}
-      subtitle="Preço e duração por porte. É isso que o tutor vê ao agendar."
+      subtitle="Espécies, preço e duração. É isso que o tutor vê ao agendar."
       onBack={() => (fromProfile ? navigation.goBack() : navigation.navigate('ProfessionalRegistration'))}
       step={fromProfile ? undefined : 'services'}
       loading={waiting}

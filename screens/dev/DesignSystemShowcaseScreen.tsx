@@ -439,7 +439,7 @@ export default function DesignSystemShowcaseScreen({ navigation }: Props) {
         <ServiceEditorCard
           name="Banho completo"
           durationLabel="90 min"
-          prices={{ small: 'R$ 80', medium: 'R$ 100', large: 'R$ 130' }}
+          prices={{ small: 'R$ 80', medium: 'R$ 100', large: 'R$ 130', cat: 'R$ 90' }}
           onEdit={() => undefined}
         />
       </View>

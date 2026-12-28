@@ -3,11 +3,12 @@ import { Pressable, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import { MGButton, MGChip, MGIcon, MGText, MGTextField } from '../../design-system/components'
-import { StepFooter } from '../../design-system/patterns'
+import { OptionCard, StepFooter } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { ProviderEditionStackParamList } from '../../navigation/types'
 import { useServiceMenuDraft } from './ServiceMenuDraft'
-import { offerTitle, parseMinutes, parseMoney, SIZE_KEYS, SIZE_LABELS, SizeKey } from './serviceMenuModel'
+import { SERVICE_SPECIES } from '../../utils/serviceSpecies'
+import { NEED_SPECIES, offerTitle, parseMinutes, parseMoney, SIZE_LABELS, SizeKey, toggleSpecies, ValueKey, visibleKeys } from './serviceMenuModel'
 import { moneyDisplay, moneyDraftFromEdit } from './inputMasks'
 import ProviderSetupShell from './ProviderSetupShell'
 
@@ -18,6 +19,13 @@ type Props = {
 
 // AC-05: o ícone `dog` cresce com o porte.
 const DOG_SIZE: Record<SizeKey, number> = { small: 16, medium: 20, large: 24 }
+
+const VALUE_LABELS: Record<ValueKey, string> = { ...SIZE_LABELS, cat: 'Gato' }
+
+function priceHint(dog: boolean, cat: boolean) {
+  if (dog && cat) return 'Para cães, o valor segue o porte. Para gatos, é um só.'
+  return cat ? 'Todo gato tem o mesmo preço e a mesma duração.' : 'O tutor vê o valor do porte do pet dele.'
+}
 
 export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
   const { colors, space } = useMGTheme()
@@ -40,6 +48,7 @@ export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
   const title = offerTitle(offer)
   const selectedType = draft.state.types.find(type => type.id === offer.professional_type_id)
   const selectedCategory = draft.state.categories.find(category => category.id === offer.category_id)
+  const keys = visibleKeys(offer.species)
 
   return (
     <ProviderSetupShell
@@ -137,66 +146,87 @@ export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
         />
       </Section>
 
-      <Section title="Preço e duração por porte" description="O tutor vê o valor do porte do pet dele.">
-        {SIZE_KEYS.map((size, index) => {
-          const price = offer.prices[size]
-          const duration = offer.durations[size]
-          const priceParsed = parseMoney(price)
-          const durationParsed = parseMinutes(duration)
-          const lower = SIZE_LABELS[size].toLowerCase()
-          return (
-            <View
-              key={size}
-              style={{
-                gap: space[2],
-                paddingTop: index === 0 ? 0 : space[3],
-                borderTopWidth: index === 0 ? 0 : 1,
-                borderTopColor: colors.state.disabledSurface,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-                <View testID={`dog-${size}`} style={{ width: 28, alignItems: 'center' }}>
-                  <MGIcon name="dog" size={DOG_SIZE[size]} color={colors.text.primary} />
-                </View>
-                <MGText variant="title">{SIZE_LABELS[size]}</MGText>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <MGTextField
-                    compact
-                    label="Preço"
-                    accessibilityLabel={`Preço ${lower}`}
-                    value={moneyDisplay(price)}
-                    onChangeText={text => draft.updateOffer(offer.key, {
-                      prices: { ...offer.prices, [size]: moneyDraftFromEdit(price, text) },
-                    })}
-                    keyboardType="number-pad"
-                    placeholder="R$ 0,00"
-                    error={priceParsed.ok ? undefined : 'Maior que zero, até R$ 100.000,00'}
-                    required
-                  />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <MGTextField
-                    compact
-                    label="Duração (min)"
-                    accessibilityLabel={`Duração ${lower}`}
-                    value={duration}
-                    onChangeText={text => draft.updateOffer(offer.key, {
-                      durations: { ...offer.durations, [size]: text.replace(/\D/g, '').slice(0, 3) },
-                    })}
-                    keyboardType="number-pad"
-                    placeholder="40"
-                    error={durationParsed.ok ? undefined : 'De 1 a 600 minutos'}
-                    trailing={<MGIcon name="clock" size={16} color={colors.text.secondary} />}
-                    required
-                  />
-                </View>
-              </View>
-            </View>
-          )
-        })}
+      <Section title="Espécies atendidas" description="O serviço só aparece para tutores dessas espécies." required>
+        <View style={{ gap: space[2] }}>
+          <View testID="service-species" role="group" accessibilityLabel="Espécies atendidas" style={{ flexDirection: 'row', gap: space[2] }}>
+            {SERVICE_SPECIES.map(option => (
+              <OptionCard
+                key={option.value}
+                testID={`service-species-${option.value}`}
+                accessibilityRole="checkbox"
+                label={option.label}
+                icon={option.value}
+                selected={offer.species.includes(option.value)}
+                onPress={() => draft.updateOffer(offer.key, { species: toggleSpecies(offer.species, option.value) })}
+              />
+            ))}
+          </View>
+          {keys.length === 0 ? <MGText variant="bodySmall" color="secondary">{NEED_SPECIES}</MGText> : null}
+        </View>
       </Section>
+
+      {keys.length > 0 ? (
+        <Section title="Preço e duração" description={priceHint(offer.species.includes('dog'), offer.species.includes('cat'))}>
+          {keys.map((size, index) => {
+            const price = offer.prices[size]
+            const duration = offer.durations[size]
+            const priceParsed = parseMoney(price)
+            const durationParsed = parseMinutes(duration)
+            const lower = VALUE_LABELS[size].toLowerCase()
+            return (
+              <View
+                key={size}
+                style={{
+                  gap: space[2],
+                  paddingTop: index === 0 ? 0 : space[3],
+                  borderTopWidth: index === 0 ? 0 : 1,
+                  borderTopColor: colors.state.disabledSurface,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                  <View testID={size === 'cat' ? 'cat-value' : `dog-${size}`} style={{ width: 28, alignItems: 'center' }}>
+                    <MGIcon name={size === 'cat' ? 'cat' : 'dog'} size={size === 'cat' ? 20 : DOG_SIZE[size]} color={colors.text.primary} />
+                  </View>
+                  <MGText variant="title">{VALUE_LABELS[size]}</MGText>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <MGTextField
+                      compact
+                      label="Preço"
+                      accessibilityLabel={`Preço ${lower}`}
+                      value={moneyDisplay(price)}
+                      onChangeText={text => draft.updateOffer(offer.key, {
+                        prices: { ...offer.prices, [size]: moneyDraftFromEdit(price, text) },
+                      })}
+                      keyboardType="number-pad"
+                      placeholder="R$ 0,00"
+                      error={priceParsed.ok ? undefined : 'Maior que zero, até R$ 100.000,00'}
+                      required
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <MGTextField
+                      compact
+                      label="Duração (min)"
+                      accessibilityLabel={`Duração ${lower}`}
+                      value={duration}
+                      onChangeText={text => draft.updateOffer(offer.key, {
+                        durations: { ...offer.durations, [size]: text.replace(/\D/g, '').slice(0, 3) },
+                      })}
+                      keyboardType="number-pad"
+                      placeholder="40"
+                      error={durationParsed.ok ? undefined : 'De 1 a 600 minutos'}
+                      trailing={<MGIcon name="clock" size={16} color={colors.text.secondary} />}
+                      required
+                    />
+                  </View>
+                </View>
+              </View>
+            )
+          })}
+        </Section>
+      ) : null}
 
       <MGText variant="caption" color="secondary">
         Salvar serviço mantém as alterações no cardápio. Salve o cardápio para publicá-las.
@@ -216,12 +246,12 @@ export default function ServiceOfferEditorScreen({ navigation, route }: Props) {
   )
 }
 
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+function Section({ title, description, required, children }: { title: string; description?: string; required?: boolean; children: ReactNode }) {
   const { colors, space, radius } = useMGTheme()
   return (
     <View style={{ gap: space[2] }}>
       <View style={{ paddingHorizontal: space[1] }}>
-        <MGText variant="title" accessibilityRole="header">{title}</MGText>
+        <MGText variant="title" accessibilityRole="header">{title}{required ? <MGText variant="title" color="error"> *</MGText> : null}</MGText>
         {description ? <MGText variant="caption" color="secondary">{description}</MGText> : null}
       </View>
       <View style={{ backgroundColor: colors.surface.default, borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radius.lg, padding: space[4], gap: space[4] }}>

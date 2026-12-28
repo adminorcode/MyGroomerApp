@@ -60,7 +60,7 @@ export type AdminBookingDetail = AdminBookingListItem & {
     name: string
     species: string
     breed: string
-    size: string
+    size: string | null
     age_years: number | null
     weight_kg: number | null
   } | null

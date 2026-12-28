@@ -17,6 +17,9 @@ type Props = {
     onEdit?: (petId: string) => void
     photoRequired?: boolean
     onRetry: () => void
+    /** Motivo para o serviço não atender o pet (plano 074). Editar o cadastro não resolve, ao contrário de `petUseBlock`. */
+    refusal?: (pet: Pet) => string | null
+    onChooseOtherService?: () => void
 }
 
 export default function PetPicker({
@@ -30,8 +33,11 @@ export default function PetPicker({
     onEdit,
     onRetry,
     photoRequired = false,
+    refusal,
+    onChooseOtherService,
 }: Props) {
     const { colors } = useMGTheme()
+    const noneServed = Boolean(refusal && pets?.length && pets.every((pet) => refusal(pet)))
 
     return (
         <View style={styles.section}>
@@ -51,12 +57,14 @@ export default function PetPicker({
             ) : (
                 <View>
                     {pets.map((pet) => {
-                        const block = petUseBlock(pet, photoRequired)
+                        const refused = refusal?.(pet) ?? null
+                        const block = refused ? null : petUseBlock(pet, photoRequired)
                         return (
                             <View key={pet.id}>
                                 <PetCard
                                     pet={pet}
-                                    selected={pet.id === selectedPetId && !block}
+                                    selected={pet.id === selectedPetId && !block && !refused}
+                                    disabledReason={refused}
                                     onPress={() => block ? onEdit?.(pet.id) : onSelect(pet.id)}
                                 />
                                 {block ? (
@@ -65,6 +73,12 @@ export default function PetPicker({
                             </View>
                         )
                     })}
+                    {noneServed && onChooseOtherService ? (
+                        <View testID="no-served-pet" style={styles.otherService}>
+                            <Text style={[styles.message, { color: colors.text.primary }]}>Nenhum dos seus pets pode usar este serviço.</Text>
+                            <MGButton label="Escolher outro serviço" onPress={onChooseOtherService} />
+                        </View>
+                    ) : null}
                     <MGButton label="Cadastrar outro pet" variant="secondary" onPress={onCreate} />
                 </View>
             )}
@@ -84,6 +98,10 @@ const styles = StyleSheet.create({
     },
     stack: {
         gap: space[3],
+    },
+    otherService: {
+        gap: space[3],
+        marginBottom: space[3],
     },
     message: {
         fontSize: typography.sizes.md,

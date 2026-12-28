@@ -1,5 +1,5 @@
 import { Ref, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { RouteProp } from '@react-navigation/core'
 import axios from 'axios'
@@ -31,6 +31,7 @@ import { CheckboxRow, OptionCard } from '../../design-system/patterns'
 import { useMGTheme } from '../../design-system/theme/useMGTheme'
 import { control, layout, space } from '../../constants/theme'
 import { getErrorMessage } from '../../utils/error'
+import { OTHER_SPECIES_MESSAGE } from '../../utils/serviceSpecies'
 
 type PetFormParams = {
     petId?: string
@@ -75,7 +76,7 @@ function toFormValues(pet: Pet): PetFormInput {
         name: pet.name,
         species: pet.species,
         breed: pet.breed,
-        size: pet.size,
+        size: pet.size ?? '',
         age_years: String(pet.age_years),
         weight_kg: formatWeightKg(pet.weight_kg),
         vaccination: pet.vaccination_status ?? '',
@@ -135,6 +136,10 @@ export default function PetFormScreen({ navigation, route }: Props) {
         shouldFocusError: false,
     })
     const careNothing = useWatch({ control, name: 'care_nothing' })
+    const species = useWatch({ control, name: 'species' })
+    const isCat = species === 'cat'
+    // Em 320 px, três opções em linha e idade ao lado do peso cortam o texto.
+    const narrow = useWindowDimensions().width < 360
 
     useEffect(() => {
         if (!existing.data) return
@@ -184,6 +189,14 @@ export default function PetFormScreen({ navigation, route }: Props) {
         // SRD marcado grava "SRD" e desabilita o campo; desmarcado, o campo volta vazio.
         setValue('breed', next ? SRD : '', { shouldDirty: true, shouldValidate: Boolean(errors.breed) })
         if (next) clearErrors('breed')
+    }
+
+    const chooseSpecies = (next: string, onChange: (value: string) => void) => {
+        onChange(next)
+        // Gato não tem porte: limpar aqui faz a volta para cão pedir a escolha de novo.
+        if (next !== 'cat') return
+        setValue('size', '')
+        clearErrors('size')
     }
 
     const onSubmit = async (values: PetFormValues) => {
@@ -393,13 +406,15 @@ export default function PetFormScreen({ navigation, route }: Props) {
                                             key={option.value}
                                             label={option.label}
                                             icon={SPECIES_ICON[option.value]}
+                                            layout={narrow ? 'column' : 'row'}
                                             selected={value === option.value}
-                                            onPress={() => onChange(option.value)}
+                                            onPress={() => chooseSpecies(option.value, onChange)}
                                         />
                                     ))}
                                 </OptionGroup>
                             )}
                         />
+                        {species === 'other' ? <Hint testID="pet-other-species" text={OTHER_SPECIES_MESSAGE} /> : null}
                         <View style={styles.field}>
                             <MGText variant="label">Raça *</MGText>
                             <Controller
@@ -434,34 +449,33 @@ export default function PetFormScreen({ navigation, route }: Props) {
 
                 {/* 2. Porte e idade */}
                 <View style={styles.section} onLayout={(event) => { sectionY.current.size = event.nativeEvent.layout.y }}>
-                    <MGText variant="title" accessibilityRole="header" style={styles.sectionTitle}>Porte e idade</MGText>
+                    <MGText variant="title" accessibilityRole="header" style={styles.sectionTitle}>{isCat ? 'Idade e peso' : 'Porte e idade'}</MGText>
                     <View style={card}>
-                        <Controller
-                            control={control}
-                            name="size"
-                            render={({ field: { value, onChange } }) => (
-                                <OptionGroup label="Porte" error={errors.size?.message}>
-                                    {PET_SIZES.map((option) => (
-                                        <OptionCard
-                                            key={option.value}
-                                            label={option.label}
-                                            icon="dog"
-                                            // Canvas: o ícone cresce com o porte.
-                                            iconSize={SIZE_ICON[option.value]}
-                                            layout="column"
-                                            selected={value === option.value}
-                                            onPress={() => onChange(option.value)}
-                                        />
-                                    ))}
-                                </OptionGroup>
-                            )}
-                        />
-                        <View style={styles.hint}>
-                            <MGIcon name="info" size={14} color={colors.support.strong} />
-                            <MGText variant="caption" style={[styles.flex, { color: colors.support.strong }]}>O porte define o preço e a duração de cada serviço.</MGText>
-                        </View>
-                        <View style={styles.pair}>
-                            <View style={styles.flex}>
+                        {isCat ? null : (
+                            <Controller
+                                control={control}
+                                name="size"
+                                render={({ field: { value, onChange } }) => (
+                                    <OptionGroup label="Porte" error={errors.size?.message}>
+                                        {PET_SIZES.map((option) => (
+                                            <OptionCard
+                                                key={option.value}
+                                                label={option.label}
+                                                icon="dog"
+                                                // Canvas: o ícone cresce com o porte.
+                                                iconSize={SIZE_ICON[option.value]}
+                                                layout="column"
+                                                selected={value === option.value}
+                                                onPress={() => onChange(option.value)}
+                                            />
+                                        ))}
+                                    </OptionGroup>
+                                )}
+                            />
+                        )}
+                        {isCat ? null : <Hint text="O porte define o preço e a duração de cada serviço." />}
+                        <View style={narrow ? styles.pairStacked : styles.pair}>
+                            <View style={narrow ? undefined : styles.flex}>
                                 <Controller
                                     control={control}
                                     name="age_years"
@@ -470,7 +484,7 @@ export default function PetFormScreen({ navigation, route }: Props) {
                                     )}
                                 />
                             </View>
-                            <View style={styles.flex}>
+                            <View style={narrow ? undefined : styles.flex}>
                                 <Controller
                                     control={control}
                                     name="weight_kg"
@@ -536,6 +550,16 @@ export default function PetFormScreen({ navigation, route }: Props) {
                 />
             </View>
         </ScreenContainer>
+    )
+}
+
+function Hint({ text, testID }: { text: string, testID?: string }) {
+    const { colors } = useMGTheme()
+    return (
+        <View testID={testID} accessibilityLiveRegion="polite" style={styles.hint}>
+            <MGIcon name="info" size={14} color={colors.support.strong} />
+            <MGText variant="caption" style={[styles.flex, { color: colors.support.strong }]}>{text}</MGText>
+        </View>
     )
 }
 
@@ -736,6 +760,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: space[1.5],
         marginTop: -space[2],
+    },
+    pairStacked: {
+        gap: space[3],
     },
     pair: {
         flexDirection: 'row',

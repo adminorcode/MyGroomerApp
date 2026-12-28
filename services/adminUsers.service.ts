@@ -49,7 +49,7 @@ export type AdminUserDetail = {
   email_verified_at: string | null
   suspension: { suspended_at: string, reason: string, suspended_by: string | null, suspended_by_name: string | null } | null
   last_notice: { status: AdminNoticeStatus, recorded_at: string } | null
-  pets: { id: string, name: string, species: string, breed: string, size: string, age_years: number }[] | null
+  pets: { id: string, name: string, species: string, breed: string, size: string | null, age_years: number }[] | null
   provider: {
     id: string
     is_verified: boolean
